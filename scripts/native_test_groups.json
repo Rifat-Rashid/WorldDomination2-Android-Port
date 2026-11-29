@@ -377,6 +377,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "disabledResourcesTapKeepsProductionOpenAndAcceptable"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "originalMenusSelectTargetsEquipmentAndQueueAllFiveActions"
     ],
     [

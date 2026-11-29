@@ -4765,10 +4765,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             sourceActionMenu.clearEconomyWarning();
             for (int slot = 0; slot < actionSlots.length; slot++) {
                 if (game.getQueuedAction(slot) == action) {
+                    if (helpState.isOpen()) closeHelpSelection();
                     activateActionSlot(slot);
                     return;
                 }
             }
+            if (game.isActionBioloaded(0, action)) return;
+            if (helpState.isOpen()) closeHelpSelection();
             if (!action.isPorted()) {
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 game.cancelSelection();
@@ -5408,13 +5411,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (helpState.isOpen()) {
             helpRenderer.prepare(helpState.getTopic());
             if (navViewport.contains(x, y)) {
-                for (Rectangle row : navRows) {
-                    if (row.contains(x, y)) {
-                        closeHelpSelection();
-                        activateNavigationRow(x, y);
-                        break;
-                    }
-                }
+                activateNavigationRow(x, y);
                 return;
             } else if (equipmentViewport.contains(x, y)) {
                 // Help is a selected source interface action, so a stock

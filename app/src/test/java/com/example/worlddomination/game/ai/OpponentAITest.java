@@ -1902,9 +1902,10 @@ public final class OpponentAITest {
         assertFalse(human.getBioloadedActions().isEmpty());
         GameState.Action blocked = human.getBioloadedActions().iterator().next();
         assertTrue(state.isActionBioloaded(0, blocked));
+        String battleMessage = state.getLatestMessage();
         state.selectAction(blocked);
         assertNull(state.getSelectedAction());
-        assertTrue(state.getLatestMessage().contains("biological contamination"));
+        assertEquals(battleMessage, state.getLatestMessage());
         String disabledWeapon = null;
         for (GameState.WeaponState weapon : human.getWeapons().values()) {
             if (weapon.bioloaded) {
