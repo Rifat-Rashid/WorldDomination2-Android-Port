@@ -308,19 +308,15 @@ public final class OpponentAI {
                     markPlannedUse(decision, plannedWeaponUse);
                 }
                 if (attackSlot == 0 && companion != null && decisions.size() < 2) {
-                    // A ready ship stages an "attack" in the second slot. The
-                    // source rejects that staged action before advancing to
-                    // this ranked companion, so its initial retry is already
-                    // spent. New carrier preparation still starts directly
-                    // with the ranked companion and retains its two attempts.
-                    Decision firstOrder = attackPlan.get(0);
-                    boolean rejectedShipCompanion = isReadyShipStrike(firstOrder);
                     Decision secondOrder = planRankedAction(state, player, companion,
                             random, 2, plannedWeaponUse);
-                    // A staged attack or reset rejected before the ranked action
-                    // already spent the second slot's initial attempt.
-                    if (secondOrder == null && !rejectedShipCompanion && !duplicateSuppressed[0]
-                            && !rejectedUnpairedCompanion && !rejectedPreparedCompanion) {
+                    // TurnAction accepts a reset only for an attack companion.
+                    // A rejected staged attack or reset already spent the first
+                    // try. An ordinary ranked companion still gets a retry.
+                    boolean priorCompanionRejected = isReadyShipStrike(attackPlan.get(0))
+                            || duplicateSuppressed[0] || (duplicateAttack && companionWasReset)
+                            || rejectedUnpairedCompanion || rejectedPreparedCompanion;
+                    if (secondOrder == null && !priorCompanionRejected) {
                         secondOrder = planRankedAction(state, player, companion,
                                 random, 2, plannedWeaponUse);
                     }
