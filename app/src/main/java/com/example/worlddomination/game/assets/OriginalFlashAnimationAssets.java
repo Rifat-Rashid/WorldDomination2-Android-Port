@@ -74,6 +74,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     private static final int DEFEATED_LEADER_PORTRAITS_SYMBOL_ID = 3148;
     static final String DEFEATED_LEADER_PORTRAITS_TIMELINE = "defeatedLeaderPortraits";
     private static final int[] DIPLOMACY_PORTRAIT_CORNERS = {3900, 3897, 3906, 3903};
+    private static final int[] RIVAL_COLOR_STRIPS = {3060, 3062, 3066, 3068, 3058};
+    static final int RIVAL_REGARD_MASK = 3104;
     private static final int SETUP_PORTRAIT_COUNT = 19;
     /** Visible second frame of the source setup btnCancel movie clip (5826). */
     public static final int SETUP_REMOVE_LEADER_SHAPE_ID = 5825;
@@ -258,6 +260,20 @@ public final class OriginalFlashAnimationAssets implements Disposable {
         return frame == null ? null : getShape(frame.shapeId);
     }
 
+    public TextureRegion getRivalCountryStrip(int countryColor) {
+        int shape = rivalStripShapeId(countryColor);
+        return shape == 0 ? null : getShape(shape);
+    }
+
+    static int rivalStripShapeId(int countryColor) {
+        return countryColor >= 1 && countryColor <= RIVAL_COLOR_STRIPS.length
+                ? RIVAL_COLOR_STRIPS[countryColor - 1] : 0;
+    }
+
+    public TextureRegion getRivalRegardMask() {
+        return getShape(RIVAL_REGARD_MASK);
+    }
+
     public TextureRegion getDiplomacyPortraitCorner(int slot) {
         return getShape(DIPLOMACY_PORTRAIT_CORNERS[slot]);
     }
@@ -412,6 +428,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             // Defeated portraits are needed by the gameplay HUD and restored matches.
             earlyShapeIds.addAll(collectPortraitShapeIds(
                     loadedTimelines.get(DEFEATED_LEADER_PORTRAITS_TIMELINE), cachedShape));
+            for (int strip : RIVAL_COLOR_STRIPS) earlyShapeIds.add(strip);
+            earlyShapeIds.add(RIVAL_REGARD_MASK);
             earlyShapeIds.addAll(loadedEarlyCenterUiArt);
             earlyShapeIds.addAll(collectFlagFamilyShapeIds(loadedTimelines, flagChildren,
                     cachedShape));
@@ -1003,6 +1021,9 @@ public final class OriginalFlashAnimationAssets implements Disposable {
         if (isSetupBuildingShape(shapeId)) return decodeSetupBuildingShape(svg, shapeId);
         int dataStart = svg.indexOf(WEBP_PREFIX);
         if (dataStart < 0) {
+            // The source uses this gray vector as a mask over a white fill.
+            // Rasterize its authored alpha with the visible fill's RGB.
+            if (shapeId == RIVAL_REGARD_MASK) svg = svg.replace("#555555", "#ffffff");
             return decodeVectorShape(svg, shapeId);
         }
         dataStart += WEBP_PREFIX.length();

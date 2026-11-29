@@ -111,6 +111,33 @@ public final class OriginalFlashAnimationAssetsTest {
     }
 
     @Test
+    public void rivalMeterAndCountryStripsUseOriginalSourceShapes() throws Exception {
+        JsonValue source;
+        try (InputStream fixture = getClass().getResourceAsStream("/source-rival-status-seed1.json")) {
+            assertNotNull(fixture);
+            source = new JsonReader().parse(fixture);
+        }
+        String[] colors = {"blue", "red", "orange", "yellow", "green"};
+        for (int i = 0; i < colors.length; i++) {
+            JsonValue strip = source.get("strips").get(colors[i]);
+            int shape = OriginalFlashAnimationAssets.rivalStripShapeId(i + 1);
+            assertEquals(strip.getInt("shape"), shape);
+            assertSvgHash(shape, strip.getString("sha256"));
+        }
+        assertSvgHash(OriginalFlashAnimationAssets.RIVAL_REGARD_MASK, source.getString("maskSha256"));
+        assertEquals(0, OriginalFlashAnimationAssets.rivalStripShapeId(0));
+    }
+
+    private static void assertSvgHash(int shape, String expected) throws Exception {
+        try (InputStream svg = new GZIPInputStream(Files.newInputStream(shapeAsset(shape)))) {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(svg.readAllBytes());
+            StringBuilder hex = new StringBuilder();
+            for (byte value : digest) hex.append(String.format("%02x", value & 255));
+            assertEquals("Original SVG " + shape, expected, hex.toString());
+        }
+    }
+
+    @Test
     public void firstStageRejectsAnyMissingSelectablePortrait() throws IOException {
         FlashAnimationTimeline portraits = OriginalFlashAnimationAssets.loadTimelineBySymbolId(
                 loadScene(), OriginalFlashAnimationAssets.LEADER_PORTRAITS_SYMBOL_ID);

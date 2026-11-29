@@ -340,6 +340,10 @@
       "actionTubeSoundsMatchSourceCallbacksAndClosingFrames"
     ],
     [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "rivalStatusMeterTracksSourceRegardAfterARealTurn"
+    ],
+    [
       "com.example.worlddomination.game.rendering.TechnologyUiInstrumentedTest",
       "originalResearchIsClippedWhiteTintedAndTouchAligned"
     ],
