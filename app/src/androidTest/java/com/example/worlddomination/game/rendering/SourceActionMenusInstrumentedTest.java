@@ -4,6 +4,7 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -16,6 +17,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -26,8 +28,10 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -457,6 +461,58 @@ public final class SourceActionMenusInstrumentedTest {
             if (failure.get() != null) throw new AssertionError("Original action menu integration", failure.get());
         }
     }
+    @Test public void unusableEquipmentTapsAreSilentAndKeepTheDraft() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            assertEquals(0, state.getHuman().getWeapons().get("plane1").inStock);
+            assertFalse(state.getHuman().getWeapons().get("rocket4").active);
+            assertTrue(state.getHuman().getWeapons().get("rocket1").inStock > 0);
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            int[] selections = {0};
+            Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("play")) {
+                            assertEquals(0.8f, (Float) args[2], 0f);
+                            selections[0]++;
+                            return 1L;
+                        }
+                        return null;
+                    });
+            OriginalAudio.Cue cue = OriginalAudio.Cue.STOCK_SELECT;
+            Sound original = sounds.put(cue, recorder);
+            try {
+                equipment(app, "plane1");
+                assertEquals("An empty aircraft row makes no selection", 0, selections[0]);
+                equipment(app, "rocket4");
+                assertEquals("A locked rocket row makes no selection", 0, selections[0]);
+                assertNull(state.getSelectedAction());
+                assertNull(menu(app).getSelectedEquipment());
+
+                begin(app, GameState.Action.PRODUCTION);
+                equipment(app, "rocket1");
+                assertEquals("A stocked rocket cannot be selected in Production", 0, selections[0]);
+                assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
+                assertTrue(field("modalOpen").getBoolean(app));
+
+                begin(app, GameState.Action.PREPARED_ATTACK);
+                equipment(app, "soldier1");
+                assertEquals("Infantry is not a prepared carrier", 0, selections[0]);
+                assertNull(menu(app).getSelectedEquipment());
+                equipment(app, "rocket1");
+                assertEquals("The eligible rocket uses the source stock cue", 1, selections[0]);
+                assertEquals("rocket1", menu(app).getSelectedEquipment());
+            } finally {
+                if (original == null) sounds.remove(cue);
+                else sounds.put(cue, original);
+            }
+        });
+    }
+
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) {

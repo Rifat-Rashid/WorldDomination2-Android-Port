@@ -365,6 +365,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "unusableEquipmentTapsAreSilentAndKeepTheDraft"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "allNinePhoneNavigationRowsOpenTheirSourceViews"
     ],
     [

@@ -4871,9 +4871,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     if (!modalOpen && sourceActionMenu.getError() != null) {
                         setActionDetailsOpen(true);
                     }
-                } else {
-                    selectedEquipment = weapon;
-                    audio.play(OriginalAudio.Cue.STOCK_SELECT);
                 }
                 return;
             }
