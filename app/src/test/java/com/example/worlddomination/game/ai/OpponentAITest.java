@@ -921,6 +921,20 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void attackTargetConsumesSourceFallbackDrawWhenEveryRivalHasACeasefire()
+            throws Exception {
+        GameState state = new GameState(0, 137L);
+        GameState.PlayerState attacker = state.getPlayerState(1);
+        setCeasefireTurns(attacker, 1);
+
+        SequenceRandom random = new SequenceRandom(0, 0);
+        assertNull(OpponentAI.attackTarget(state, attacker, random));
+        assertEquals(1, random.getDrawCount());
+        assertNull(OpponentAI.attackTarget(state, attacker, random));
+        assertEquals(2, random.getDrawCount());
+    }
+
+    @Test
     public void attackTargetUsesSourcePopulationFallbackWhenHostilityIsZero() throws Exception {
         GameState state = new GameState(1, 912L);
         GameState.PlayerState attacker = state.getPlayerState(1);
