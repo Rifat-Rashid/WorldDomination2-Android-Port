@@ -4362,15 +4362,13 @@ public final class GameState {
             case ATTACK:
                 return 0;
             case PREPARED_ATTACK:
-                // A prepared carrier enters the source last-building queue;
-                // a launch result enters the initial battle queue.
-                return order.prepareCarrier ? 1 : 0;
+                // Battle appends preparation records before the other last
+                // buildings. Presenter previews that queue in reverse order.
+                return order.prepareCarrier ? 4 : 0;
             case PRODUCTION:
-                return 2;
             case RESEARCH:
-                return 3;
             case DEFENSE:
-                return 4;
+                return 3;
             case PROPAGANDA:
                 return 5;
             case DIPLOMACY:
