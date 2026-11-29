@@ -873,6 +873,49 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void rejectedLeadingAttackKeepsItsRandomTargetForRetry() throws Exception {
+        assertAttackRetryKeepsTarget(false);
+    }
+
+    @Test
+    public void rejectedSecondSlotAttackKeepsItsRandomTargetForRetry() throws Exception {
+        assertAttackRetryKeepsTarget(true);
+    }
+
+    private static void assertAttackRetryKeepsTarget(boolean secondSlot) throws Exception {
+        GameState state = gameWithRegularFirstOpponent(913L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, "rocket1");
+        setFriendlyRelationsAndNoPrimaryEnemy(actor);
+        for (GameState.PlayerState player : state.getPlayers()) {
+            if (player.id != actor.id) {
+                setRegardToward(actor, player.id, 120);
+            }
+        }
+        state.getPlayerState(4).alive = false;
+        GameState.WeaponState soldier = actor.getWeapons().get("soldier1");
+        soldier.active = true;
+        soldier.inStock = 1;
+
+        // Random target (human), optional duplicate coin, direct route, city,
+        // missing soldier index, then the retry's carrier route and two draws.
+        SequenceRandom random = secondSlot ? new SequenceRandom(2, 1, 0, 2, 0, 0, 0)
+                : new SequenceRandom(2, 0, 1, 0, 2, 0, 0, 0);
+        OpponentAI.ScoredAction attack = new OpponentAI.ScoredAction(GameState.Action.ATTACK, 200);
+        OpponentAI.ScoredAction resources = new OpponentAI.ScoredAction(
+                GameState.Action.RESOURCES, secondSlot ? 250 : 100);
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor, random,
+                secondSlot ? Arrays.asList(resources, attack) : Arrays.asList(attack, resources));
+
+        assertEquals(2, decisions.size());
+        OpponentAI.Decision retry = decisions.get(secondSlot ? 1 : 0);
+        assertEquals(GameState.Action.PREPARED_ATTACK, retry.action);
+        assertEquals("rocket1", retry.weaponName);
+        assertEquals(state.getHuman().id, retry.targetPlayerId);
+        assertEquals(secondSlot ? 7 : 8, random.getDrawCount());
+    }
+
+    @Test
     public void attackScoreRetainsLowestRegardForAnEliminatedRival() throws Exception {
         GameState state = new GameState(1, 915L);
         GameState.PlayerState actor = state.getPlayerState(1);
