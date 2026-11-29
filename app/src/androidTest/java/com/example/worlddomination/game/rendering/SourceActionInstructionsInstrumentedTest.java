@@ -95,7 +95,16 @@ public final class SourceActionInstructionsInstrumentedTest {
                     assertNull(state.getSelectedAction());
                     advance(app, 10);
                     city(app, 0, 0); // Source citySelect warns even with no action selected.
+                    assertNull(state.getSelectedAction());
                     assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 108);
+                    assertIdleWarningPixels(app, "Own-city warning must use the portrait strip", true);
+                    capture(app, "source-idle-own-city-warning.png");
+                    advance(app, 107);
+                    assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 1);
+                    assertIdleWarningPixels(app, "Warning remains until the last source tick", true);
+                    advance(app, 1);
+                    assertNull(instruction.getText());
+                    assertIdleWarningPixels(app, "Warning clears on tick 108", false);
 
                     assertTrue("Fixture accepts source cease-fire proposal",
                             state.submitDiplomacyProposal(1, 0, 0));
@@ -108,6 +117,12 @@ public final class SourceActionInstructionsInstrumentedTest {
                     assertTrue(state.acceptSelectedAction());
                     state.confirmTurn();
                     assertTrue(state.getHuman().hasCeasefireWith(1));
+                    render(app);
+                    city(app, 1, 0);
+                    assertNull(state.getSelectedAction());
+                    assertPrompt(instruction, SourceActionInstruction.CEASEFIRE, 108);
+                    assertIdleWarningPixels(app, "Ceasefire warning must use the portrait strip", true);
+                    capture(app, "source-idle-ceasefire-warning.png");
                     navigation(app, GameState.Action.PROPAGANDA);
                     assertPrompt(instruction, SourceActionInstruction.SELECT_CITY, 108);
                     city(app, 1, 0);
@@ -186,6 +201,38 @@ public final class SourceActionInstructionsInstrumentedTest {
             }));
             assertTrue("Source action instruction integration timed out", done.await(90, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Source action instructions", failure.get());
+        }
+    }
+
+    private static void assertIdleWarningPixels(WorldDominationGame app, String description,
+                                                boolean expected) throws Exception {
+        render(app);
+        Rectangle strip = (Rectangle) field("portraitStrip").get(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 start = viewport.project(new Vector2(strip.x + 1f, strip.y + 1f));
+        Vector2 end = viewport.project(new Vector2(strip.x + strip.width - 1f,
+                strip.y + strip.height - 1f));
+        int x = Math.round(start.x);
+        int y = Math.round(start.y);
+        byte[] rgba = ScreenUtils.getFrameBufferPixels(x, y, Math.round(end.x) - x,
+                Math.round(end.y) - y, false);
+        int warningPixels = 0;
+        int closestToSourceTint = Integer.MAX_VALUE;
+        for (int offset = 0; offset < rgba.length; offset += 4) {
+            int red = rgba[offset] & 255;
+            int green = rgba[offset + 1] & 255;
+            int blue = rgba[offset + 2] & 255;
+            if (red >= 145 && green >= red / 5 && green <= red / 2 && blue <= red / 5) {
+                warningPixels++;
+                closestToSourceTint = Math.min(closestToSourceTint,
+                        Math.abs(red - 255) + Math.abs(green - 63) + Math.abs(blue - 6));
+            }
+        }
+        if (expected) {
+            assertTrue(description + " (" + warningPixels + " pixels)", warningPixels >= 20);
+            assertTrue("The warning uses the original orange tint", closestToSourceTint <= 55);
+        } else {
+            assertEquals(description, 0, warningPixels);
         }
     }
 

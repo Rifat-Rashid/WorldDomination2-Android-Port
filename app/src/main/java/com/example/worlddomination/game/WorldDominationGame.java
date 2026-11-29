@@ -218,6 +218,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final Color RESEARCH_UNAVAILABLE_TEXT = new Color(0.95f, 0.36f, 0.25f, 1f);
     private static final Color DISABLED_TEXT = new Color(0.55f, 0.65f, 0.69f, 1f);
     private static final Color GREEN = new Color(0.17f, 0.95f, 0.30f, 1f);
+    private static final Color SOURCE_CITY_WARNING_COLOR = new Color(0xff3f06ff);
     private static final Color TITLE_TEXT = new Color(0.86f, 0.91f, 0.93f, 1f);
     private static final Color SUBTITLE_TEXT = new Color(0.61f, 0.74f, 0.79f, 1f);
     private static final Color GOLD = new Color(1f, 0.82f, 0.28f, 1f);
@@ -3101,8 +3102,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
         drawStatistics();
         boolean actionSelected = game.getSelectedAction() != null && !isTurnInputBlocked();
-        if (!showsInlineActionFooter()) drawMessageWell(actionSelected ? null : sourceActionInstruction.getText());
-        if (actionSelected && sourceActionInstruction.getText() != null) drawPortraitInstruction();
+        String instruction = sourceActionInstruction.getText();
+        boolean showPortraitInstruction = instruction != null
+                && (actionSelected || !SourceActionInstruction.WELCOME.equals(instruction));
+        if (!showsInlineActionFooter()) drawMessageWell(showPortraitInstruction ? null : instruction);
+        if (showPortraitInstruction) drawPortraitInstruction(instruction);
         font.setColor(TITLE_TEXT);
         drawScoreValue();
         drawCentered("FIRST ACTION", actionSlots[0].x + actionSlots[0].width / 2f,
@@ -3146,12 +3150,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         font.setColor(oldR, oldG, oldB, oldA);
     }
 
-    private void drawPortraitInstruction() {
+    private void drawPortraitInstruction(String instruction) {
         instructionViewport.set(portraitStrip);
         float scale = font.getScaleX();
         font.getData().setScale(7f / font.getLineHeight());
-        font.setColor(GREEN);
-        instructionLayout.setText(font, sourceActionInstruction.getText());
+        boolean cityWarning = SourceActionInstruction.OWN_CITY.equals(instruction)
+                || SourceActionInstruction.CEASEFIRE.equals(instruction);
+        font.setColor(cityWarning ? SOURCE_CITY_WARNING_COLOR : GREEN);
+        instructionLayout.setText(font, instruction);
         batch.flush();
         setScissor(instructionViewport);
         font.draw(batch, instructionLayout, portraitStrip.x + 2f,
