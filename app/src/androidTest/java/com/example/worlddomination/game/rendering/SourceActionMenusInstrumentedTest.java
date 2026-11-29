@@ -861,6 +861,58 @@ public final class SourceActionMenusInstrumentedTest {
         played.clear();
     }
 
+    @Test public void unusableEquipmentTapsAreSilentAndKeepTheDraft() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            assertEquals(0, state.getHuman().getWeapons().get("plane1").inStock);
+            assertFalse(state.getHuman().getWeapons().get("rocket4").active);
+            assertTrue(state.getHuman().getWeapons().get("rocket1").inStock > 0);
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            int[] selections = {0};
+            Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("play")) {
+                            assertEquals(0.8f, (Float) args[2], 0f);
+                            selections[0]++;
+                            return 1L;
+                        }
+                        return null;
+                    });
+            OriginalAudio.Cue cue = OriginalAudio.Cue.STOCK_SELECT;
+            Sound original = sounds.put(cue, recorder);
+            try {
+                equipment(app, "plane1");
+                assertEquals("An empty aircraft row makes no selection", 0, selections[0]);
+                equipment(app, "rocket4");
+                assertEquals("A locked rocket row makes no selection", 0, selections[0]);
+                assertNull(state.getSelectedAction());
+                assertNull(menu(app).getSelectedEquipment());
+
+                begin(app, GameState.Action.PRODUCTION);
+                equipment(app, "rocket1");
+                assertEquals("A stocked rocket cannot be selected in Production", 0, selections[0]);
+                assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
+                assertTrue(field("modalOpen").getBoolean(app));
+
+                begin(app, GameState.Action.PREPARED_ATTACK);
+                equipment(app, "soldier1");
+                assertEquals("Infantry is not a prepared carrier", 0, selections[0]);
+                assertNull(menu(app).getSelectedEquipment());
+                equipment(app, "rocket1");
+                assertEquals("The eligible rocket uses the source stock cue", 1, selections[0]);
+                assertEquals("rocket1", menu(app).getSelectedEquipment());
+            } finally {
+                if (original == null) sounds.remove(cue);
+                else sounds.put(cue, original);
+            }
+        });
+    }
+
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) {

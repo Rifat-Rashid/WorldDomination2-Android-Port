@@ -4916,9 +4916,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         modalOpen = true;
                         audio.play(OriginalAudio.Cue.ACTION_OPEN);
                     }
-                } else {
-                    selectedEquipment = weapon;
-                    audio.play(OriginalAudio.Cue.STOCK_SELECT);
                 }
                 return;
             }
