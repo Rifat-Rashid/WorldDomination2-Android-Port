@@ -2,6 +2,8 @@ package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.simulation.GameState;
 
+import java.util.List;
+
 /** Labels selected by Sub_model's building_names_to_actions_arr, not by the order's action. */
 public final class SourceActionLabelMapping {
     private SourceActionLabelMapping() { }
@@ -34,6 +36,38 @@ public final class SourceActionLabelMapping {
             case "antiAir_still":
             case "antiRocket_still": return GameState.Action.DEFENSE;
             default: return null;
+        }
+    }
+
+    /** Finds the physical slot referenced by the source's logical reveal lookup. */
+    public static int selectionSlot(List<GameState.ActionBuildingEvent> buildings,
+                                    int playerId, GameState.Action label) {
+        if (label == null) return 0;
+        int selectedSlot = 0;
+        int preparedPriority = Integer.MAX_VALUE;
+        // Flash enumerates array keys in reverse insertion order.
+        for (int index = buildings.size() - 1; index >= 0; index--) {
+            GameState.ActionBuildingEvent building = buildings.get(index);
+            if (building.playerId != playerId || actionForFrame(building.frameName) != label) {
+                continue;
+            }
+            if (label != GameState.Action.PREPARED_ATTACK) return building.slot;
+            int priority = preparedSelectionPriority(building.frameName);
+            if (priority < preparedPriority) {
+                preparedPriority = priority;
+                selectedSlot = building.slot;
+            }
+        }
+        return selectedSlot;
+    }
+
+    private static int preparedSelectionPriority(String frameName) {
+        switch (frameName) {
+            case "silo": return 0;
+            case "airfield": return 1;
+            case "sub": return 2;
+            case "space": return 3;
+            default: return Integer.MAX_VALUE;
         }
     }
 }
