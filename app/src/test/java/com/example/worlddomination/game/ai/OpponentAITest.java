@@ -730,12 +730,13 @@ public final class OpponentAITest {
         GameState.PlayerState attacker = state.getPlayerState(1);
         setFriendlyRelationsAndNoPrimaryEnemy(attacker);
 
-        GameState.PlayerState target = OpponentAI.attackTarget(state, attacker,
-                new SequenceRandom(0));
+        SequenceRandom random = new SequenceRandom(0);
+        GameState.PlayerState target = OpponentAI.attackTarget(state, attacker, random);
 
         assertNotNull(target);
-        // The Flash loop indexes activePlayerArr with the filtered rival-array index.
-        assertEquals(3, target.id);
+        // Reference: valid tied targets overwrite in descending array-key order.
+        assertEquals(0, target.id);
+        assertEquals(0, random.getDrawCount());
     }
 
     @Test

@@ -1964,10 +1964,10 @@ public final class OpponentAI {
             return target;
         }
 
-        // The source iterates a filtered rival array but indexes activePlayerArr.
-        // Preserve that selection order and its population filter for full parity.
+        // Source for-in walks the filtered rival keys from last to first,
+        // but uses each key to read activePlayerArr. Equal regard overwrites.
         double lowestRegard = 100;
-        for (int index = 0; index < candidates.size(); index++) {
+        for (int index = candidates.size() - 1; index >= 0; index--) {
             GameState.PlayerState indexed = activePlayers.get(index);
             if (indexed.id != actor.id && indexed.populationMillions > 0
                     && actor.getRegardTowardExact(indexed.id) <= lowestRegard
