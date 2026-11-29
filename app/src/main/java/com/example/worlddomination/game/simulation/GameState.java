@@ -1922,6 +1922,11 @@ public final class GameState {
         selectedProductionCategory = category;
     }
 
+    public boolean isProductionCategoryUnlocked(String category) {
+        int group = productionGroup(category);
+        return group != 0 && isProductionGroupUnlocked(getHuman(), group);
+    }
+
     /** Sets one unlocked category's share while preserving the total 100 percent budget. */
     public boolean configureProduction(String category, int percent) {
         return configureProductionShare(category, percent, false);
