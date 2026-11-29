@@ -4518,17 +4518,19 @@ public final class GameState {
                 // Spy previews come from spawned records after Resources and Media.
                 return isSpyWeapon(order) ? 9 : 0;
             case PREPARED_ATTACK:
-                // Battle appends preparation records before the other last
-                // buildings. Presenter previews that queue in reverse order.
-                return order.prepareCarrier ? 4 : 0;
+                // Submarine preparation emits a dummy battle record, so the
+                // init queue assigns its building before the last queue.
+                return !order.prepareCarrier || "sub".equals(order.actionBuildingFrameName)
+                        ? 0 : 4;
             case PRODUCTION:
             case RESEARCH:
             case DEFENSE:
                 return 3;
             case PROPAGANDA:
-                return 5;
             case DIPLOMACY:
-                return 6;
+                // Both frames share the in-battle queue. Its reverse traversal
+                // restores the original slot order within each nation.
+                return 5;
             case RESOURCES:
                 return 7;
             case MASS_MEDIA:
