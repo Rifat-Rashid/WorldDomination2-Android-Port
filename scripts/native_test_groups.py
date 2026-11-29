@@ -33,7 +33,7 @@ LEGAL_TERMINAL = "com.example.worlddomination.game.rendering.SourceLegalTerminal
 LEGAL_TERMINAL_EVIDENCE = {
     f"legal-terminal-{outcome}-{phase}.png"
     for outcome in ("victory", "defeat")
-    for phase in ("terminal-battle", "intro", "score-complete", "new-game")
+    for phase in ("terminal-battle", "hud-handoff", "intro", "score-complete", "new-game")
 }
 PREPARED_STOCK_EVIDENCE = {
     "stock-prepared-launch-accepted.png", "stock-prepared-launch-removed.png"
@@ -235,6 +235,10 @@ PHONE_TOOLBAR_AUDIO_EVIDENCE = {
 
 ENDGAME_FAILURE = "com.example.worlddomination.game.rendering.SourceEndgameInstrumentedTest"
 ENDGAME_FAILURE_EVIDENCE = {"source-endgame-unsaved-score.png"}
+RIVAL_CEASEFIRE = "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest"
+RIVAL_CEASEFIRE_EVIDENCE = {"source-rival-ceasefire-peers.png"} | {
+    f"source-rival-ceasefire-turn-{turn}.png" for turn in (2, 7, 8)
+}
 
 
 def load_manifest(path: Path = MANIFEST) -> dict:
@@ -408,7 +412,8 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (RESOURCE_MODAL_CONTEXT, RESOURCE_MODAL_CONTEXT_EVIDENCE,
                      "resource modal context recovery"),
                     (TECHNOLOGY_FIELDS, TECHNOLOGY_FIELDS_EVIDENCE, "technology fields"),
-                    (ENDGAME_FAILURE, ENDGAME_FAILURE_EVIDENCE, "unsaved score")):
+                    (ENDGAME_FAILURE, ENDGAME_FAILURE_EVIDENCE, "unsaved score"),
+                    (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire")):
                 if selected_class in group["classes"]:
                     missing = required - names
                     if missing:

@@ -1,6 +1,13 @@
 package com.example.worlddomination.game.ui;
 
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameState;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -77,6 +84,47 @@ public final class ActionSlotAnimationTest {
         assertEquals(10, animation.getFrame(1));
         assertNull(animation.getDisplayedAction(0));
         assertNull(animation.getDisplayedAction(1));
+    }
+
+    @Test
+    public void tubeFrameCuesPlayOncePerMatchingDirectionOnBothSlots() throws Exception {
+        JsonValue source;
+        try (InputStream input = getClass().getResourceAsStream("/source-action-tube-cues.json")) {
+            assertNotNull(input);
+            source = new JsonReader().parse(input);
+        }
+        GameState state = new GameState(1, 17L);
+        state.selectAction(GameState.Action.RESOURCES);
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(state.acceptSelectedAction());
+
+        List<ActionSlotAnimation.FrameCue> heard = new ArrayList<>();
+        ActionSlotAnimation animation = new ActionSlotAnimation(heard::add);
+        animation.synchronize(state, false, false, 0f);
+        animation.tick();
+        assertTrue("Accepting from the default-open position does not cross a cue", heard.isEmpty());
+        animation.synchronize(state, true, false, 0f);
+        assertCueAtFrame(animation, heard, source.get("closing").getInt("frame"), ActionSlotAnimation.FrameCue.CLOSE);
+
+        state.clearQueuedActions();
+        animation.synchronize(state, false, false, 0f);
+        assertCueAtFrame(animation, heard, source.get("opening").getInt("frame"), ActionSlotAnimation.FrameCue.OPEN);
+    }
+
+    private static void assertCueAtFrame(ActionSlotAnimation animation, List<ActionSlotAnimation.FrameCue> heard,
+                                         int sourceFrame, ActionSlotAnimation.FrameCue cue) {
+        int crossings = 0;
+        for (int tick = 0; tick < 13; tick++) {
+            int before = animation.getFrame(0);
+            animation.tick();
+            if (animation.getFrame(0) == sourceFrame && before != sourceFrame) {
+                assertEquals(Arrays.asList(cue, cue), heard);
+                crossings++;
+            } else assertEquals(Collections.emptyList(), heard);
+            heard.clear();
+        }
+        assertEquals(1, crossings);
     }
 
     @Test

@@ -250,11 +250,11 @@ public final class SourceAircraftPlayback {
         if (targetY > y) {
             yDistance = targetY - y;
             yTargetStep = Math.floor(STEP / 100d * (100d / (xDistance + yDistance) * yDistance));
-            if (yTargetStep > yStep) yStep += 1d;
+            if (yTargetStep > yStep) yStep += route.yAcceleration;
         } else {
             yDistance = y - targetY;
             yTargetStep = -Math.floor(STEP / 100d * (100d / (xDistance + yDistance) * yDistance));
-            if (yTargetStep < yStep) yStep -= 1d;
+            if (yTargetStep < yStep) yStep -= route.yAcceleration;
         }
         if (x < targetX + RANGE && x > targetX - RANGE
                 && y < targetY + RANGE && y > targetY - RANGE) atTarget = true;

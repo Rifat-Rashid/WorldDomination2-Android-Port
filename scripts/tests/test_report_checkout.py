@@ -97,7 +97,7 @@ class ReportCheckoutTest(unittest.TestCase):
         tasks = re.findall(r'(?m)^            task: (.+)$', self.matrix)
         self.assertEqual(230, len(tasks))
         filters = [pattern for task in tasks for pattern in selectors(task.strip().strip("'"))]
-        self.assertEqual(486, len(filters))
+        self.assertEqual(489, len(filters))
         for pattern in (
                 'com.example.worlddomination.game.ai.OpponentTurnPlannerTest',
                 'com.example.worlddomination.game.ai.DecisionRequestSerializationTest',

@@ -1,0 +1,176 @@
+{
+  "direct": {
+    "opponents": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "seed": 72,
+    "difficulty": 2,
+    "offers": [
+      {
+        "leader": 3,
+        "option": 4
+      }
+    ],
+    "initial": {
+      "selected": null,
+      "activeStock": null,
+      "city": null,
+      "slots": [
+        null,
+        null
+      ],
+      "inStock": 5,
+      "inUse": 0,
+      "displayStock": 5,
+      "funds": 30,
+      "rng": 0.6625195987400552
+    },
+    "first": {
+      "selected": null,
+      "activeStock": null,
+      "city": null,
+      "slots": [
+        "attack",
+        null
+      ],
+      "inStock": 5,
+      "inUse": 1,
+      "displayStock": 4,
+      "funds": 30,
+      "rng": 0.6625195987400552
+    },
+    "reselected": {
+      "selected": "attack",
+      "activeStock": "soldier1",
+      "city": null,
+      "slots": [
+        null,
+        null
+      ],
+      "inStock": 5,
+      "inUse": 1,
+      "displayStock": 4,
+      "funds": 30,
+      "rng": 0.6625195987400552
+    },
+    "replaced": {
+      "selected": null,
+      "activeStock": null,
+      "city": null,
+      "slots": [
+        "attack",
+        null
+      ],
+      "inStock": 5,
+      "inUse": 1,
+      "displayStock": 4,
+      "funds": 30,
+      "rng": 0.6625195987400552
+    },
+    "target": 1,
+    "cities": [
+      0,
+      1
+    ],
+    "newSounds": [
+      "interface_Switch Action selection2.wav",
+      "interface_openactiondevice.wav",
+      "interface_Switch Action selection.wav",
+      "interface_Switch Sounds 1.wav",
+      "interface_Switch Sounds 1.wav",
+      "interface_Switch Sounds 1.wav"
+    ]
+  },
+  "prepared": {
+    "opponents": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "seed": 72,
+    "difficulty": 2,
+    "offers": [],
+    "initial": {
+      "selected": null,
+      "activeStock": null,
+      "city": null,
+      "slots": [
+        null,
+        null
+      ],
+      "inStock": 1,
+      "inUse": 0,
+      "displayStock": 1,
+      "funds": 76,
+      "rng": 0.5119923631439346
+    },
+    "first": {
+      "selected": null,
+      "activeStock": null,
+      "city": null,
+      "slots": [
+        "preAttack",
+        null
+      ],
+      "inStock": 1,
+      "inUse": 1,
+      "displayStock": 0,
+      "funds": 76,
+      "rng": 0.5119923631439346
+    },
+    "reselected": {
+      "selected": "preAttack",
+      "activeStock": "warhead1",
+      "city": null,
+      "slots": [
+        null,
+        null
+      ],
+      "inStock": 1,
+      "inUse": 1,
+      "displayStock": 0,
+      "funds": 76,
+      "rng": 0.5119923631439346
+    },
+    "replaced": {
+      "selected": null,
+      "activeStock": null,
+      "city": null,
+      "slots": [
+        "preAttack",
+        null
+      ],
+      "inStock": 1,
+      "inUse": 1,
+      "displayStock": 0,
+      "funds": 76,
+      "rng": 0.5119923631439346
+    },
+    "target": 1,
+    "cities": [
+      0,
+      1
+    ],
+    "newSounds": [
+      "interface_Switch Action selection2.wav",
+      "interface_openactiondevice.wav",
+      "interface_Switch Action selection.wav",
+      "interface_Switch Sounds 1.wav",
+      "interface_Switch Sounds 1.wav",
+      "interface_Switch Sounds 1.wav"
+    ],
+    "allocation": 10,
+    "weapon": "warhead1",
+    "priorOffers": [
+      {
+        "leader": 3,
+        "option": 4
+      }
+    ]
+  },
+  "referenceSwfSha256": "fe60c4d8793a23e7ddd59ddcb406b5471540e28d64f7552d17308fbb269e6fe1"
+}

@@ -28,6 +28,64 @@ import static org.junit.Assert.fail;
 
 public final class OriginalFlashAnimationAssetsTest {
     @Test
+    public void rivalContaminationBadgeKeepsTheOriginalSvgAndRegistration() throws Exception {
+        int shape = OriginalFlashAnimationAssets.RIVAL_CONTAMINATION_BADGE_SHAPE_ID;
+        assertEquals(3194, shape);
+        Path path = Paths.get("src/main/assets/original/runtime/shapes/" + shape + ".svgz");
+        byte[] svg;
+        try (InputStream input = new GZIPInputStream(Files.newInputStream(path))) {
+            svg = input.readAllBytes();
+        }
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(svg);
+        StringBuilder hex = new StringBuilder();
+        for (byte value : digest) hex.append(String.format("%02x", value & 255));
+        assertEquals("43de9151411b5dcf4f70b355f3c17a2375026a121c6eb0bd982645a8ea27da61",
+                hex.toString());
+        float[] registration = new float[2];
+        OriginalFlashAnimationAssets.parseRegistrationOrigin(
+                new String(svg, StandardCharsets.UTF_8), registration);
+        assertEquals(-17.95f, registration[0], .001f);
+        assertEquals(-18f, registration[1], .001f);
+    }
+
+    @Test
+    public void sourcePortraitInstructionCropRemainsInTheOriginalPanel() throws Exception {
+        int shape = OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID;
+        assertEquals(4456, shape);
+        Path path = Paths.get("src/main/assets/original/runtime/shapes/" + shape + ".svgz");
+        byte[] svg;
+        try (InputStream input = new GZIPInputStream(Files.newInputStream(path))) {
+            svg = input.readAllBytes();
+        }
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(svg);
+        StringBuilder hex = new StringBuilder();
+        for (byte value : digest) hex.append(String.format("%02x", value & 255));
+        assertEquals("920234182e8b05d58e7b75984bc8bd08294ec74d6a454bda29f9e96c0c602420",
+                hex.toString());
+    }
+
+    @Test
+    public void rivalCeasefireBadgeUsesTheOriginalWhiteVector() throws Exception {
+        int shapeId = OriginalFlashAnimationAssets.RIVAL_CEASEFIRE_BADGE_SHAPE_ID;
+        assertEquals(3108, shapeId);
+        Path path = Paths.get("src/main/assets/original/runtime/shapes/" + shapeId + ".svgz");
+        byte[] svg;
+        try (InputStream shape = new GZIPInputStream(Files.newInputStream(path))) {
+            svg = shape.readAllBytes();
+        }
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(svg);
+        StringBuilder hex = new StringBuilder();
+        for (byte value : digest) hex.append(String.format("%02x", value & 255));
+        assertEquals("b65c61704731106b6f083bf6ebaa8f210a40a4f8ceb2a6637ed0e4b487ddf03c",
+                hex.toString());
+        float[] registration = new float[2];
+        OriginalFlashAnimationAssets.parseRegistrationOrigin(
+                new String(svg, StandardCharsets.UTF_8), registration);
+        assertEquals(.1f, registration[0], 0f);
+        assertEquals(-.55f, registration[1], 0f);
+    }
+
+    @Test
     public void battlefieldFramePreservesTheSourceTransparentBitmap() throws Exception {
         Path path = Paths.get("src/main/assets/original/ui/battlefield-frame.png");
         byte[] bytes = Files.readAllBytes(path);
@@ -78,6 +136,63 @@ public final class OriginalFlashAnimationAssetsTest {
         battleCandidates.add(9999);
         assertEquals(Set.of(9999), OriginalFlashAnimationAssets.excludeAlreadyPackedShapes(
                 battleCandidates, firstStage, combined));
+    }
+
+    @Test
+    public void defeatedRivalsUseEveryAuthoredPortraitFrameAndPackagedShape() throws Exception {
+        JsonValue source;
+        try (InputStream fixture = getClass().getResourceAsStream("/source-defeated-portrait-frames.json")) {
+            assertNotNull(fixture);
+            source = new JsonReader().parse(fixture);
+        }
+        JsonValue scene = loadScene();
+        FlashAnimationTimeline defeated = OriginalFlashAnimationAssets.loadTimelines(scene)
+                .get(OriginalFlashAnimationAssets.DEFEATED_LEADER_PORTRAITS_TIMELINE);
+        assertNotNull(defeated);
+        assertEquals(19, source.get("frames").size);
+        Set<Integer> packed = OriginalFlashAnimationAssets.collectPortraitShapeIds(
+                defeated, shape -> Files.isRegularFile(shapeAsset(shape)));
+        assertEquals("Nineteen defeated portraits plus the shared removal shape", 20, packed.size());
+        java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+        for (JsonValue observed : source.get("frames")) {
+            int shape = observed.getInt("shape");
+            int frame = observed.getInt("frame");
+            assertEquals(shape, defeated.getFrame(frame - 1).shapeId);
+            assertTrue(packed.contains(shape));
+            try (InputStream original = new GZIPInputStream(Files.newInputStream(shapeAsset(shape)))) {
+                byte[] digest = sha.digest(original.readAllBytes());
+                StringBuilder hex = new StringBuilder();
+                for (byte value : digest) hex.append(String.format("%02x", value & 255));
+                assertEquals("Original Flash shape " + shape, observed.getString("sha256"), hex.toString());
+            }
+        }
+    }
+
+    @Test
+    public void rivalMeterAndCountryStripsUseOriginalSourceShapes() throws Exception {
+        JsonValue source;
+        try (InputStream fixture = getClass().getResourceAsStream("/source-rival-status-seed1.json")) {
+            assertNotNull(fixture);
+            source = new JsonReader().parse(fixture);
+        }
+        String[] colors = {"blue", "red", "orange", "yellow", "green"};
+        for (int i = 0; i < colors.length; i++) {
+            JsonValue strip = source.get("strips").get(colors[i]);
+            int shape = OriginalFlashAnimationAssets.rivalStripShapeId(i + 1);
+            assertEquals(strip.getInt("shape"), shape);
+            assertSvgHash(shape, strip.getString("sha256"));
+        }
+        assertSvgHash(OriginalFlashAnimationAssets.RIVAL_REGARD_MASK, source.getString("maskSha256"));
+        assertEquals(0, OriginalFlashAnimationAssets.rivalStripShapeId(0));
+    }
+
+    private static void assertSvgHash(int shape, String expected) throws Exception {
+        try (InputStream svg = new GZIPInputStream(Files.newInputStream(shapeAsset(shape)))) {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(svg.readAllBytes());
+            StringBuilder hex = new StringBuilder();
+            for (byte value : digest) hex.append(String.format("%02x", value & 255));
+            assertEquals("Original SVG " + shape, expected, hex.toString());
+        }
     }
 
     @Test

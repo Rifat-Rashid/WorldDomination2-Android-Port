@@ -22,6 +22,24 @@ import java.util.Set;
 
 public final class GameStateTest {
     @Test
+    public void settledTurnPublishesZeroForAnOverdrawnCity() {
+        GameState game = new GameState(2, 125L, false);
+        CityState city = game.getPlayerState(3).getCity(0);
+        city.setPopulationMillions(-11);
+        int ruinFrame = city.getDeathFrame();
+
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+
+        assertEquals(1, game.getTurn());
+        assertEquals(0, city.populationMillions);
+        assertEquals(ruinFrame, city.getArtworkFrame());
+    }
+
+    @Test
     public void implementedActionsAreAvailableFromTheNativeNavigationPanel() {
         for (GameState.Action action : GameState.Action.values()) {
             assertTrue(action.label, action.isPorted());
@@ -38,16 +56,17 @@ public final class GameStateTest {
         assertTrue(state.acceptSelectedAction());
 
         for (int i = 0; i < 6; i++) {
-            state.selectAction(GameState.Action.DIPLOMACY);
+            state.removeQueuedAction(1);
+            state.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue(state.acceptSelectedAction());
         }
-        String fullActionQueueMessage =
-                "Both action slots are full. Confirm the turn or clear them.";
+        String removedActionMessage = "Mass Media removed.";
         assertTrue(state.getMessages().size() > 4);
-        assertTrue(state.getMessages().contains(fullActionQueueMessage));
+        assertTrue(state.getMessages().contains(removedActionMessage));
 
         state.confirmTurn();
 
-        assertFalse(state.getMessages().contains(fullActionQueueMessage));
+        assertFalse(state.getMessages().contains(removedActionMessage));
         assertFalse(state.getMessages().contains(
                 "Welcome, commander. Select two actions."));
         assertTrue(state.getMessages().contains("Turn 1 complete."));

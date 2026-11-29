@@ -70,9 +70,9 @@ public final class SourceEasySpyProductionTest {
         int budget() { return high.definition.costMillions + 5; }
         long resolve() throws Exception {
             Method method = GameState.class.getDeclaredMethod("resolveProductionInvestment",
-                    GameState.PlayerState.class, String.class, double.class, boolean.class);
+                    GameState.PlayerState.class, String.class, double.class);
             method.setAccessible(true);
-            return (Long) method.invoke(game, player, "spy", (double) budget(), false);
+            return (Long) method.invoke(game, player, "spy", (double) budget());
         }
     }
 

@@ -6,6 +6,7 @@
     "nativeXmlSha256": "4337322429ec8168881382c260de990be4ef29cd4d4efe06050f2054cfd5f26a"
   },
   "requiredClasses": [
+    "com.example.worlddomination.GameAppContextInstrumentedTest",
     "com.example.worlddomination.testing.GameActivityScenarioInstrumentedTest",
     "com.example.worlddomination.game.assets.EarlySetupPortraitsInstrumentedTest",
     "com.example.worlddomination.game.rendering.FlashAtlasContextRecoveryInstrumentedTest",
@@ -72,9 +73,11 @@
     "com.example.worlddomination.game.rendering.SourceEndgameContextRecoveryInstrumentedTest",
     "com.example.worlddomination.game.ui.PropagandaUiInstrumentedTest",
     "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceSiloRocketClockInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceSiloRocketRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourcePreparedAirfieldLocationInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseClockInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceAircraftSmokeCropRenderingInstrumentedTest",
@@ -133,6 +136,7 @@
     {
       "id": "a",
       "classes": [
+        "com.example.worlddomination.GameAppContextInstrumentedTest",
         "com.example.worlddomination.testing.GameActivityScenarioInstrumentedTest",
         "com.example.worlddomination.game.assets.EarlySetupPortraitsInstrumentedTest",
         "com.example.worlddomination.game.assets.BitmapPixmapTransferInstrumentedTest",
@@ -169,8 +173,10 @@
         "com.example.worlddomination.game.rendering.SourceEndgameInstrumentedTest",
         "com.example.worlddomination.game.ui.PropagandaUiInstrumentedTest",
         "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceSiloRocketClockInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourcePreparedAirfieldLocationInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseClockInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceAircraftSmokeCropRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceRocketImpactRenderingInstrumentedTest",
@@ -272,6 +278,10 @@
   ],
   "expectedCases": [
     [
+      "com.example.worlddomination.GameAppContextInstrumentedTest",
+      "configuredPackageLaunchesTheGameActivity"
+    ],
+    [
       "com.example.worlddomination.testing.GameActivityScenarioInstrumentedTest",
       "repeatedFullAtlasLaunchesReleaseManagedResources"
     ],
@@ -328,6 +338,14 @@
       "economyMenusRouteTouchesReserveBudgetsAndRefundTheirOwnSlots"
     ],
     [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "actionTubeSoundsMatchSourceCallbacksAndClosingFrames"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "rivalStatusMeterTracksSourceRegardAfterARealTurn"
+    ],
+    [
       "com.example.worlddomination.game.rendering.TechnologyUiInstrumentedTest",
       "originalResearchIsClippedWhiteTintedAndTouchAligned"
     ],
@@ -365,11 +383,39 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "unusableEquipmentTapsAreSilentAndKeepTheDraft"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "fullShipIgnoresSparePayloadTapsAndQueuesItsOriginalTargets"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "allNinePhoneNavigationRowsOpenTheirSourceViews"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "disabledResourcesTapKeepsProductionOpenAndAcceptable"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "technologyControlAcceptsResearchWithCanonicalTechnologyHazard"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "originalMenusSelectTargetsEquipmentAndQueueAllFiveActions"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "stockShortcutsRetargetQueuedSoldierAndLastPayload"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "authoredCancelPlaysCueInDetailsMapAndPreparedPrompt"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "navigationRowsPlaySourceSwitchCues"
     ],
     [
       "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
@@ -692,6 +738,10 @@
       "tapsUseDrawnRivalCardsAndRespectGesturesAndOverlays"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest",
+      "authoredCeasefireBadgesFollowAcceptedTermsAndPeerOrder"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourceSiloRocketClockInstrumentedTest",
       "earlySuccessfulStrikeMatches341HostTicks"
     ],
@@ -706,6 +756,14 @@
     [
       "com.example.worlddomination.game.rendering.SourcePreparedAirfieldLocationInstrumentedTest",
       "slotTwoAirfieldRetainsPreparedPositionAcrossWorldPlayback"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
+      "airfieldAndSiloShareAnAntiAircraftDefender"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
+      "airfieldAndSiloShareAnAntiRocketDefender"
     ],
     [
       "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseClockInstrumentedTest",
@@ -774,6 +832,14 @@
     [
       "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
       "defenseSliderUsesOriginalCandidatesAndRoundedUnusedAmounts"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
+      "sourceSliderLatchesTrackAndSettlesTheLastMotionValue"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
+      "productionFooterUsesAuthoredBoundsAndCancelCue"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceProductionFooterInstrumentedTest",

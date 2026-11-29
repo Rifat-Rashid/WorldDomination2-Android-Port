@@ -4,18 +4,21 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -24,10 +27,17 @@ import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,6 +46,147 @@ import static org.junit.Assert.*;
 /** Runs original menu controls through the real phone viewport and touch dispatcher. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceActionMenusInstrumentedTest {
+    @Test @SuppressWarnings("unchecked")
+    public void disabledResourcesTapKeepsProductionOpenAndAcceptable() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            Field disabled = GameState.PlayerState.class.getDeclaredField("bioloadedActions");
+            disabled.setAccessible(true);
+            ((Set<GameState.Action>) disabled.get(state.getHuman())).add(GameState.Action.RESOURCES);
+            state.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue(state.acceptSelectedAction());
+            int funds = state.getTurnMoneyMillions();
+
+            begin(app, GameState.Action.PRODUCTION);
+            Rectangle[] sliders = (Rectangle[]) field("productionSliderHitTargets").get(app);
+            tap(app, sliders[5]); // Soldier slider.
+            int investment = state.getProductionPercent("soldier");
+            assertTrue("An investment was selected by touch", investment > 0);
+            int reservedBudget = state.getSelectedProductionTotalBudgetMillions();
+
+            Rectangle resources = ((Rectangle[]) field("navRows").get(app))[GameState.Action.RESOURCES.ordinal()];
+            Rectangle navigation = (Rectangle) field("navViewport").get(app);
+            assertTrue(navigation.contains(resources.x + resources.width / 2f,
+                    resources.y + resources.height / 2f));
+            tap(app, resources);
+            assertTrue("Keep the production dialog open", field("modalOpen").getBoolean(app));
+            assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
+            assertEquals(investment, state.getProductionPercent("soldier"));
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
+            assertEquals(funds, state.getTurnMoneyMillions());
+
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            assertEquals(GameState.Action.PRODUCTION, state.getQueuedAction(1));
+            assertFalse(field("modalOpen").getBoolean(app));
+            assertEquals(funds - reservedBudget, state.getTurnMoneyMillions());
+
+            List<String> queuedMessages = List.copyOf(state.getMessages());
+            Rectangle technology = ((Rectangle[]) field("navRows").get(app))[GameState.Action.RESEARCH.ordinal()];
+            assertTrue(navigation.contains(technology.x + technology.width / 2f,
+                    technology.y + technology.height / 2f));
+            tap(app, technology);
+            String preview = (String) field("selectedEquipment").get(app);
+            assertTrue("Test with stocked equipment", state.getAvailableWeaponStock(0, "rocket1") > 0);
+            equipment(app, "rocket1");
+            assertEquals(preview, field("selectedEquipment").get(app));
+            assertNull(state.getSelectedAction());
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
+            assertEquals(GameState.Action.PRODUCTION, state.getQueuedAction(1));
+            assertEquals(funds - reservedBudget, state.getTurnMoneyMillions());
+            assertEquals(queuedMessages, state.getMessages());
+
+            Rectangle production = ((Rectangle[]) field("navRows").get(app))[GameState.Action.PRODUCTION.ordinal()];
+            tap(app, production);
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
+            assertNull(state.getQueuedAction(1));
+            assertEquals(funds, state.getTurnMoneyMillions());
+        });
+    }
+
+    @Test @SuppressWarnings("unchecked")
+    public void technologyControlAcceptsResearchWithCanonicalTechnologyHazard() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            Field lockField = GameState.PlayerState.class.getDeclaredField("bioloadedActions");
+            lockField.setAccessible(true);
+            Set<GameState.Action> hazards = (Set<GameState.Action>) lockField.get(state.getHuman());
+            hazards.add(GameState.Action.RESEARCH);
+            hazards.add(GameState.Action.RESOURCES);
+            int budget = state.getTurnMoneyMillions();
+
+            begin(app, GameState.Action.RESEARCH);
+            assertTrue(field("modalOpen").getBoolean(app));
+            render(app);
+            Rectangle[] cards = (Rectangle[]) field("technologyCards").get(app);
+            String[] choices = (String[]) field("researchChoiceByCard").get(app);
+            int soldierCard = Arrays.asList(choices).indexOf("soldier2");
+            assertTrue("The soldier upgrade is visible", soldierCard >= 0);
+            tap(app, cards[soldierCard]);
+            assertEquals("soldier2", state.getSelectedTechnology());
+            tap(app, (Rectangle) field("technologyAccept").get(app));
+
+            assertEquals(GameState.Action.RESEARCH, state.getQueuedAction(0));
+            assertEquals(budget - 10, state.getTurnMoneyMillions());
+            assertTrue(state.isActionBioloaded(0, GameState.Action.RESEARCH));
+            assertFalse(state.isHumanActionControlBioloaded(GameState.Action.RESEARCH));
+            assertTrue(state.isHumanActionControlBioloaded(GameState.Action.RESOURCES));
+        });
+    }
+
+    @Test public void navigationRowsPlaySourceSwitchCues() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            Map<OriginalAudio.Cue, Sound> originals = new EnumMap<>(OriginalAudio.Cue.class);
+            List<String> starts = new ArrayList<>();
+            OriginalAudio.Cue[] navigationCues = {OriginalAudio.Cue.ACTION_SWITCH,
+                    OriginalAudio.Cue.ACTION_SWITCH_OFF, OriginalAudio.Cue.ACTION_OPEN,
+                    OriginalAudio.Cue.ACTION_CLOSE};
+            for (OriginalAudio.Cue cue : navigationCues) {
+                Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                        new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                            if (method.getName().equals("play")) {
+                                starts.add(cue.name() + "@" + args[2]);
+                                return 1L;
+                            }
+                            return null;
+                        });
+                originals.put(cue, sounds.put(cue, recorder));
+            }
+            try {
+                for (GameState.Action action : GameState.Action.navigationValues()) {
+                    starts.clear();
+                    begin(app, action);
+                    assertEquals(action.label, Collections.singletonList("ACTION_SWITCH@-0.8"), starts);
+                    if (action == GameState.Action.RESOURCES) {
+                        starts.clear();
+                        tapNavigationRow(app, action);
+                        assertNull(state.getSelectedAction());
+                        assertFalse(field("modalOpen").getBoolean(app));
+                        assertEquals(Collections.singletonList("ACTION_SWITCH_OFF@-0.8"), starts);
+                    }
+                }
+                begin(app, GameState.Action.RESOURCES);
+                tap(app, (Rectangle) field("modalAccept").get(app));
+                assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
+                starts.clear();
+                tapNavigationRow(app, GameState.Action.RESOURCES);
+                assertEquals(Arrays.asList("ACTION_SWITCH_OFF@-0.8", "ACTION_OPEN@0.0"), starts);
+                assertNull(state.getQueuedAction(0));
+                assertNull(state.getSelectedAction());
+            } finally {
+                for (Map.Entry<OriginalAudio.Cue, Sound> original : originals.entrySet()) {
+                    if (original.getValue() == null) sounds.remove(original.getKey());
+                    else sounds.put(original.getKey(), original.getValue());
+                }
+            }
+        });
+    }
+
     @Test public void allNinePhoneNavigationRowsOpenTheirSourceViews() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameSetup setup = new GameSetup(0L);
@@ -234,6 +385,101 @@ public final class SourceActionMenusInstrumentedTest {
         }
     }
 
+    @Test public void stockShortcutsRetargetQueuedSoldierAndLastPayload() throws Exception {
+        JsonValue source;
+        try (InputStream fixture = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-stock-shortcut-reselection.json")) {
+            source = new JsonReader().parse(fixture);
+        }
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            retargetFromStock(app, source.get("direct"), GameState.Action.ATTACK, "soldier1");
+            JsonValue prepared = source.get("prepared");
+            retargetFromStock(app, prepared, GameState.Action.PREPARED_ATTACK, prepared.getString("weapon"));
+        });
+    }
+
+    private static void retargetFromStock(WorldDominationGame app, JsonValue trace,
+                                          GameState.Action action, String stockName) throws Exception {
+        GameSetup setup = new GameSetup(trace.getLong("seed"));
+        setup.setDifficulty(trace.getInt("difficulty"));
+        for (JsonValue leader : trace.get("opponents")) assertTrue(setup.toggleOpponent(leader.asInt()));
+        GameState state = new GameState(setup);
+        state.selectAction(GameState.Action.PRODUCTION);
+        boolean prepared = action == GameState.Action.PREPARED_ATTACK;
+        if (prepared) {
+            int allocation = trace.getInt("allocation");
+            assertTrue(state.configureProductionSlider("warhead", allocation));
+            assertTrue(state.configureProductionSlider("rockets", allocation));
+        } else {
+            assertTrue(state.configureProductionSlider("soldier", 100));
+        }
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+        if (prepared) {
+            rejectStockTraceOffers(state, trace.get("priorOffers"));
+            state.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(state.configurePreparedCarrier("rocket1"));
+            assertTrue(state.acceptSelectedAction());
+            state.selectAction(GameState.Action.RESOURCES);
+            assertTrue(state.acceptSelectedAction());
+            state.confirmTurn();
+        }
+        rejectStockTraceOffers(state, trace.get("offers"));
+        Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+        activate.setAccessible(true);
+        activate.invoke(app, state);
+        assertStockTrace(app, state, trace.get("initial"), stockName, null, null);
+
+        int target = trace.getInt("target");
+        int firstCity = trace.get("cities").getInt(0);
+        equipment(app, stockName);
+        cityTap(app, target, firstCity);
+        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+        assertStockTrace(app, state, trace.get("first"), stockName, null, action);
+        assertEquals(target, state.getQueuedTargetPlayer(0));
+        assertEquals(firstCity, state.getQueuedTargetCity(0));
+
+        equipment(app, stockName);
+        assertStockTrace(app, state, trace.get("reselected"), stockName, action, null);
+        assertEquals(stockName, menu(app).getSelectedEquipment());
+        assertEquals(-1, state.getSelectedMapCityIndex());
+        assertFalse(state.hasSelectedActionCityTarget());
+        assertFalse(menu(app).isAcceptVisible());
+        if (prepared) assertEquals("rocket1", state.getPreparedCarrierName(0));
+
+        int newCity = trace.get("cities").getInt(1);
+        cityTap(app, target, newCity);
+        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+        assertStockTrace(app, state, trace.get("replaced"), stockName, null, action);
+        assertEquals(target, state.getQueuedTargetPlayer(0));
+        assertEquals(newCity, state.getQueuedTargetCity(0));
+    }
+
+    private static void rejectStockTraceOffers(GameState state, JsonValue offers) {
+        for (JsonValue offer : offers) {
+            GameState.DiplomacyProposal proposal = state.getPendingHumanDiplomacyProposal();
+            assertNotNull(proposal);
+            assertEquals(offer.getInt("leader"), proposal.proposerId);
+            assertEquals(offer.getInt("option"), proposal.optionIndex);
+            assertTrue(state.respondToDiplomacyProposal(false));
+        }
+        assertNull(state.getPendingHumanDiplomacyProposal());
+    }
+
+    private static void assertStockTrace(WorldDominationGame app, GameState state, JsonValue frame,
+                                         String equipment, GameState.Action draft, GameState.Action firstSlot)
+            throws Exception {
+        assertEquals(frame.name, draft, state.getSelectedAction());
+        assertEquals(frame.name, firstSlot, state.getQueuedAction(0));
+        assertNull(frame.name, state.getQueuedAction(1));
+        assertEquals(frame.name, frame.getInt("funds"), state.getHuman().moneyMillions);
+        assertEquals(frame.name, frame.getInt("inStock"), state.getWeaponStock(0, equipment));
+        assertEquals(frame.name, frame.getInt("displayStock"), menu(app).availableStock(state, equipment));
+        assertEquals(frame.name, frame.getDouble("rng"), state.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
     @Test public void originalMenusSelectTargetsEquipmentAndQueueAllFiveActions() throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);
@@ -255,7 +501,8 @@ public final class SourceActionMenusInstrumentedTest {
                     state = fresh(app);
                     begin(app, GameState.Action.DIPLOMACY);
                     assertSourceDiplomacyPortraits(app);
-                    sourceTap(app, 50, 80); sourceTap(app, 70, 169);
+                    sourceTap(app, 50, 80);
+                    assertSelectionAudio(app, 70, 169, OriginalAudio.Cue.UNIT_SELECT);
                     assertTrue(menu(app).hasLeader()); assertTrue(menu(app).hasOption());
                     assertEquals(1, state.getSelectedTargetPlayer());
                     capture(app, "source-diplomacy.png"); accept(app, state, GameState.Action.DIPLOMACY);
@@ -283,7 +530,8 @@ public final class SourceActionMenusInstrumentedTest {
                     capture(app, "source-direct-attack.png"); accept(app, state, GameState.Action.ATTACK);
 
                     state = fresh(app); begin(app, GameState.Action.ATTACK); equipment(app, "spy1");
-                    cityTap(app, 1, 0); showDetails(app); sourceTap(app, 313, 138);
+                    cityTap(app, 1, 0); showDetails(app);
+                    assertSelectionAudio(app, 313, 138, OriginalAudio.Cue.UNIT_SELECT);
                     assertEquals("factory", state.getSelectedSpyBuilding());
                     assertTrue(menu(app).getKey().startsWith("attack-spy-"));
                     capture(app, "source-spy.png");
@@ -419,7 +667,8 @@ public final class SourceActionMenusInstrumentedTest {
                     assertEquals("Budget: $ 0", renderedActionText(app, "textFunds"));
                     assertEquals(-10, state.getHuman().turnMoneyMillions);
                     state.getHuman().turnMoneyMillions = 0;
-                    sourceTap(app, 50, 80); sourceTap(app, 70, 169);
+                    sourceTap(app, 50, 80);
+                    assertSelectionAudio(app, 70, 169);
                     assertEquals("diplomacy_error", menu(app).getKey()); assertFalse(menu(app).hasOption());
                     capture(app, "source-diplomacy-unaffordable-option.png");
                     sourceControlTap(app, "diplomacy_error", "error_window/btnOK");
@@ -457,6 +706,279 @@ public final class SourceActionMenusInstrumentedTest {
             if (failure.get() != null) throw new AssertionError("Original action menu integration", failure.get());
         }
     }
+    private static void assertSelectionAudio(WorldDominationGame app, float x, float y,
+                                             OriginalAudio.Cue... expected) throws Exception {
+        OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+        Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+        soundField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+        Map<OriginalAudio.Cue, Sound> previous = new EnumMap<>(OriginalAudio.Cue.class);
+        List<OriginalAudio.Cue> emitted = new ArrayList<>();
+        for (OriginalAudio.Cue cue : new OriginalAudio.Cue[]{
+                OriginalAudio.Cue.UNIT_SELECT, OriginalAudio.Cue.STOCK_SELECT}) {
+            Sound recording = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, call, args) -> {
+                        if ("play".equals(call.getName())) emitted.add(cue);
+                        return call.getReturnType() == long.class ? 1L : null;
+                    });
+            previous.put(cue, sounds.put(cue, recording));
+        }
+        try {
+            sourceTap(app, x, y);
+            assertEquals("Original details-control audio", Arrays.asList(expected), emitted);
+        } finally {
+            for (Map.Entry<OriginalAudio.Cue, Sound> entry : previous.entrySet()) {
+                if (entry.getValue() == null) sounds.remove(entry.getKey());
+                else sounds.put(entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    @Test public void authoredCancelPlaysCueInDetailsMapAndPreparedPrompt() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            Map<OriginalAudio.Cue, Sound> previous = new EnumMap<>(OriginalAudio.Cue.class);
+            List<OriginalAudio.Cue> played = new ArrayList<>();
+            for (OriginalAudio.Cue cue : new OriginalAudio.Cue[]{
+                    OriginalAudio.Cue.ACTION_ACCEPT, OriginalAudio.Cue.ACTION_OPEN,
+                    OriginalAudio.Cue.ACTION_CLOSE}) {
+                Sound recording = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                        new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                            if ("play".equals(method.getName())) played.add(cue);
+                            return method.getReturnType() == long.class ? 1L : null;
+                        });
+                previous.put(cue, sounds.put(cue, recording));
+            }
+            try {
+                GameState game = fresh(app);
+                begin(app, GameState.Action.RESOURCES);
+                played.clear();
+                tap(app, (Rectangle) field("modalCancel").get(app));
+                assertNull(game.getSelectedAction());
+                assertCancelCue("Resources Details", played);
+
+                begin(app, GameState.Action.MASS_MEDIA);
+                played.clear();
+                showDetails(app);
+                assertTrue(field("modalOpen").getBoolean(app));
+                assertTrue("The source Details wrapper is silent", played.isEmpty());
+                tap(app, (Rectangle) field("actionMapButton").get(app));
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertEquals(GameState.Action.MASS_MEDIA, game.getSelectedAction());
+                assertTrue("The source Map wrapper is silent", played.isEmpty());
+                begin(app, GameState.Action.MASS_MEDIA);
+                assertTrue(field("modalOpen").getBoolean(app));
+                begin(app, GameState.Action.MASS_MEDIA);
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue("The selected row toggles Details and Map silently", played.isEmpty());
+                Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
+                tap(app, footer[1]);
+                assertNull(game.getSelectedAction());
+                assertCancelCue("Mass Media map footer", played);
+
+                begin(app, GameState.Action.DIPLOMACY);
+                sourceTap(app, 50f, 80f);
+                sourceTap(app, 70f, 169f);
+                assertTrue(menu(app).isCancelVisible());
+                played.clear();
+                sourceTap(app, 50f, 259f);
+                assertNull(game.getSelectedAction());
+                assertCancelCue("Diplomacy Details", played);
+
+                assertPreparedCancelCues(app, played);
+                assertIncomingCancelCue(app, played);
+            } finally {
+                for (Map.Entry<OriginalAudio.Cue, Sound> entry : previous.entrySet()) {
+                    if (entry.getValue() == null) sounds.remove(entry.getKey());
+                    else sounds.put(entry.getKey(), entry.getValue());
+                }
+            }
+        });
+    }
+
+    private static void assertPreparedCancelCues(WorldDominationGame app, List<OriginalAudio.Cue> played)
+            throws Exception {
+        GameState game = fresh(app);
+        stock(game, "rocket1", 1);
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedCarrier("rocket1"));
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        while (game.getPendingHumanDiplomacyProposal() != null) {
+            assertTrue(game.respondToDiplomacyProposal(false));
+        }
+        begin(app, GameState.Action.PREPARED_ATTACK);
+        assertEquals("preAttack2", menu(app).getKey());
+        played.clear();
+        Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
+        tap(app, footer[1]);
+        assertEquals("preCancel", menu(app).getKey());
+        assertTrue(field("modalOpen").getBoolean(app));
+        assertEquals("rocket1", game.getPreparedCarrierName(0));
+        assertCancelCue("Prepared carrier discard prompt", played);
+
+        sourceTap(app, 50f, 259f);
+        assertNull(game.getSelectedAction());
+        assertEquals("rocket1", game.getPreparedCarrierName(0));
+        assertEquals(0, game.getQueuedActionCount());
+        assertCancelCue("Decline carrier discard", played);
+    }
+
+    private static void assertIncomingCancelCue(WorldDominationGame app, List<OriginalAudio.Cue> played)
+            throws Exception {
+        GameSetup setup = new GameSetup(11L);
+        setup.setDifficulty(0);
+        for (int leader : new int[]{5, 9, 13, 18}) assertTrue(setup.toggleOpponent(leader));
+        GameState game = new GameState(setup);
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        GameState.DiplomacyProposal proposal = game.getPendingHumanDiplomacyProposal();
+        assertNotNull(proposal);
+        assertEquals(2, proposal.proposerId);
+        assertEquals(4, proposal.optionIndex);
+        field("game").set(app, game);
+        ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
+        render(app);
+        played.clear();
+        sourceTap(app, 50f, 259f);
+        assertNull(game.getPendingHumanDiplomacyProposal());
+        assertFalse(game.getHuman().hasCeasefireWith(2));
+        assertCancelCue("Reject incoming diplomacy", played);
+    }
+
+    private static void assertCancelCue(String control, List<OriginalAudio.Cue> played) {
+        assertEquals(control, Collections.singletonList(OriginalAudio.Cue.ACTION_ACCEPT), played);
+        played.clear();
+    }
+
+    @Test public void unusableEquipmentTapsAreSilentAndKeepTheDraft() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            assertEquals(0, state.getHuman().getWeapons().get("plane1").inStock);
+            assertFalse(state.getHuman().getWeapons().get("rocket4").active);
+            assertTrue(state.getHuman().getWeapons().get("rocket1").inStock > 0);
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            int[] selections = {0};
+            Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("play")) {
+                            assertEquals(0.8f, (Float) args[2], 0f);
+                            selections[0]++;
+                            return 1L;
+                        }
+                        return null;
+                    });
+            OriginalAudio.Cue cue = OriginalAudio.Cue.STOCK_SELECT;
+            Sound original = sounds.put(cue, recorder);
+            try {
+                equipment(app, "plane1");
+                assertEquals("An empty aircraft row makes no selection", 0, selections[0]);
+                equipment(app, "rocket4");
+                assertEquals("A locked rocket row makes no selection", 0, selections[0]);
+                assertNull(state.getSelectedAction());
+                assertNull(menu(app).getSelectedEquipment());
+
+                begin(app, GameState.Action.PRODUCTION);
+                equipment(app, "rocket1");
+                assertEquals("A stocked rocket cannot be selected in Production", 0, selections[0]);
+                assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
+                assertTrue(field("modalOpen").getBoolean(app));
+
+                begin(app, GameState.Action.PREPARED_ATTACK);
+                equipment(app, "soldier1");
+                assertEquals("Infantry is not a prepared carrier", 0, selections[0]);
+                assertNull(menu(app).getSelectedEquipment());
+                equipment(app, "rocket1");
+                assertEquals("The eligible rocket uses the source stock cue", 1, selections[0]);
+                assertEquals("rocket1", menu(app).getSelectedEquipment());
+            } finally {
+                if (original == null) sounds.remove(cue);
+                else sounds.put(cue, original);
+            }
+        });
+    }
+
+    @Test public void fullShipIgnoresSparePayloadTapsAndQueuesItsOriginalTargets() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            stock(state, "ship", 1);
+            state.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(state.configurePreparedCarrier("ship"));
+            assertTrue(state.acceptSelectedAction());
+            state.selectAction(GameState.Action.RESOURCES);
+            assertTrue(state.acceptSelectedAction());
+            state.confirmTurn();
+            while (state.getPendingHumanDiplomacyProposal() != null) {
+                assertTrue(state.respondToDiplomacyProposal(false));
+            }
+            assertEquals("ship", state.getPreparedCarrierName(0));
+            stock(state, "warhead1", 4);
+            stock(state, "bioload1", 1);
+            begin(app, GameState.Action.PREPARED_ATTACK);
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            int[] starts = {0};
+            Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("play")) {
+                            assertEquals(0.8f, (Float) args[2], 0f);
+                            starts[0]++;
+                            return 1L;
+                        }
+                        return null;
+                    });
+            OriginalAudio.Cue cue = OriginalAudio.Cue.STOCK_SELECT;
+            Sound original = sounds.put(cue, recorder);
+            try {
+                for (int city = 0; city < 3; city++) {
+                    equipment(app, "warhead1");
+                    assertEquals("preAttack4-ship", menu(app).getKey());
+                    cityTap(app, 1, city);
+                    assertEquals(city + 1, state.getSelectedShipStrikeCount());
+                }
+                assertEquals(3, starts[0]);
+                assertEquals("ship2", menu(app).getKey());
+                equipment(app, "warhead1");
+                equipment(app, "bioload1");
+                assertEquals("Spare payloads stay silent after the third strike", 3, starts[0]);
+                assertNull(menu(app).getSelectedEquipment());
+                cityTap(app, 1, 3);
+                assertEquals("ship2", menu(app).getKey());
+                tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+                assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(0));
+                assertEquals(3, state.getQueuedShipStrikeCount(0));
+                for (int city = 0; city < 3; city++) {
+                    assertEquals(1, state.getQueuedShipStrikePlayer(0, city));
+                    assertEquals(city, state.getQueuedShipStrikeCity(0, city));
+                }
+                assertEquals(1, state.getAvailableWeaponStock(0, "warhead1"));
+                assertEquals(1, state.getAvailableWeaponStock(0, "bioload1"));
+            } finally {
+                if (original == null) sounds.remove(cue);
+                else sounds.put(cue, original);
+            }
+        });
+    }
+
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) {
@@ -495,6 +1017,11 @@ public final class SourceActionMenusInstrumentedTest {
         throw new AssertionError("Missing rendered source field " + name);
     }
     private static void begin(WorldDominationGame app, GameState.Action action) throws Exception {
+        tapNavigationRow(app, action);
+        assertEquals(action, ((GameState) field("game").get(app)).getSelectedAction());
+    }
+
+    private static void tapNavigationRow(WorldDominationGame app, GameState.Action action) throws Exception {
         ScrollPaneState scroll = (ScrollPaneState) field("navigationScroll").get(app);
         scroll.moveBy(-scroll.getOffset()); render(app);
         Rectangle viewport = (Rectangle) field("navViewport").get(app);
@@ -502,7 +1029,6 @@ public final class SourceActionMenusInstrumentedTest {
         scroll.moveBy(viewport.y + viewport.height / 2 - (row.y + row.height / 2));
         render(app); row = ((Rectangle[]) field("navRows").get(app))[action.ordinal()];
         tap(app, row.x + row.width / 2, row.y + row.height / 2);
-        assertEquals(action, ((GameState) field("game").get(app)).getSelectedAction());
     }
     private static void equipment(WorldDominationGame app, String name) throws Exception {
         String[] names = (String[]) field("EQUIPMENT_WEAPON_NAMES").get(null);

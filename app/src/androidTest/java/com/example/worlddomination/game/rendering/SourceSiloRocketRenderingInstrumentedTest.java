@@ -105,6 +105,9 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
                     oracle(batch, assets, bounds, route, mask, tint, frame, y, .5f, false));
             byte[] wrongTint = render(buffer, batch, width, height, () ->
                     oracle(batch, assets, bounds, route, mask, tint, frame, y, 1f, true));
+            byte[] withoutPattern = render(buffer, batch, width, height, () ->
+                    oracle(batch, assets, bounds, route, mask, tint, frame, y, 1f,
+                            false, false, false));
             byte[] missing = render(buffer, batch, width, height, () -> { });
             String prefix = "source-silo-rocket-" + width + "x" + height + "-frame" + frame + "-";
             evidence(prefix + "actual.png", actual, width, height);
@@ -129,6 +132,7 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
             assertTrue("painted source pixels", painted > 20);
             assertTrue("half-height must differ", halfDiff > 0);
             assertTrue("wrong tint must differ", tintDiff > 0);
+            assertFalse("unplaced bitmap must differ", java.util.Arrays.equals(expected, withoutPattern));
             assertTrue("missing role must differ", missingDiff > 0);
             if (frame == 3) verifySmoke(renderer, assets, batch, buffer, caller, bounds, route, depths, playback, width, height);
             assertEquals(GL20.GL_NO_ERROR, Gdx.gl.glGetError());
@@ -260,32 +264,39 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
                                FlashBattleRoutes.RocketStrike route, ShaderProgram mask,
                                ShaderProgram tint, int frame, float y, float height,
                                boolean wrongTint) {
-        oracle(b, a, bounds, route, mask, tint, frame, y, height, wrongTint, false);
+        oracle(b, a, bounds, route, mask, tint, frame, y, height, wrongTint, false, true);
     }
 
     private static void oracle(SpriteBatch b, OriginalFlashAnimationAssets a, Rectangle bounds,
                                FlashBattleRoutes.RocketStrike route, ShaderProgram mask,
                                ShaderProgram tint, int frame, float y, float height,
                                boolean wrongTint, boolean omitOutsideLayer) {
+        oracle(b, a, bounds, route, mask, tint, frame, y, height, wrongTint, omitOutsideLayer, true);
+    }
+
+    private static void oracle(SpriteBatch b, OriginalFlashAnimationAssets a, Rectangle bounds,
+                               FlashBattleRoutes.RocketStrike route, ShaderProgram mask,
+                               ShaderProgram tint, int frame, float y, float height,
+                               boolean wrongTint, boolean omitOutsideLayer, boolean placePattern) {
         b.flush(); Gdx.gl.glEnable(GL20.GL_STENCIL_TEST); Gdx.gl.glStencilMask(0xff);
         Gdx.gl.glClearStencil(0); Gdx.gl.glClear(GL20.GL_STENCIL_BUFFER_BIT);
         Gdx.gl.glStencilFunc(GL20.GL_ALWAYS, 1, 0xff);
         Gdx.gl.glStencilOp(GL20.GL_KEEP, GL20.GL_KEEP, GL20.GL_REPLACE);
         Gdx.gl.glColorMask(false,false,false,false); b.setShader(mask);
-        if (frame == 1) leaf(b,a,bounds,route,789,y,height,.6921234130859375f,-133.2f,-27.45f);
-        else leaf(b,a,bounds,route,797,y,height,1f,0f,0f);
+        if (frame == 1) leaf(b,a,bounds,route,789,y,height,.6921234130859375f,-133.2f,-27.45f,placePattern);
+        else leaf(b,a,bounds,route,797,y,height,1f,0f,0f,placePattern);
         b.flush(); Gdx.gl.glColorMask(true,true,true,true); Gdx.gl.glStencilMask(0);
         Gdx.gl.glStencilFunc(GL20.GL_EQUAL,1,0xff);
         Gdx.gl.glStencilOp(GL20.GL_KEEP,GL20.GL_KEEP,GL20.GL_KEEP);
-        b.setShader(null); leaf(b,a,bounds,route,792,y,height,1f,0f,0f);
+        b.setShader(null); leaf(b,a,bounds,route,792,y,height,1f,0f,0f,placePattern);
         if (frame == 1) {
             b.setShader(wrongTint ? null : tint);
-            leaf(b,a,bounds,route,794,y,height,1f,-22.05f,-5.55f);
+            leaf(b,a,bounds,route,794,y,height,1f,-22.05f,-5.55f,placePattern);
         }
         b.flush(); Gdx.gl.glDisable(GL20.GL_STENCIL_TEST); Gdx.gl.glStencilMask(0xff);
         if (frame == 3 && !omitOutsideLayer) {
             b.setShader(wrongTint ? tint : null);
-            leaf(b,a,bounds,route,794,y,height,1f,-22.05f,-5.55f);
+            leaf(b,a,bounds,route,794,y,height,1f,-22.05f,-5.55f,placePattern);
         }
         b.setShader(null);
     }
@@ -293,7 +304,7 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
     /** Vertices derived from the exported rectangle and captured 89-degree parent matrix. */
     private static void leaf(SpriteBatch b, OriginalFlashAnimationAssets a, Rectangle bounds,
                              FlashBattleRoutes.RocketStrike route, int shape, float y,
-                             float height, float scale, float tx, float ty) {
+                             float height, float scale, float tx, float ty, boolean placePattern) {
         TextureRegion r = a.getShape(shape); assertNotNull("Missing source shape " + shape, r);
         float cos = (float)Math.cos(Math.toRadians(ANGLE));
         float sin = (float)Math.sin(Math.toRadians(ANGLE));
@@ -302,6 +313,10 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
         float ox=a.getShapeOriginX(shape), oy=a.getShapeOriginY(shape);
         float[] xx={ox,ox,ox+r.getRegionWidth(),ox+r.getRegionWidth()};
         float[] yy={oy+r.getRegionHeight(),oy,oy,oy+r.getRegionHeight()};
+        if (placePattern && (shape == 792 || shape == 794)) {
+            bitmapFillCorners(xx, yy);
+            px = py = 0f;
+        }
         float[] v=new float[20];
         float progress=(X-route.launch.x)/(route.target.x-route.launch.x);
         float shift=BattlefieldCityLayout.sourceXBetween(bounds,X,0,1,progress)
@@ -316,6 +331,17 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
         }
         b.draw(r.getTexture(),v,0,20);
     }
+    /** Independent projection of the source SVG's 24x142 image corners. */
+    static void bitmapFillCorners(float[] x, float[] y) {
+        // The body and nested tint have the same final pattern registration.
+        float east = -22.05f + 142f * 0.4583f;
+        float north = 5.45f - 24f * 0.4583f;
+        x[0] = x[3] = east;
+        x[1] = x[2] = -22.05f;
+        y[0] = y[1] = 5.45f;
+        y[2] = y[3] = north;
+    }
+
     private static byte[] render(FrameBuffer f, SpriteBatch b, int w, int h, Draw draw) throws Exception {
         return render(f, b, w, h, false, draw);
     }

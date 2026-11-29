@@ -113,6 +113,9 @@ import com.example.worlddomination.game.rendering.SourceStoppedClipQueue;
 import com.example.worlddomination.game.rendering.SourceBattleUnitPlayback;
 import com.example.worlddomination.game.rendering.SourceBattleTicker;
 import com.example.worlddomination.game.rendering.SourceEndgameRenderer;
+import com.example.worlddomination.game.rendering.SourceRivalCeasefireRenderer;
+import com.example.worlddomination.game.rendering.SourcePortraitInstructionStrip;
+import com.example.worlddomination.game.rendering.SourceRivalContaminationBadge;
 import com.example.worlddomination.game.assets.OriginalEndgameAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
@@ -127,6 +130,7 @@ import com.example.worlddomination.game.ui.SourceStockControlState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
 import com.example.worlddomination.game.ui.EconomyWarningText;
 import com.example.worlddomination.game.rendering.SourceActionMenuRenderer;
+import com.example.worlddomination.game.rendering.SourceRivalStatusRenderer;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.InformationPanelLayout;
 import com.example.worlddomination.game.ui.InformationPanelText;
@@ -137,6 +141,7 @@ import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.NavigationPanelLayout;
 import com.example.worlddomination.game.ui.PreparedShipStrikeSelection;
 import com.example.worlddomination.game.ui.ProductionScreenLayout;
+import com.example.worlddomination.game.ui.RivalPortraitLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SafeAreaInsets;
 import com.example.worlddomination.game.ui.PanelGestureVelocity;
@@ -171,13 +176,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             "WARHEAD", "BIOLOAD"
     };
     private static final String[] DIFFICULTY_LABELS = {"EASY", "MEDIUM", "HARD"};
-    private static final Color[] SETUP_PLAYER_COLORS = {
-            new Color(0.10f, 0.20f, 0.58f, 1f),
-            new Color(0.72f, 0.08f, 0.08f, 1f),
-            new Color(0.68f, 0.39f, 0.06f, 1f),
-            new Color(0.72f, 0.69f, 0.04f, 1f),
-            new Color(0.02f, 0.78f, 0.13f, 1f)
-    };
     private static final int GESTURE_NONE = 0;
     private static final int GESTURE_NAV = 1;
     private static final int GESTURE_EQUIPMENT = 2;
@@ -225,6 +223,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final Color RESEARCH_UNAVAILABLE_TEXT = new Color(0.95f, 0.36f, 0.25f, 1f);
     private static final Color DISABLED_TEXT = new Color(0.55f, 0.65f, 0.69f, 1f);
     private static final Color GREEN = new Color(0.17f, 0.95f, 0.30f, 1f);
+    private static final Color SOURCE_CITY_WARNING_COLOR = new Color(0xff3f06ff);
     private static final Color TITLE_TEXT = new Color(0.86f, 0.91f, 0.93f, 1f);
     private static final Color SUBTITLE_TEXT = new Color(0.61f, 0.74f, 0.79f, 1f);
     private static final Color GOLD = new Color(1f, 0.82f, 0.28f, 1f);
@@ -234,12 +233,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final float[] BUTTON_SELECTED_BOTTOM = {0.05f, 0.17f, 0.24f};
     private static final float[] BUTTON_NORMAL_TOP = {0.19f, 0.27f, 0.31f};
     private static final float[] BUTTON_NORMAL_BOTTOM = {0.04f, 0.09f, 0.12f};
-    private static final Color[] PORTRAIT_COLORS = {
-            new Color(0.84f, 0.12f, 0.08f, 1f),
-            new Color(0.94f, 0.58f, 0.09f, 1f),
-            new Color(0.15f, 0.63f, 0.86f, 1f),
-            new Color(0.89f, 0.79f, 0.12f, 1f)
-    };
 
     private static final class PendingBattleAnimation {
         final GameState.CombatEvent event;
@@ -355,7 +348,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle navPanel = new Rectangle();
     private final Rectangle infoPanel = new Rectangle();
     private final Rectangle portraitStrip = new Rectangle();
+    private final SourceRivalCeasefireRenderer rivalCeasefireRenderer =
+            new SourceRivalCeasefireRenderer();
+    private final SourcePortraitInstructionStrip portraitStripRenderer =
+            new SourcePortraitInstructionStrip();
+    private final SourceRivalContaminationBadge rivalContaminationBadge =
+            new SourceRivalContaminationBadge();
     private final Rectangle[] portraitCards = new Rectangle[4];
+    private final TextureRegion emptyPortraitCrop = new TextureRegion();
     private final int[] portraitPlayerIds = {-1, -1, -1, -1};
     private final Rectangle toolbarPanel = new Rectangle();
     private final Rectangle helpButton = new Rectangle();
@@ -393,6 +393,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle[] navRows = new Rectangle[ACTIONS.length];
     private final Rectangle[] equipmentRows = new Rectangle[EQUIPMENT_ROWS.length];
     private final Rectangle[] equipmentCards = new Rectangle[EQUIPMENT_GROUP_STARTS.length];
+    private final Rectangle productionAccept = new Rectangle();
+    private final Rectangle productionCancel = new Rectangle();
     private final Rectangle[] productionSliderHitTargets =
             new Rectangle[ProductionScreenLayout.sliderCount()];
     private final Rectangle[] productionSliderMarkers =
@@ -466,8 +468,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private SourceInformationPanel informationPanelRenderer;
     private SourceEquipmentCards equipmentCardsRenderer;
     private SourceScorePanel scorePanelRenderer;
+    private final SourceRivalStatusRenderer rivalStatusRenderer = new SourceRivalStatusRenderer();
     private OriginalActionTubeAssets actionTubeAssets;
-    private final ActionSlotAnimation actionSlotAnimation = new ActionSlotAnimation();
+    private final ActionSlotAnimation actionSlotAnimation =
+            new ActionSlotAnimation(this::playActionSlotFrameCue);
     private final ConfirmTurnAnimation confirmTurnAnimation = new ConfirmTurnAnimation();
     private final TurnActionDisplay turnActionDisplay = new TurnActionDisplay();
     private TurnControlRenderer turnControlRenderer;
@@ -528,8 +532,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private boolean renderingFrame;
     private boolean skipNextFrameDelta;
     private int researchPage;
+    private final boolean[] productionTrackActivated =
+            new boolean[ProductionScreenLayout.sliderCount()];
+    // Zero means the handle follows the allocation; otherwise this stores its position plus one.
+    private final int[] productionHandleOverrides = new int[ProductionScreenLayout.sliderCount()];
     private int productionGestureSlider = -1;
+    private int productionGesturePercent;
     private int productionSummaryCount;
+    private boolean productionFooterVisible;
     private String productionSummaryTotal = "total estimated amount: 0.000.000";
     private String selectedEquipment = "";
     private String setupMessage = "SELECT ONE TO FOUR OPPONENTS TO BEGIN";
@@ -691,6 +701,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
         logoPanel.set(leftPanel.x, contentY + contentHeight - 62f, leftWidth, 62f);
         centerHeader.set(centerLeft, contentY + contentHeight - 62f, centerWidth, 62f);
+        RivalPortraitLayout.setBounds(centerHeader, portraitCards);
         infoPanel.set(leftPanel.x, contentY, leftWidth, 82f);
         NavigationPanelLayout.setPanelBounds(logoPanel, infoPanel, navPanel);
         NavigationPanelLayout.setContentBounds(navPanel, navViewport);
@@ -726,7 +737,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         actionSlots[1].set(actionSlots[0].x + firstWidth + 4f, tubeY,
                 firstWidth, 33f);
         confirmButton.set(actionPanel.x + actionPanel.width - 35f, tubeY, 27f, 33f);
-        portraitStrip.set(centerHeader.x + 6f, centerHeader.y + 2f, centerHeader.width - 12f, 10f);
+        SourcePortraitInstructionStrip.layout(centerHeader, portraitStrip);
         for (int i = 0; i < actionFooterButtons.length; i++) {
             ActionFooterLayout.setButtonBounds(messagePanel, i, actionFooterButtons[i]);
         }
@@ -739,6 +750,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 modal.y + 6f * modalScaleY, 55f * modalScaleX, 26f * modalScaleY);
         modalAccept.set(modal.x + 272f * modalScaleX,
                 modal.y + 6f * modalScaleY, 56f * modalScaleX, 26f * modalScaleY);
+        ProductionScreenLayout.setFooterButtonBounds(modal, true, productionAccept);
+        ProductionScreenLayout.setFooterButtonBounds(modal, false, productionCancel);
         for (int i = 0; i < productionSliderHitTargets.length; i++) {
             ProductionScreenLayout.setSliderHitBounds(
                     i, modal, productionSliderHitTargets[i]);
@@ -2374,9 +2387,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         drawPanelFill(leftPanel);
         drawPanelFill(rightPanel);
         drawPanelFill(mapFrame);
-        shapes.setColor(0.015f, 0.035f, 0.048f, 1f);
-        shapes.rect(portraitStrip.x, portraitStrip.y,
-                portraitStrip.width, portraitStrip.height);
         shapes.end();
 
         batch.setProjectionMatrix(camera.combined);
@@ -2397,18 +2407,18 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         drawContained(uiAssets.logo, logoPanel.x + 7f, logoPanel.y + 2f,
                 logoPanel.width - 14f, logoPanel.height - 4f);
         drawPortraits();
+        rivalCeasefireRenderer.draw(batch, flashAnimationAssets, game, portraitCards,
+                portraitPlayerIds, portraitStrip);
+        drawRivalContaminationBadges();
         synchronizeTurnControls();
         batch.draw(actionTubeAssets.getFrame(actionSlotAnimation.getFrame(0)), actionSlots[0].x, actionSlots[0].y,
                 actionSlots[0].width, actionSlots[0].height);
         batch.draw(actionTubeAssets.getFrame(actionSlotAnimation.getFrame(1)), actionSlots[1].x, actionSlots[1].y,
                 actionSlots[1].width, actionSlots[1].height);
         turnControlRenderer.drawConfirm(batch, confirmButton, confirmTurnAnimation.getFrame());
-        batch.setColor(0.56f, 0.70f, 0.75f, 0.90f);
-        batch.draw(uiAssets.metalTile, portraitStrip.x, portraitStrip.y,
-                portraitStrip.width, portraitStrip.height);
-        batch.setColor(Color.WHITE);
-        batch.end();
+        portraitStripRenderer.draw(batch, flashAnimationAssets, portraitStrip);
         drawPortraitMeters();
+        batch.end();
 
         shapes.begin(ShapeRenderer.ShapeType.Line);
         if (showBattlefield) {
@@ -2583,67 +2593,66 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawPortraits() {
-        int visiblePlayers = 0;
-        for (int playerId = 1; playerId < 5; playerId++) {
-            GameState.PlayerState player = game.getPlayerState(playerId);
-            if (player.alive || player.getLeaderId() >= 0) {
-                visiblePlayers++;
-            }
-        }
         for (int slot = 0; slot < portraitCards.length; slot++) {
-            portraitPlayerIds[slot] = -1;
-            portraitCards[slot].set(0f, 0f, 0f, 0f);
-        }
-        if (visiblePlayers == 0) {
-            return;
-        }
-
-        float slotWidth = Math.min(84f, (centerHeader.width - 16f) / visiblePlayers);
-        float cardWidth = slotWidth - 3f;
-        float cardHeight = Math.min(51f, centerHeader.height - 9f);
-        float startX = centerHeader.x + centerHeader.width / 2f
-                - slotWidth * visiblePlayers / 2f;
-        float y = centerHeader.y + 6f;
-        int visibleSlot = 0;
-        for (int playerId = 1; playerId < 5; playerId++) {
+            int playerId = slot + 1;
             GameState.PlayerState player = game.getPlayerState(playerId);
-            if (!player.alive && player.getLeaderId() < 0) {
+            Rectangle card = portraitCards[slot];
+            phonePanelRenderer.draw(batch, card);
+            if (player.getPlayerColor() == 0) {
+                portraitPlayerIds[slot] = -1;
+                drawEmptyRivalPortrait(slot, card);
                 continue;
             }
-            float x = startX + visibleSlot * slotWidth;
-            Rectangle card = portraitCards[visibleSlot];
-            card.set(x, y, cardWidth, cardHeight);
-            portraitPlayerIds[visibleSlot] = playerId;
-            phonePanelRenderer.draw(batch, card);
+            portraitPlayerIds[slot] = playerId;
             int leaderId = player.getLeaderId();
-            if (leaderId >= 0) {
-                drawSetupLeaderPortrait(leaderId, x + 5f, y + 3f,
-                        cardWidth - 10f, cardHeight - 6f);
+            int fallbackPortrait = slot % uiAssets.portraits.length;
+            float x = card.x + 5f;
+            float y = card.y + 3f;
+            float width = card.width - 10f;
+            float height = card.height - 6f;
+            if (!player.alive) {
+                int frame = leaderId >= 0 ? GameSetup.leader(leaderId).portraitFrame : fallbackPortrait + 1;
+                TextureRegion defeated = flashAnimationAssets == null ? null
+                        : flashAnimationAssets.getDefeatedLeaderPortraitFrame(frame);
+                if (defeated != null) drawContained(defeated, x, y, width, height);
+            } else if (leaderId >= 0) {
+                drawSetupLeaderPortrait(leaderId, x, y, width, height);
             } else {
-                int fallbackPortrait = (playerId - 1) % uiAssets.portraits.length;
-                drawContained(uiAssets.portraits[fallbackPortrait], x + 5f, y + 3f,
-                        cardWidth - 10f, cardHeight - 6f);
+                drawContained(uiAssets.portraits[fallbackPortrait], x, y, width, height);
             }
-            visibleSlot++;
+        }
+    }
+
+    private void drawEmptyRivalPortrait(int slot, Rectangle card) {
+        TextureRegion header = flashAnimationAssets.getShape(
+                OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
+        if (header == null) return;
+        // Original phone samples stage (211 + 93 * slot, 18, 61, 65) from
+        // the opaque HUD bitmap positioned at (183, -29).
+        emptyPortraitCrop.setRegion(header, 28 + 93 * slot, 47, 61, 65);
+        drawContained(emptyPortraitCrop, card.x + 5f, card.y + 3f,
+                card.width - 10f, card.height - 6f);
+    }
+
+    private void drawRivalContaminationBadges() {
+        for (int slot = 0; slot < portraitCards.length; slot++) {
+            int playerId = portraitPlayerIds[slot];
+            if (playerId > 0 && game.getPlayerState(playerId).isBioloaded()) {
+                rivalContaminationBadge.draw(batch, flashAnimationAssets, portraitCards[slot],
+                        playerId, portraitStrip);
+            }
         }
     }
 
     private void drawPortraitMeters() {
-        shapes.setProjectionMatrix(camera.combined);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        if (flashAnimationAssets == null) return;
         for (int i = 0; i < portraitCards.length; i++) {
-            Rectangle card = portraitCards[i];
-            if (portraitPlayerIds[i] < 0 || card.width <= 0f || card.height <= 0f) {
-                continue;
-            }
-            GameState.PlayerState player = game.getPlayerState(portraitPlayerIds[i]);
-            int color = player.getPlayerColor();
-            shapes.setColor(color > 0 && color <= SETUP_PLAYER_COLORS.length
-                    ? SETUP_PLAYER_COLORS[color - 1] : PORTRAIT_COLORS[i]);
-            shapes.rect(card.x + 5f, card.y + card.height - 4f,
-                    card.width - 10f, 2f);
+            int playerId = portraitPlayerIds[i];
+            if (playerId <= 0) continue;
+            GameState.PlayerState player = game.getPlayerState(playerId);
+            rivalStatusRenderer.draw(batch, flashAnimationAssets, portraitCards[i],
+                    playerId, player.getPlayerColor(), player.getRegardTowardExact(0));
         }
-        shapes.end();
     }
 
     private void drawContained(com.badlogic.gdx.graphics.g2d.TextureRegion region,
@@ -2700,7 +2709,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             font.setColor(ACTIONS[i].isPorted() ? Color.WHITE : DISABLED_TEXT);
             drawCentered(ACTIONS[i].label.toUpperCase(), row.x + row.width / 2f,
                     row.y + row.height / 2f + 4f, 10f);
-            if (game.isActionBioloaded(0, ACTIONS[i])) {
+            if (game.isHumanActionControlBioloaded(ACTIONS[i])) {
                 float markerY = row.y + row.height / 2f;
                 drawBioloadMarker(row.x + 11f, markerY, 14f, 12f);
                 drawBioloadMarker(row.x + row.width - 11f, markerY, 14f, 12f);
@@ -3125,9 +3134,15 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
         drawStatistics();
         boolean actionSelected = game.getSelectedAction() != null && !isTurnInputBlocked();
-        if (isOpponentPlanning()) drawMessageWell("Planning opponent moves...");
-        else if (!showsInlineActionFooter()) drawMessageWell(actionSelected ? null : sourceActionInstruction.getText());
-        if (actionSelected && sourceActionInstruction.getText() != null) drawPortraitInstruction();
+        if (isOpponentPlanning()) {
+            drawMessageWell("Planning opponent moves...");
+        } else {
+            String instruction = sourceActionInstruction.getText();
+            boolean showPortraitInstruction = instruction != null
+                    && (actionSelected || !SourceActionInstruction.WELCOME.equals(instruction));
+            if (!showsInlineActionFooter()) drawMessageWell(showPortraitInstruction ? null : instruction);
+            if (showPortraitInstruction) drawPortraitInstruction(instruction);
+        }
         font.setColor(TITLE_TEXT);
         drawScoreValue();
         drawCentered("FIRST ACTION", actionSlots[0].x + actionSlots[0].width / 2f,
@@ -3171,12 +3186,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         font.setColor(oldR, oldG, oldB, oldA);
     }
 
-    private void drawPortraitInstruction() {
+    private void drawPortraitInstruction(String instruction) {
         instructionViewport.set(portraitStrip);
         float scale = font.getScaleX();
         font.getData().setScale(7f / font.getLineHeight());
-        font.setColor(GREEN);
-        instructionLayout.setText(font, sourceActionInstruction.getText());
+        boolean cityWarning = SourceActionInstruction.OWN_CITY.equals(instruction)
+                || SourceActionInstruction.CEASEFIRE.equals(instruction);
+        font.setColor(cityWarning ? SOURCE_CITY_WARNING_COLOR : GREEN);
+        instructionLayout.setText(font, instruction);
         batch.flush();
         setScissor(instructionViewport);
         font.draw(batch, instructionLayout, portraitStrip.x + 2f,
@@ -3381,7 +3398,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 drawCentered("ATTACK", target.x + target.width / 2f,
                         target.y + target.height / 2f - 2f, 6.5f);
             } else {
-                drawCentered(sourceActionLabel(action), target.x + target.width / 2f,
+                drawCentered(sourceTubeActionLabel(action), target.x + target.width / 2f,
                         target.y + target.height / 2f + 3f, 8f);
             }
         }
@@ -3398,6 +3415,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         drawCentered(sourceActionLabel(action), target.x + target.width / 2f,
                 target.y + target.height / 2f + 3f, 8f);
         font.setColor(Color.WHITE);
+    }
+
+    private static String sourceTubeActionLabel(GameState.Action action) {
+        if (action == GameState.Action.RESEARCH) return "TECHNOLOGY";
+        if (action == GameState.Action.MASS_MEDIA) return "MASS MEDIA";
+        return sourceActionLabel(action);
     }
 
     private static String sourceActionLabel(GameState.Action action) {
@@ -4056,8 +4079,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         batch.begin();
         for (int i = 0; i < ProductionScreenLayout.sliderCount(); i++) {
             ProductionScreenLayout.setHandleBounds(i,
-                    game.getProductionPercent(ProductionScreenLayout.categoryKey(i)),
-                    modal, productionSliderMarkers[i]);
+                    productionHandlePercent(i), modal, productionSliderMarkers[i]);
             if (sliderHandle != null) {
                 Rectangle marker = productionSliderMarkers[i];
                 batch.draw(sliderHandle, marker.x, marker.y, marker.width, marker.height);
@@ -4075,31 +4097,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
         drawProductionSummary();
-        batch.end();
-        if (productionSummaryCount > 0) {
-            drawProductionModalButtons();
+        if (productionFooterVisible) {
+            sourceActionMenuRenderer.drawFooterButtons(batch, productionAccept, productionCancel);
         }
-    }
-
-    private void drawProductionModalButtons() {
-        batch.setProjectionMatrix(camera.combined);
-        batch.begin();
-        drawOriginalButton(modalCancel);
-        drawOriginalButton(modalAccept);
-        batch.end();
-
-        shapes.setProjectionMatrix(camera.combined);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        drawButtonGradient(modalCancel, false);
-        drawButtonGradient(modalAccept, false);
-        shapes.end();
-
-        batch.begin();
-        font.setColor(TITLE_TEXT);
-        drawCentered("CANCEL", modalCancel.x + modalCancel.width / 2f,
-                modalCancel.y + modalCancel.height / 2f + 3f, 8f);
-        drawCentered("ACCEPT", modalAccept.x + modalAccept.width / 2f,
-                modalAccept.y + modalAccept.height / 2f + 3f, 8f);
         batch.end();
     }
 
@@ -4221,30 +4221,82 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return formatted.toString();
     }
 
-    private boolean updateProductionSlider(int sliderIndex, float worldX) {
-        return updateProductionSlider(sliderIndex, worldX, 0f);
+    private int productionHandlePercent(int slider) {
+        int override = productionHandleOverrides[slider];
+        return override == 0 ? game.getProductionPercent(ProductionScreenLayout.categoryKey(slider))
+                : override - 1;
     }
 
-    private boolean updateProductionSlider(int sliderIndex, float worldX,
-                                           float handleGrabOffsetX) {
-        if (sliderIndex < 0 || sliderIndex >= ProductionScreenLayout.sliderCount()
-                || game == null || game.getSelectedAction() != GameState.Action.PRODUCTION) {
-            return false;
-        }
-        String category = ProductionScreenLayout.categoryKey(sliderIndex);
-        sourceActionMenu.rememberEconomyMapCancel(game);
-        game.selectProductionCategory(category);
-        int remainingPercent = game.getSelectedProductionMaximumPercent();
-        int percent = ProductionScreenLayout.percentAt(
-                sliderIndex, modal, worldX, handleGrabOffsetX, remainingPercent);
-        boolean updated = game.configureProductionSlider(category, percent);
-        if (updated) {
-            refreshProductionSummary();
-        } else {
+    private void resetProductionSliderControls() {
+        Arrays.fill(productionTrackActivated, false);
+        Arrays.fill(productionHandleOverrides, 0);
+        productionGestureSlider = -1;
+    }
+
+    private void beginProductionSliderGesture(int slider, float x, float y) {
+        String category = ProductionScreenLayout.categoryKey(slider);
+        if (!game.isProductionCategoryUnlocked(category)) {
+            resetProductionSliderControls();
             sourceActionMenu.showEconomyWarning(game, EconomyWarningText.PRODUCTION_LOCKED);
+            Gdx.graphics.requestRendering();
+            return;
         }
+        Rectangle handle = ProductionScreenLayout.setHandleBounds(
+                slider, productionHandlePercent(slider), modal, productionSliderMarkers[slider]);
+        // The authored handle and background share one control object. The background
+        // flag stays set until Production rebuilds that row's callbacks.
+        productionTrackActivated[slider] |= !handle.contains(x, y);
+        productionGestureSlider = slider;
+        productionGesturePercent = 0;
+        productionGestureHandleOffsetX = productionTrackActivated[slider] ? 0f
+                : ProductionScreenLayout.handleGrabOffset(modal, handle, x);
+        game.selectProductionCategory(category);
+        if (productionTrackActivated[slider]) sampleProductionSlider(x);
+    }
+
+    private void sampleProductionSlider(float worldX) {
+        int slider = productionGestureSlider;
+        if (slider < 0 || game == null || game.getSelectedAction() != GameState.Action.PRODUCTION) return;
+        int percent = ProductionScreenLayout.percentAt(slider, modal, worldX,
+                productionGestureHandleOffsetX, game.getSelectedProductionMaximumPercent());
+        if (applyProductionSliderPercent(slider, percent)) {
+            productionHandleOverrides[slider] = 0;
+            updateProductionFooterFromDraft();
+            if (percent != productionGesturePercent) audio.play(OriginalAudio.Cue.UNIT_SELECT);
+            productionGesturePercent = percent;
+        }
+    }
+
+    private void finishProductionSliderGesture() {
+        int slider = productionGestureSlider;
+        productionGestureSlider = -1;
+        if (slider < 0 || game == null || game.getSelectedAction() != GameState.Action.PRODUCTION) return;
+        // Mouse-up writes the listener's last value. A handle with no motion
+        // can clear an allocation without moving its authored marker.
+        int displayed = productionHandlePercent(slider);
+        if (applyProductionSliderPercent(slider, productionGesturePercent)) {
+            productionHandleOverrides[slider] = displayed == productionGesturePercent ? 0 : displayed + 1;
+        }
+    }
+
+    private boolean applyProductionSliderPercent(int slider, int percent) {
+        sourceActionMenu.rememberEconomyMapCancel(game);
+        boolean updated = game.configureProductionSlider(ProductionScreenLayout.categoryKey(slider), percent);
+        if (updated) refreshProductionSummary();
         Gdx.graphics.requestRendering();
         return updated;
+    }
+
+    private void updateProductionFooterFromDraft() {
+        // The source button frame changes on rebuilding the panel or sampling a
+        // slider. Releasing a handle may write the draft without moving that frame.
+        productionFooterVisible = game.getSelectedProductionAllocatedPercent() > 0;
+        if (productionFooterVisible) sourceActionMenu.rememberEconomyMapCancel(game);
+    }
+
+    private void dismissEconomyWarning() {
+        sourceActionMenu.dismissError(game);
+        if (game.getSelectedAction() == GameState.Action.PRODUCTION) updateProductionFooterFromDraft();
     }
 
     private void drawSettingsMenu() {
@@ -4498,16 +4550,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         preparePhonePanel(stockPanel);
         preparePhonePanel(messagePanel);
         preparePhonePanel(actionPanel);
-        int visiblePlayers = 0;
-        for (int id = 1; id < 5; id++) {
-            GameState.PlayerState player = game.getPlayerState(id);
-            if (player.alive || player.getLeaderId() >= 0) visiblePlayers++;
-        }
-        if (visiblePlayers > 0) {
-            phonePanelRenderer.prepare(Math.round(Math.min(84f,
-                    (centerHeader.width - 16f) / visiblePlayers) - 3f),
-                    Math.round(Math.min(51f, centerHeader.height - 9f)));
-        }
+        preparePhonePanel(portraitCards[0]);
     }
 
     private void preparePhonePanel(Rectangle bounds) {
@@ -4740,9 +4783,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private int portraitPlayerAt(float x, float y) {
         for (int slot = 0; slot < portraitCards.length; slot++) {
-            if (portraitPlayerIds[slot] > 0 && portraitCards[slot].contains(x, y)) {
-                return portraitPlayerIds[slot];
-            }
+            if (portraitCards[slot].contains(x, y)) return slot + 1;
         }
         return -1;
     }
@@ -4764,7 +4805,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 }
             }
             if (game.getQueuedActionCount() == actionSlots.length
-                    || game.isActionBioloaded(0, diplomacy)) {
+                    || game.isHumanActionControlBioloaded(diplomacy)) {
                 return;
             }
             if (helpState.isOpen()) closeHelpSelection();
@@ -4775,7 +4816,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             audio.play(OriginalAudio.Cue.ACTION_SWITCH);
             audio.play(OriginalAudio.Cue.ACTION_OPEN);
         }
-        // The header still opens the menu for a defeated rival or a ceasefire.
+        // An empty well, defeated rival or ceasefire still opens the menu.
         // Only eligible rivals replace the current target.
         sourceActionMenu.chooseLeader(game, playerId);
         sourceActionInstruction.onSelectionUpdate(diplomacy, sourceActionMenu.getKey());
@@ -4800,10 +4841,15 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             sourceActionMenu.clearEconomyWarning();
             for (int slot = 0; slot < actionSlots.length; slot++) {
                 if (game.getQueuedAction(slot) == action) {
+                    if (helpState.isOpen()) closeHelpSelection();
+                    audio.play(OriginalAudio.Cue.ACTION_SWITCH_OFF);
                     activateActionSlot(slot);
                     return;
                 }
             }
+            if (game.isHumanActionControlBioloaded(action)
+                    || game.getQueuedActionCount() >= actionSlots.length) return;
+            if (helpState.isOpen()) closeHelpSelection();
             if (!action.isPorted()) {
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 game.cancelSelection();
@@ -4811,14 +4857,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             if (game.getSelectedAction() == action) {
                 if (ActionScreenLayout.hasInlineActionControls(action)) {
-                    if (actionCanShowMap()) setActionDetailsOpen(!modalOpen);
+                    if (actionCanShowMap()) modalOpen = !modalOpen;
                     return;
                 }
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH_OFF);
                 game.cancelSelection();
                 selectedEquipment = "";
                 modalOpen = false;
-                audio.play(OriginalAudio.Cue.ACTION_CLOSE);
             } else {
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 game.selectAction(action);
@@ -4827,7 +4872,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     researchPage = 0;
                 } else if (action == GameState.Action.PRODUCTION) {
                     sourceActionMenu.begin(game);
+                    resetProductionSliderControls();
                     refreshProductionSummary();
+                    updateProductionFooterFromDraft();
                 }
                 if (SourceActionMenuState.supports(game.getSelectedAction())) {
                     sourceActionMenu.begin(game);
@@ -4836,17 +4883,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     selectedEquipment = "";
                 }
                 modalOpen = ActionScreenLayout.opensCenterDialog(game.getSelectedAction());
-                if (modalOpen) {
-                    audio.play(OriginalAudio.Cue.ACTION_OPEN);
-                }
             }
             return;
         }
-    }
-
-    private void setActionDetailsOpen(boolean open) {
-        modalOpen = open;
-        audio.play(open ? OriginalAudio.Cue.ACTION_OPEN : OriginalAudio.Cue.ACTION_CLOSE);
     }
 
     private boolean canAcceptInlineAction() {
@@ -4858,12 +4897,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private boolean activateActionViewControl(float x, float y) {
         if (modalOpen && actionCanShowMap() && actionMapButton.contains(x, y)) {
-            setActionDetailsOpen(false);
+            modalOpen = false;
             return true;
         }
         if (!showsInlineActionFooter()) return false;
         if (actionFooterButtons[0].contains(x, y)) {
-            setActionDetailsOpen(true);
+            modalOpen = true;
         } else if (actionFooterButtons[1].contains(x, y)) {
             if (sourceActionMenu.canCancelFromMap(game)) cancelActionSelection(false);
         } else if (actionFooterButtons[2].contains(x, y)) {
@@ -4874,19 +4913,24 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return true;
     }
 
-    private void acceptProductionSelection() {
-        if (game.acceptSelectedAction()) {
-            modalOpen = false;
-            audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
-        }
-    }
-
     private void activateEquipmentRow(float x, float y) {
+        if (game.getQueuedActionCount() >= actionSlots.length) return;
         for (int i = 0; i < equipmentRows.length; i++) {
             if (!isEquipmentHeading(i) && equipmentRows[i].contains(x, y)) {
                 String weapon = EQUIPMENT_WEAPON_NAMES[i];
                 GameState.Action automatic = SourceActionMenuState.actionForEquipment(game, weapon);
+                int repeatedStockCues = 0;
                 if (automatic != null) {
+                    // The source stock callback runs again after opening its action menu.
+                    repeatedStockCues++;
+                    for (int slot = 0; slot < actionSlots.length; slot++) {
+                        if (game.getQueuedAction(slot) == automatic) {
+                            audio.play(OriginalAudio.Cue.ACTION_SWITCH_OFF);
+                            activateActionSlot(slot);
+                            repeatedStockCues++;
+                            break;
+                        }
+                    }
                     game.selectAction(automatic);
                     sourceActionMenu.begin(game);
                     sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
@@ -4903,12 +4947,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         selectedEquipment = selected == null ? "" : selected;
                         if (selected != null) audio.play(OriginalAudio.Cue.STOCK_SELECT);
                     }
-                    if (!modalOpen && sourceActionMenu.getError() != null) {
-                        setActionDetailsOpen(true);
+                    for (int cue = 0; cue < repeatedStockCues; cue++) {
+                        audio.play(OriginalAudio.Cue.STOCK_SELECT);
                     }
-                } else {
-                    selectedEquipment = weapon;
-                    audio.play(OriginalAudio.Cue.STOCK_SELECT);
+                    if (!modalOpen && sourceActionMenu.getError() != null) {
+                        modalOpen = true;
+                        audio.play(OriginalAudio.Cue.ACTION_OPEN);
+                    }
                 }
                 return;
             }
@@ -5014,6 +5059,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         initializeGameplayAssets();
         game = nextGame;
+        resetProductionSliderControls();
         cachedMessageCount = -1; // A different match can have the same turn and latest message.
         blurHiddenHelpInput();
         helpState.resetMatch();
@@ -5333,7 +5379,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 boolean chosen = game.getSelectedAction() == GameState.Action.DIPLOMACY
                         ? sourceActionMenu.chooseOption(game, index)
                         : sourceActionMenu.chooseSpyBuilding(game, index);
-                if (chosen) audio.play(OriginalAudio.Cue.STOCK_SELECT);
+                if (chosen) audio.play(OriginalAudio.Cue.UNIT_SELECT);
                 sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                         sourceActionMenu.getKey());
             }
@@ -5377,6 +5423,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void cancelActionSelection(boolean pending) {
+        // The authored Cancel callback sounds before dispatching the action,
+        // including when a ready carrier opens its discard prompt.
+        audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
         boolean closed;
         if (pending) {
             closed = game.respondToDiplomacyProposal(false);
@@ -5388,10 +5437,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             closed = true;
         }
         modalOpen = !closed;
-        if (closed) {
-            selectedEquipment = "";
-            audio.play(OriginalAudio.Cue.ACTION_CLOSE);
-        }
+        if (closed) selectedEquipment = "";
     }
 
     private void closeHelpSelection() {
@@ -5445,13 +5491,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (helpState.isOpen()) {
             helpRenderer.prepare(helpState.getTopic());
             if (navViewport.contains(x, y)) {
-                for (Rectangle row : navRows) {
-                    if (row.contains(x, y)) {
-                        closeHelpSelection();
-                        activateNavigationRow(x, y);
-                        break;
-                    }
-                }
+                activateNavigationRow(x, y);
                 return;
             } else if (equipmentViewport.contains(x, y)) {
                 // Help is a selected source interface action, so a stock
@@ -5499,7 +5539,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (navViewport.contains(x, y)) activateNavigationRow(x, y);
             else {
                 String control = sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu);
-                if (control != null && control.endsWith("btnOK")) sourceActionMenu.dismissError(game);
+                if (control != null && control.endsWith("btnOK")) dismissEconomyWarning();
             }
             return;
         }
@@ -5553,19 +5593,18 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 return;
             }
             if (action == GameState.Action.PRODUCTION) {
-                if (productionSummaryCount > 0 && modalAccept.contains(x, y)) {
-                    acceptProductionSelection();
+                if (productionFooterVisible && productionAccept.contains(x, y)) {
+                    acceptActionSelection(false);
                     return;
                 }
-                if (productionSummaryCount > 0 && modalCancel.contains(x, y)) {
-                    game.cancelSelection();
-                    modalOpen = false;
-                    audio.play(OriginalAudio.Cue.ACTION_CLOSE);
+                if (productionFooterVisible && productionCancel.contains(x, y)) {
+                    cancelActionSelection(false);
                     return;
                 }
                 for (int i = 0; i < productionSliderHitTargets.length; i++) {
                     if (productionSliderHitTargets[i].contains(x, y)) {
-                        updateProductionSlider(i, x);
+                        beginProductionSliderGesture(i, x, y);
+                        finishProductionSliderGesture();
                         return;
                     }
                 }
@@ -5704,9 +5743,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
                 }
             } else if (modalCancel.contains(x, y)) {
-                game.cancelSelection();
-                modalOpen = false;
-                audio.play(OriginalAudio.Cue.ACTION_CLOSE);
+                cancelActionSelection(false);
             }
             return;
         }
@@ -5740,7 +5777,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     sourceActionMenu.getKey());
             selectedEquipment = "";
             modalOpen = ActionScreenLayout.opensCenterDialog(GameState.Action.SKIP);
+            audio.play(OriginalAudio.Cue.ACTION_OPEN);
         }
+    }
+
+    private void playActionSlotFrameCue(ActionSlotAnimation.FrameCue cue) {
+        audio.play(cue == ActionSlotAnimation.FrameCue.OPEN
+                ? OriginalAudio.Cue.ACTION_OPEN : OriginalAudio.Cue.ACTION_CLOSE);
     }
 
     private boolean isTurnInputBlocked() {
@@ -5755,11 +5798,18 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private void synchronizeTurnControls() {
         if (game == null) return;
         boolean blocked = isOpponentPlanning() || turnPlaybackSequence.isBlockingInput();
+        boolean confirming = confirmTurnAnimation.isPending();
+        GameState.MatchStatus result = game.getMatchStatus();
+        if (!blocked && !confirming && MatchOutcomePresentation.isFinished(result)) {
+            actionSlotAnimation.showMatchResult(game);
+            confirmTurnAnimation.showMatchResult(result == GameState.MatchStatus.DEFEAT);
+            return;
+        }
         if (confirmTurnAnimation.synchronize(game.getQueuedActionCount(), blocked)) {
             audio.play(confirmTurnAnimation.isOpening() ? OriginalAudio.Cue.CONFIRM_OPEN : OriginalAudio.Cue.CONFIRM_CLOSE);
         }
         actionSlotAnimation.synchronize(game, blocked,
-                confirmTurnAnimation.isPending(), confirmTurnAnimation.getElapsedSeconds());
+                confirming, confirmTurnAnimation.getElapsedSeconds());
     }
 
     private void confirmTurnAndPreparePlayback() {
@@ -6226,7 +6276,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return true;
         }
         if (sourceActionMenu.isEconomyWarning(game)) {
-            sourceActionMenu.dismissError(game);
+            dismissEconomyWarning();
             return true;
         }
         if (SourceActionMenuState.supports(game.getSelectedAction())) {
@@ -6306,23 +6356,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             messageDragStartScroll = messageHistoryScroll.getScroll();
         }
         productionGestureSlider = -1;
-        productionGestureHandleOffsetX = 0f;
         if (gestureArea == GESTURE_PRODUCTION) {
             for (int i = 0; i < productionSliderHitTargets.length; i++) {
                 if (productionSliderHitTargets[i].contains(pointer.x, pointer.y)) {
-                    productionGestureSlider = i;
-                    int currentPercent = game.getProductionPercent(
-                            ProductionScreenLayout.categoryKey(i));
-                    Rectangle handle = ProductionScreenLayout.setHandleBounds(
-                            i, currentPercent, modal, productionSliderMarkers[i]);
-                    if (handle.contains(pointer.x, pointer.y)) {
-                        productionGestureHandleOffsetX = pointer.x
-                                - (handle.x + handle.width / 2f);
-                    }
-                    if (!updateProductionSlider(i, pointer.x,
-                            productionGestureHandleOffsetX)) {
-                        productionGestureSlider = -1;
-                    }
+                    beginProductionSliderGesture(i, pointer.x, pointer.y);
                     break;
                 }
             }
@@ -6364,10 +6401,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (game == null) updateSetupLeaderName(pointer.x, pointer.y);
         float distance = (float) Math.hypot(pointer.x - pointerStartX, pointer.y - pointerStartY);
         if (gestureArea == GESTURE_PRODUCTION) {
-            if (productionGestureSlider >= 0 && (dragging || distance >= TAP_SLOP)) {
-                updateProductionSlider(productionGestureSlider, pointer.x,
-                        productionGestureHandleOffsetX);
-            }
+            finishProductionSliderGesture();
         } else if (gestureArea == GESTURE_MESSAGE) {
             // The source uses separate up/down hit targets; on Android the panel swipes instead.
         } else if (gestureArea == GESTURE_PORTRAIT) {
@@ -6449,13 +6483,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return true;
         }
         if (gestureArea == GESTURE_PRODUCTION) {
-            if (!dragging && Math.hypot(totalX, totalY) > TAP_SLOP) {
-                dragging = true;
-            }
-            if (dragging) {
-                updateProductionSlider(productionGestureSlider, pointer.x,
-                        productionGestureHandleOffsetX);
-            }
+            sampleProductionSlider(pointer.x);
             return true;
         }
         if (gestureArea == GESTURE_MESSAGE) {
@@ -6521,6 +6549,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (localOpponentRuntime != null) localOpponentRuntime.setForeground(false);
         splashPointerDown = false;
         titlePressed = TitleMenuLayout.Action.NONE;
+        productionGestureSlider = -1;
         cancelIdleInputFrame();
         accumulator = 0f;
         blurHiddenHelpInput();

@@ -4,24 +4,37 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.audio.OriginalAudio.Cue;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
+import com.example.worlddomination.game.ui.ActionSlotAnimation;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -95,6 +108,119 @@ public final class ActionSlotsInstrumentedTest {
             }));
             assertTrue("Action-slot Android integration timed out", done.await(60, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Source action tubes", failure.get());
+        }
+    }
+
+    @Test public void actionTubeSoundsMatchSourceCallbacksAndClosingFrames() throws Exception {
+        JsonValue trace;
+        try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-action-tube-cues.json")) {
+            trace = new JsonReader().parse(input);
+        }
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(72L);
+            setup.setDifficulty(2);
+            for (int leader = 0; leader < 4; leader++) assertTrue(setup.toggleOpponent(leader));
+            GameState state = new GameState(setup);
+            Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+            activate.setAccessible(true);
+            activate.invoke(app, state);
+            render(app);
+            try (ActionCueCapture audio = new ActionCueCapture(app)) {
+                JsonValue callbacks = trace.get("callbacks");
+                tube(app, 0);
+                audio.assertStarts(callbacks.get("empty-first"));
+                assertEquals(GameState.Action.SKIP, state.getSelectedAction());
+                tube(app, 1);
+                audio.assertStarts(callbacks.get("empty-while-drafting"));
+                tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+                audio.assertStarts(callbacks.get("accept-skip"));
+                advance(app, 1);
+
+                tube(app, 0);
+                audio.assertStarts(callbacks.get("remove-by-tube"));
+                assertNull(state.getQueuedAction(0));
+                navigation(app, GameState.Action.RESOURCES);
+                tap(app, (Rectangle) field("modalAccept").get(app));
+                advance(app, 1);
+                audio.starts.clear();
+                navigation(app, GameState.Action.RESOURCES);
+                audio.assertStarts(callbacks.get("remove-by-left-panel"));
+                assertNull(state.getQueuedAction(0));
+
+                queueEconomy(app, state);
+                advance(app, 12);
+                ActionSlotAnimation slots = (ActionSlotAnimation) field("actionSlotAnimation").get(app);
+                assertEquals(ActionSlotAnimation.SET_FRAME, slots.getFrame(0));
+                assertEquals(ActionSlotAnimation.SET_FRAME, slots.getFrame(1));
+                audio.starts.clear();
+                tap(app, (Rectangle) field("confirmButton").get(app));
+                assertTrue(audio.starts.isEmpty());
+                JsonValue closing = trace.get("closing");
+                int soundFrame = closing.getInt("frame");
+                int closeCues = 0;
+                for (int tick = 0; tick < 12; tick++) {
+                    int previousFirst = slots.getFrame(0);
+                    int previousSecond = slots.getFrame(1);
+                    advance(app, 1);
+                    boolean crossed = (previousFirst > soundFrame && slots.getFrame(0) == soundFrame)
+                            || (previousSecond > soundFrame && slots.getFrame(1) == soundFrame);
+                    if (crossed) {
+                        audio.assertStarts(closing.get("sounds"));
+                        closeCues++;
+                    } else assertTrue("Silence between authored tube cues at tick " + tick, audio.starts.isEmpty());
+                }
+                assertEquals("Both tubes crossed the closing cue", 2, closeCues);
+                assertEquals("The pre-turn interval is still running", 0, state.getTurn());
+            }
+        });
+    }
+
+    private static final class ActionCueCapture implements AutoCloseable {
+        final List<String> starts = new ArrayList<>();
+        private final OriginalAudio audio;
+        private final boolean effectsWereEnabled;
+        private final Map<Cue, Sound> cache;
+        private final Map<Cue, Sound> realSounds = new EnumMap<>(Cue.class);
+        private long voiceId;
+
+        @SuppressWarnings("unchecked")
+        ActionCueCapture(WorldDominationGame app) throws Exception {
+            audio = (OriginalAudio) field("audio").get(app);
+            effectsWereEnabled = audio.isSoundEnabled();
+            if (!effectsWereEnabled) audio.toggleSound();
+            Field sounds = OriginalAudio.class.getDeclaredField("sounds");
+            sounds.setAccessible(true);
+            cache = (Map<Cue, Sound>) sounds.get(audio);
+            Field assetName = Cue.class.getDeclaredField("compressedAsset");
+            assetName.setAccessible(true);
+            for (Cue cue : new Cue[]{Cue.ACTION_OPEN, Cue.ACTION_CLOSE,
+                    Cue.ACTION_SWITCH_OFF, Cue.ACTION_ACCEPT}) {
+                String file = (String) assetName.get(cue);
+                String linkage = file.substring(file.indexOf('_') + 1, file.length() - ".mp3.gz".length());
+                Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                        new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                            if ("play".equals(method.getName())) {
+                                starts.add(linkage);
+                                return ++voiceId;
+                            }
+                            return null;
+                        });
+                realSounds.put(cue, cache.put(cue, recorder));
+            }
+        }
+
+        void assertStarts(JsonValue expected) {
+            assertEquals(expected.name, Arrays.asList(expected.asStringArray()), starts);
+            starts.clear();
+        }
+
+        @Override public void close() {
+            realSounds.forEach((cue, sound) -> {
+                if (sound == null) cache.remove(cue);
+                else cache.put(cue, sound);
+            });
+            if (!effectsWereEnabled) audio.toggleSound();
         }
     }
 
@@ -197,6 +323,91 @@ public final class ActionSlotsInstrumentedTest {
         int sx = Math.round(start.x), sy = Gdx.graphics.getHeight() - Math.round(start.y);
         int ex = Math.round(end.x), ey = Gdx.graphics.getHeight() - Math.round(end.y);
         app.touchDown(sx, sy, 0, 0); app.touchDragged(ex, ey, 0); app.touchUp(ex, ey, 0, 0);
+    }
+
+    @Test public void rivalStatusMeterTracksSourceRegardAfterARealTurn() throws Exception {
+        JsonValue source;
+        try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-rival-status-seed1.json")) {
+            source = new JsonReader().parse(input);
+        }
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(source.getLong("seed"));
+            setup.setDifficulty(source.getInt("difficulty"));
+            for (int leader = 0; leader < 4; leader++) assertTrue(setup.toggleOpponent(leader));
+            GameState state = new GameState(setup);
+            Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+            activate.setAccessible(true);
+            activate.invoke(app, state);
+
+            assertRivalStatus(app, state, source, "initial");
+            int before = sampleOrangeMeterBoundary(app, source);
+            queueEconomy(app, state);
+            advance(app, 24);
+            tap(app, (Rectangle) field("confirmButton").get(app));
+            assertTrue(((ConfirmTurnAnimation) field("confirmTurnAnimation").get(app)).isPending());
+            advance(app, 20);
+            assertEquals(1, state.getTurn());
+            assertRivalStatus(app, state, source, "settled");
+            int after = sampleOrangeMeterBoundary(app, source);
+            assertTrue("Source regard grows from 70 to 77 across the sample point: "
+                    + before + " -> " + after, after > before + 140);
+            capture(app, "source-rival-status-turn1.png");
+        });
+    }
+
+    private static void assertRivalStatus(WorldDominationGame app, GameState state,
+                                          JsonValue source, String stage) throws Exception {
+        render(app);
+        Rectangle[] cards = (Rectangle[]) field("portraitCards").get(app);
+        int[] ids = (int[]) field("portraitPlayerIds").get(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Pixmap pixmap = ScreenUtils.getFrameBufferPixmap(0, 0, Gdx.graphics.getBackBufferWidth(),
+                Gdx.graphics.getBackBufferHeight());
+        try {
+            for (JsonValue rival : source.get(stage)) {
+                int playerId = rival.getInt("player");
+                int slot = playerId - 1;
+                assertEquals(playerId, ids[slot]);
+                double regard = state.getPlayerState(playerId).getRegardTowardExact(0);
+                assertEquals("Rival's regard toward the human", rival.getDouble("regard"), regard, 0.00001);
+                Rectangle card = cards[slot];
+                Vector2 inside = projectSourceMeter(viewport, card, source, rival, 0.20f);
+                Vector2 above = projectSourceMeter(viewport, card, source, rival, 0.90f);
+                int inner = rgbSum(pixmap.getPixel((int) inside.x, (int) inside.y));
+                int outer = rgbSum(pixmap.getPixel((int) above.x, (int) above.y));
+                assertTrue(stage + " regard mask for player " + playerId + ": " + inner + " vs " + outer,
+                        inner > outer + 145);
+            }
+        } finally {
+            pixmap.dispose();
+        }
+    }
+
+    private static int sampleOrangeMeterBoundary(WorldDominationGame app, JsonValue source)
+            throws Exception {
+        Rectangle orange = ((Rectangle[]) field("portraitCards").get(app))[1];
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 sample = projectSourceMeter(viewport, orange, source, source.get("initial").get(1), 0.735f);
+        Pixmap pixel = ScreenUtils.getFrameBufferPixmap((int) sample.x, (int) sample.y, 1, 1);
+        try {
+            return rgbSum(pixel.getPixel(0, 0));
+        } finally {
+            pixel.dispose();
+        }
+    }
+
+    private static Vector2 projectSourceMeter(Viewport viewport, Rectangle card, JsonValue source,
+                                              JsonValue rival, float fraction) {
+        float offsetX = rival.getFloat("meterLeft")
+                + rival.getFloat("meterXScale") * source.getFloat("maskWidth") / 2f;
+        float y = card.y + 7f + (88f - rival.getFloat("meterBase") + fraction * source.getFloat("maskHeight"))
+                * (card.height - 15f) / 72f;
+        return viewport.project(new Vector2(card.x + card.width - 7f + 3f * offsetX / 8f, y));
+    }
+
+    private static int rgbSum(int rgba) {
+        return (rgba >>> 24 & 255) + (rgba >>> 16 & 255) + (rgba >>> 8 & 255);
     }
 
     private static void queueEconomy(WorldDominationGame app, GameState state) throws Exception {
