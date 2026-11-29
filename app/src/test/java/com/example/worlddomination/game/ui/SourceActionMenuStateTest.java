@@ -43,6 +43,56 @@ public final class SourceActionMenuStateTest {
         assertFalse(menu.isAcceptVisible()); menu.dismissError(game);
         assertEquals("attackSelect", menu.getKey()); assertEquals(0, game.getQueuedActionCount());
     }
+
+    @Test public void spyWarningSurvivesEconomyDraftsAndACompletedTurn() {
+        stock("spy1", 1);
+        game.getHuman().spyReadiness = 0;
+        begin(GameState.Action.PRODUCTION);
+        assertFalse(menu.chooseEquipment(game, "spy1"));
+        assertNull(menu.getError());
+        menu.showEconomyWarning(game, "Production warning");
+        menu.dismissError(game);
+
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        assertEquals(1, game.getTurn());
+
+        begin(GameState.Action.ATTACK);
+        assertEquals("spy_error", menu.getKey());
+        game.getHuman().spyReadiness = 25;
+        assertTrue(menu.chooseEquipment(game, "spy1"));
+        assertEquals("spy_error", menu.getKey());
+        assertFalse(menu.chooseCity(game, 1, 0));
+        assertFalse(menu.canAcceptFromMap(game));
+        menu.dismissError(game);
+        assertEquals("spy1", menu.getSelectedEquipment());
+        assertEquals("attack1", menu.getKey());
+        assertTrue(menu.chooseCity(game, 1, 0));
+    }
+
+    @Test public void spyWarningUsesRawStockAndResetsForAnotherMatch() {
+        game.getHuman().spyReadiness = 0;
+        stock("spy1", 0);
+        begin(GameState.Action.ATTACK);
+        assertFalse(menu.chooseEquipment(game, "spy1"));
+        assertNull(menu.getError());
+
+        stock("spy1", 1);
+        game.getHuman().getWeapons().get("spy1").active = false;
+        assertFalse(menu.chooseEquipment(game, "spy1"));
+        assertEquals("spy_error", menu.getKey());
+        menu.reset();
+        menu.begin(game);
+        assertNull(menu.getError());
+
+        stock("spy1", 1);
+        game.getHuman().spyReadiness = 25;
+        assertTrue(menu.chooseEquipment(game, "spy1"));
+        assertNull(menu.getError());
+    }
     @Test public void propagandaStartsOnMapThenShowsOriginalStrengthCard() {
         begin(GameState.Action.PROPAGANDA); assertEquals("propaganda1", menu.getKey());
         assertTrue(menu.isMapSelection()); assertFalse(menu.accept(game));

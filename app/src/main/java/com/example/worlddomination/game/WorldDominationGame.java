@@ -2114,7 +2114,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         resetMatchPresentation();
         activateGame(loaded);
         sourceActionInstruction.clear();
-        sourceActionMenu.reset();
         return loaded;
     }
 
@@ -3237,6 +3236,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return ActionScreenLayout.hasInlineActionControls(action)
                 && !sourceActionMenu.isEconomyWarning(game)
                 && (!SourceActionMenuState.supports(action)
+                || sourceActionMenu.showsSpyReadinessWarning()
                 || sourceActionMenu.getError() == null && !sourceActionMenu.isCancelling());
     }
 
@@ -4914,10 +4914,16 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void activateEquipmentRow(float x, float y) {
-        if (game.getQueuedActionCount() >= actionSlots.length) return;
+        if (game.getPendingHumanDiplomacyProposal() != null
+                || game.getQueuedActionCount() >= actionSlots.length) return;
         for (int i = 0; i < equipmentRows.length; i++) {
             if (!isEquipmentHeading(i) && equipmentRows[i].contains(x, y)) {
                 String weapon = EQUIPMENT_WEAPON_NAMES[i];
+                if (helpState.isOpen()) {
+                    // Help records a warning without routing the idle stock shortcut.
+                    sourceActionMenu.recordSpyReadinessWarning(game, weapon);
+                    return;
+                }
                 GameState.Action automatic = SourceActionMenuState.actionForEquipment(game, weapon);
                 int repeatedStockCues = 0;
                 if (automatic != null) {
@@ -4938,8 +4944,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     modalOpen = ActionScreenLayout.opensCenterDialog(automatic);
                     audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 }
-                if (SourceActionMenuState.supports(game.getSelectedAction()) && weapon != null) {
-                    boolean chosen = sourceActionMenu.chooseEquipment(game, weapon);
+                boolean chosen = sourceActionMenu.chooseEquipment(game, weapon);
+                if (SourceActionMenuState.supports(game.getSelectedAction())) {
                     sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                             sourceActionMenu.getKey());
                     if (chosen) {
@@ -4949,10 +4955,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     }
                     for (int cue = 0; cue < repeatedStockCues; cue++) {
                         audio.play(OriginalAudio.Cue.STOCK_SELECT);
-                    }
-                    if (!modalOpen && sourceActionMenu.getError() != null) {
-                        modalOpen = true;
-                        audio.play(OriginalAudio.Cue.ACTION_OPEN);
                     }
                 }
                 return;
@@ -5059,6 +5061,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         initializeGameplayAssets();
         game = nextGame;
+        sourceActionMenu.reset();
         resetProductionSliderControls();
         cachedMessageCount = -1; // A different match can have the same turn and latest message.
         blurHiddenHelpInput();
@@ -5494,8 +5497,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 activateNavigationRow(x, y);
                 return;
             } else if (equipmentViewport.contains(x, y)) {
-                // Help is a selected source interface action, so a stock
-                // button cannot invoke the idle automatic-action shortcut.
+                activateEquipmentRow(x, y);
                 return;
             } else {
                 boolean turnControl = confirmButton.contains(x, y)
@@ -5535,6 +5537,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 return;
             }
         }
+        if (equipmentViewport.contains(x, y)) {
+            activateEquipmentRow(x, y);
+            return;
+        }
         if (sourceActionMenu.isEconomyWarning(game)) {
             if (navViewport.contains(x, y)) activateNavigationRow(x, y);
             else {
@@ -5546,7 +5552,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (activateActionViewControl(x, y)) return;
         if (SourceActionMenuState.supports(game.getSelectedAction())) {
             if (navViewport.contains(x, y)) activateNavigationRow(x, y);
-            else if (equipmentViewport.contains(x, y)) activateEquipmentRow(x, y);
             else activateSourceActionMenu(x, y, false);
             return;
         }
@@ -5750,8 +5755,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         int area = pointArea(x, y);
         if (area == GESTURE_NAV) {
             activateNavigationRow(x, y);
-        } else if (area == GESTURE_EQUIPMENT) {
-            activateEquipmentRow(x, y);
         } else if (mapFrame.contains(x, y)) {
             activateIsland(x, y);
         } else if (confirmButton.contains(x, y)) {

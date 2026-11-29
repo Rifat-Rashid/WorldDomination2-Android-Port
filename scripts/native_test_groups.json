@@ -391,6 +391,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "spyWarningKeepsMapAndSurvivesUntilItsOwnOk"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "allNinePhoneNavigationRowsOpenTheirSourceViews"
     ],
     [
