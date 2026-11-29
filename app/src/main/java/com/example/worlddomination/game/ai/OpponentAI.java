@@ -959,13 +959,13 @@ public final class OpponentAI {
                 decisions.add(preparedDecision(attacker.id, target.id, cityIndex,
                         readyCarrier, payload.definition.name));
             }
-            // getTarget checks the cash alert after choosing the prepared strike.
-            // A triggered alert replaces the action with a spy mission; the
-            // unused carrier/payload selection does not consume inventory.
+            // The spy override still draws a city and building when the ready
+            // carrier lacks a payload, then getTarget rejects that order.
+            // A valid payload lets the spy replace the strike without using it.
             SpyTarget spyTarget = findSpyTarget(state, attacker, random);
             if (spyTarget != null && spyTarget.cashAlert) {
                 Decision spyAttack = planSpyAttack(state, attacker, spyTarget, random);
-                if (spyAttack != null) {
+                if (spyAttack != null && payload != null) {
                     decisions.clear();
                     decisions.add(spyAttack);
                 }

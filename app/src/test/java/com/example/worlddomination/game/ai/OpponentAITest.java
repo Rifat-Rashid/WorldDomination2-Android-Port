@@ -350,6 +350,35 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void readyCarrierWithoutPayloadRejectsSpyAfterConsumingItsDraws() throws Exception {
+        GameState state = gameWithRegularFirstOpponent(135L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        clearWeaponStock(actor);
+        actor.moneyMillions = 0;
+        actor.spyReadiness = 100;
+        setFriendlyRelationsAndNoPrimaryEnemy(actor);
+        setRegardToward(actor, state.getHuman().id, 0);
+        setPreparedCarrier(actor, "rocket1");
+        GameState.WeaponState spy = actor.getWeapons().get("spy2");
+        spy.active = true;
+        spy.inStock = 1;
+        state.getHuman().moneyMillions = 500;
+
+        SequenceRandom random = new SequenceRandom();
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state,
+                actor, random, Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 100),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 90),
+                        new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 80)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.RESOURCES, decisions.get(0).action);
+        assertEquals(GameState.Action.MASS_MEDIA, decisions.get(1).action);
+        assertEquals("Both attempts draw a carrier city, cash alert, spy city and building",
+                8, random.getDrawCount());
+    }
+
+    @Test
     public void successfulFirstAttackRetryAdvancesPastRejectedDiplomacy() throws Exception {
         GameState state = gameWithRegularFirstOpponent(7402L);
         GameState.PlayerState actor = state.getPlayerState(1);
