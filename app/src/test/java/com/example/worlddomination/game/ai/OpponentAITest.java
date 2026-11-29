@@ -187,6 +187,61 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void readyCarrierWithoutPayloadStillDrawsACityForEachAttempt() throws Exception {
+        GameState state = gameWithRegularFirstOpponent(7402L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        for (GameState.WeaponState weapon : actor.getWeapons().values()) {
+            weapon.inStock = 0;
+        }
+        setPreparedCarrier(actor, "rocket1");
+        SequenceRandom random = new SequenceRandom();
+
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state,
+                actor, random, Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 100),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 90),
+                        new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 80)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.RESOURCES, decisions.get(0).action);
+        assertEquals(GameState.Action.MASS_MEDIA, decisions.get(1).action);
+        assertEquals("Both rejected attacks draw a city", 2, random.getDrawCount());
+    }
+
+    @Test
+    public void successfulFirstAttackRetryAdvancesPastRejectedDiplomacy() throws Exception {
+        GameState state = gameWithRegularFirstOpponent(7402L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, "rocket1");
+        actor.getWeapons().get("soldier1").active = true;
+        actor.getWeapons().get("soldier1").inStock = 1;
+        actor.moneyMillions = 100;
+        actor.turnMoneyMillions = 100;
+        setRegardToward(actor, state.getHuman().id, 50);
+        int diplomaticTargets = 0;
+        for (GameState.PlayerState target : state.getPlayers()) {
+            if (target.alive && target.id != actor.id && !actor.hasCeasefireWith(target.id)) {
+                target.moneyMillions = 20;
+                target.populationMillions = 100;
+                diplomaticTargets++;
+            }
+        }
+        // Direct route, city, empty soldier index. Then preparation route and carrier draws.
+        SequenceRandom random = new SequenceRandom(1, 0, 3, 0, 0, 0);
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state,
+                actor, random, Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 200),
+                        new OpponentAI.ScoredAction(GameState.Action.DIPLOMACY, 170),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 80)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
+        assertTrue(decisions.get(0).prepareCarrier);
+        assertEquals(GameState.Action.RESOURCES, decisions.get(1).action);
+        assertEquals(6 + diplomaticTargets, random.getDrawCount());
+    }
+
+    @Test
     public void turnPlannerScoresEveryOpponentBeforePlanningAnyOpponent() {
         long seed = firstOrderSensitiveSeed();
         assertTrue("fixture search must find a turn where interleaving changes AI plans",
