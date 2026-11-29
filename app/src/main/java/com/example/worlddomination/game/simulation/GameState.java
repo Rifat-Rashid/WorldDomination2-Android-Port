@@ -2197,13 +2197,15 @@ public final class GameState {
         if (!proposer.alive || !target.alive || target.pendingDiplomacy[proposerPlayerId] != null
                 || (!proposer.human
                 && proposer.diplomacyOfferedLastTurn[targetPlayerId] > 0)
-                || proposer.hasCeasefireWith(targetPlayerId)) {
+                || proposer.hasCeasefireWith(targetPlayerId)
+                || (optionIndex < 3 && proposer.moneyMillions < DIPLOMACY_AMOUNT[optionIndex])) {
             return false;
         }
-        return recordDiplomacyProposal(proposer, target, optionIndex);
+        recordDiplomacyProposal(proposer, target, optionIndex);
+        return true;
     }
 
-    /** Records a proposal already selected for this turn by the source action planner. */
+    /** Settles a committed proposal whose budget was checked before combat. */
     private boolean submitResolvedDiplomacyProposal(int proposerPlayerId,
                                                      int targetPlayerId,
                                                      int optionIndex) {
@@ -2220,25 +2222,20 @@ public final class GameState {
         if (!proposer.alive || !target.alive) {
             return false;
         }
-        return recordDiplomacyProposal(proposer, target, optionIndex);
+        recordDiplomacyProposal(proposer, target, optionIndex);
+        return true;
     }
 
-    private boolean recordDiplomacyProposal(PlayerState proposer, PlayerState target,
-                                            int optionIndex) {
-        int amount = DIPLOMACY_AMOUNT[optionIndex];
-        boolean offer = optionIndex < 3;
-        if (offer && proposer.moneyMillions < amount) {
-            return false;
-        }
-        if (offer) {
-            proposer.moneyMillions -= amount;
+    private void recordDiplomacyProposal(PlayerState proposer, PlayerState target,
+                                         int optionIndex) {
+        if (optionIndex < 3) {
+            proposer.moneyMillions -= DIPLOMACY_AMOUNT[optionIndex];
         }
         DiplomacyProposal proposal = new DiplomacyProposal(proposer.id, optionIndex);
         target.pendingDiplomacy[proposer.id] = proposal;
         target.pendingDiplomacyOrder.add(proposal);
         proposer.diplomacyOfferedLastTurn[target.id] = 2;
         applyDiplomacySentRegard(proposer, target, optionIndex);
-        return true;
     }
 
     /** Resolves the current human-facing proposal using the target's available funds. */
