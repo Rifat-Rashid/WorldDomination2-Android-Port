@@ -4,6 +4,7 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -16,6 +17,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -26,8 +28,13 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -255,7 +262,8 @@ public final class SourceActionMenusInstrumentedTest {
                     state = fresh(app);
                     begin(app, GameState.Action.DIPLOMACY);
                     assertSourceDiplomacyPortraits(app);
-                    sourceTap(app, 50, 80); sourceTap(app, 70, 169);
+                    sourceTap(app, 50, 80);
+                    assertSelectionAudio(app, 70, 169, OriginalAudio.Cue.UNIT_SELECT);
                     assertTrue(menu(app).hasLeader()); assertTrue(menu(app).hasOption());
                     assertEquals(1, state.getSelectedTargetPlayer());
                     capture(app, "source-diplomacy.png"); accept(app, state, GameState.Action.DIPLOMACY);
@@ -283,7 +291,8 @@ public final class SourceActionMenusInstrumentedTest {
                     capture(app, "source-direct-attack.png"); accept(app, state, GameState.Action.ATTACK);
 
                     state = fresh(app); begin(app, GameState.Action.ATTACK); equipment(app, "spy1");
-                    cityTap(app, 1, 0); showDetails(app); sourceTap(app, 313, 138);
+                    cityTap(app, 1, 0); showDetails(app);
+                    assertSelectionAudio(app, 313, 138, OriginalAudio.Cue.UNIT_SELECT);
                     assertEquals("factory", state.getSelectedSpyBuilding());
                     assertTrue(menu(app).getKey().startsWith("attack-spy-"));
                     capture(app, "source-spy.png");
@@ -419,7 +428,8 @@ public final class SourceActionMenusInstrumentedTest {
                     assertEquals("Budget: $ 0", renderedActionText(app, "textFunds"));
                     assertEquals(-10, state.getHuman().turnMoneyMillions);
                     state.getHuman().turnMoneyMillions = 0;
-                    sourceTap(app, 50, 80); sourceTap(app, 70, 169);
+                    sourceTap(app, 50, 80);
+                    assertSelectionAudio(app, 70, 169);
                     assertEquals("diplomacy_error", menu(app).getKey()); assertFalse(menu(app).hasOption());
                     capture(app, "source-diplomacy-unaffordable-option.png");
                     sourceControlTap(app, "diplomacy_error", "error_window/btnOK");
@@ -457,6 +467,35 @@ public final class SourceActionMenusInstrumentedTest {
             if (failure.get() != null) throw new AssertionError("Original action menu integration", failure.get());
         }
     }
+    private static void assertSelectionAudio(WorldDominationGame app, float x, float y,
+                                             OriginalAudio.Cue... expected) throws Exception {
+        OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+        Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+        soundField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+        Map<OriginalAudio.Cue, Sound> previous = new EnumMap<>(OriginalAudio.Cue.class);
+        List<OriginalAudio.Cue> emitted = new ArrayList<>();
+        for (OriginalAudio.Cue cue : new OriginalAudio.Cue[]{
+                OriginalAudio.Cue.UNIT_SELECT, OriginalAudio.Cue.STOCK_SELECT}) {
+            Sound recording = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, call, args) -> {
+                        if ("play".equals(call.getName())) emitted.add(cue);
+                        return call.getReturnType() == long.class ? 1L : null;
+                    });
+            previous.put(cue, sounds.put(cue, recording));
+        }
+        try {
+            sourceTap(app, x, y);
+            assertEquals("Original details-control audio", Arrays.asList(expected), emitted);
+        } finally {
+            for (Map.Entry<OriginalAudio.Cue, Sound> entry : previous.entrySet()) {
+                if (entry.getValue() == null) sounds.remove(entry.getKey());
+                else sounds.put(entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) {

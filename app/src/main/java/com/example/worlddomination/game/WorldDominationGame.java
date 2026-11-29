@@ -5297,7 +5297,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 boolean chosen = game.getSelectedAction() == GameState.Action.DIPLOMACY
                         ? sourceActionMenu.chooseOption(game, index)
                         : sourceActionMenu.chooseSpyBuilding(game, index);
-                if (chosen) audio.play(OriginalAudio.Cue.STOCK_SELECT);
+                if (chosen) audio.play(OriginalAudio.Cue.UNIT_SELECT);
                 sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                         sourceActionMenu.getKey());
             }
