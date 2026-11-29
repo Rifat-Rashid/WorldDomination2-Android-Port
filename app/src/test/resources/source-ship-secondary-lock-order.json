@@ -1,0 +1,112 @@
+{
+  "seed": 151,
+  "difficulty": 0,
+  "opponents": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "sourceCaptureSha256": "c8ac06ac000faaadd97549b3512c7acb242ea76ab574559425d77d26bdeb79a7",
+  "expected": {
+    "completeTurn": 40,
+    "target": 3,
+    "cityPopulations": [
+      51,
+      0,
+      100,
+      41,
+      102
+    ],
+    "bioloadedActions": [
+      "diplomacy",
+      "production",
+      "religion",
+      "resources"
+    ],
+    "cityFlags": [
+      true,
+      true,
+      true,
+      true,
+      false
+    ],
+    "disabledWeapons": [
+      "bioload1",
+      "bioload2",
+      "plane1",
+      "plane2",
+      "soldier2",
+      "soldier3",
+      "soldier4",
+      "spy1",
+      "spy3",
+      "spy4",
+      "warhead1",
+      "warhead2"
+    ],
+    "nextRandom": 0.6982625792709883,
+    "strikes": [
+      {
+        "city": 18,
+        "payload": "bioload3",
+        "impact": true,
+        "casualties": 55
+      },
+      {
+        "city": 15,
+        "payload": "bioload2",
+        "impact": true,
+        "casualties": 32
+      },
+      {
+        "city": 17,
+        "payload": "bioload2",
+        "impact": false,
+        "casualties": 0
+      }
+    ]
+  },
+  "controls": [
+    [{"type":"propaganda","target":1,"city":4},{"type":"research","technologies":["spy3"]}],
+    [{"type":"propaganda","target":2,"city":4},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"type":"attack","weapon":"soldier2","target":2,"city":1},{"type":"resources"}],
+    [{"type":"propaganda","target":2,"city":4},{"type":"resources"}],
+    [{"type":"defense","weapon":"antiRocket"},{"type":"research","technologies":["spy4"]}],
+    [{"type":"propaganda","target":1,"city":4},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"response":{"leader":1,"option":1,"accepted":false}},{"type":"attack","weapon":"soldier2","target":2,"city":1},{"type":"resources"}],
+    [{"type":"propaganda","target":2,"city":4},{"type":"resources"}],
+    [{"type":"attack","weapon":"soldier2","target":2,"city":1},{"type":"research","technologies":["soldier3"]}],
+    [{"response":{"leader":1,"option":2,"accepted":true}},{"type":"defense","weapon":"antiAir"},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"response":{"leader":2,"option":1,"accepted":false}},{"type":"attack","weapon":"soldier3","target":2,"city":1},{"type":"production","allocations":{"warhead":30,"defense":70}}],
+    [{"type":"propaganda","target":2,"city":4},{"type":"defense","weapon":"antiAir"}],
+    [{"type":"attack","weapon":"soldier2","target":2,"city":1},{"type":"research","technologies":["soldier4"]}],
+    [{"response":{"leader":3,"option":2,"accepted":true}},{"type":"propaganda","target":4,"city":4},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"type":"defense","weapon":"antiRocket"},{"type":"production","allocations":{"warhead":30,"defense":70}}],
+    [{"type":"propaganda","target":2,"city":2},{"type":"resources"}],
+    [{"type":"attack","weapon":"soldier3","target":2,"city":1},{"type":"resources"}],
+    [{"response":{"leader":2,"option":5,"accepted":true}},{"type":"propaganda","target":4,"city":4},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"type":"attack","weapon":"soldier3","target":4,"city":2},{"type":"production","allocations":{"warhead":30,"defense":70}}],
+    [{"type":"defense","weapon":"antiAir"},{"type":"propaganda","target":4,"city":4}],
+    [{"type":"attack","weapon":"soldier3","target":4,"city":0},{"type":"resources"}],
+    [{"type":"defense","weapon":"antiAir"},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"type":"attack","weapon":"soldier3","target":4,"city":1},{"type":"production","allocations":{"warhead":30,"defense":70}}],
+    [{"type":"propaganda","target":4,"city":4},{"type":"defense","weapon":"antiAir"}],
+    [{"type":"attack","weapon":"soldier3","target":1,"city":1},{"type":"resources"}],
+    [{"type":"propaganda","target":3,"city":3},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"type":"attack","weapon":"soldier4","target":4,"city":2},{"type":"production","allocations":{"warhead":30,"defense":70}}],
+    [{"type":"defense","weapon":"antiAir"},{"type":"propaganda","target":4,"city":4}],
+    [{"type":"attack","weapon":"soldier4","target":3,"city":1},{"type":"resources"}],
+    [{"type":"defense","weapon":"antiAir"},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"type":"attack","weapon":"soldier4","target":2,"city":2},{"type":"production","allocations":{"warhead":30,"defense":70}}],
+    [{"type":"propaganda","target":2,"city":3},{"type":"resources"}],
+    [{"type":"attack","weapon":"soldier3","target":2,"city":4},{"type":"resources"}],
+    [{"type":"propaganda","target":1,"city":4},{"type":"production","allocations":{"soldier":40,"defense":60}}],
+    [{"type":"defense","weapon":"antiRocket"},{"type":"production","allocations":{"warhead":30,"defense":70}}],
+    [{"type":"defense","weapon":"antiRocket"},{"type":"propaganda","target":2,"city":0}],
+    [{"response":{"leader":2,"option":4,"accepted":true}},{"type":"attack","weapon":"soldier4","target":2,"city":3},{"type":"resources"}],
+    [{"response":{"leader":2,"option":4,"accepted":true}},{"type":"propaganda","target":1,"city":4},{"type":"resources"}],
+    [{"type":"defense","weapon":"antiAir"},{"type":"production","allocations":{"warhead":30,"defense":70}}],
+    [{"type":"defense","weapon":"antiAir"},{"type":"propaganda","target":3,"city":2}]
+  ]
+}

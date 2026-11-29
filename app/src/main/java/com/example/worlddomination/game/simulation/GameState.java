@@ -4730,11 +4730,11 @@ public final class GameState {
                     order.shipStrikes.size() - 1 - strikeIndex));
         }
 
-        // Sub_presenter.turnResults builds a second bioHazardDeactivateArray
-        // for every entry in the ship's attack array after it has generated
-        // the strike results. Preserve those source random draws and the
-        // additional deactivation pass before scoring the ship casualties.
-        for (ShipStrike strike : order.shipStrikes) {
+        // Sub_presenter.turnResults enumerates the ship's attack array with
+        // for-in for the second deactivation pass. Flash visits the indexes
+        // backward, so mixed payload levels consume different slices of RNG.
+        for (int index = order.shipStrikes.size() - 1; index >= 0; index--) {
+            ShipStrike strike = order.shipStrikes.get(index);
             if (!strike.payloadName.startsWith("bioload")) {
                 continue;
             }
