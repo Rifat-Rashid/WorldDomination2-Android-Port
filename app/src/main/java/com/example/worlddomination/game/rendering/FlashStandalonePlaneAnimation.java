@@ -33,7 +33,6 @@ public final class FlashStandalonePlaneAnimation
 
     private static final float SOURCE_STEP = 12f;
     private static final float SOURCE_TARGET_RANGE = 40f;
-    private static final float Y_ACCELERATION = 1f;
     private static final int PLANE_FRAME_COUNT = 24;
     private static final int PLANE_COUNT_TO_FREE_FLIGHT = 8;
     private static final int FIGHTER_TAKEOFF_TICKS = 60;
@@ -486,7 +485,7 @@ public final class FlashStandalonePlaneAnimation
         float targetYStep = (float) Math.floor(SOURCE_STEP * Math.abs(dy)
                 / manhattanDistance) * Math.signum(dy);
         xStep = approach(xStep, targetXStep, route.xAcceleration);
-        yStep = approach(yStep, targetYStep, Y_ACCELERATION);
+        yStep = approach(yStep, targetYStep, route.yAcceleration);
         actor.sourceX += xStep;
         actor.sourceY += yStep;
     }

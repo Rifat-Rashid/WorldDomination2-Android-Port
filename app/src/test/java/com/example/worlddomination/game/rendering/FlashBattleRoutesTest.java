@@ -148,6 +148,8 @@ public final class FlashBattleRoutesTest {
         float[] orbitFlyTo = {-100, 100, -100, 100, -100};
         int[] startAngles = {180, 0, 180, 0, 180};
         int[] directions = {-1, -1, 1, 1, -1};
+        float[] xAcceleration = {2f, 2f, 0.5f, 1f, 2f};
+        float[] yAcceleration = {1f, 1f, 2f, 1f, 1f};
         for (int attacker = 0; attacker < BattlefieldCityLayout.PLAYER_COUNT; attacker++) {
             int target = (attacker + 1) % BattlefieldCityLayout.PLAYER_COUNT;
             for (int city = 0; city < BattlefieldCityLayout.CITIES_PER_PLAYER; city++) {
@@ -180,7 +182,8 @@ public final class FlashBattleRoutesTest {
                 assertEquals(100f, fighter.orbitRadius, 0f);
                 assertEquals(0.5f, fighter.orbitRadiusStep, 0f);
                 assertEquals(8f, fighter.orbitAngleStep, 0f);
-                assertEquals(attacker == 3 ? 1f : 2f, fighter.xAcceleration, 0f);
+                assertEquals(xAcceleration[attacker], fighter.xAcceleration, 0f);
+                assertEquals(yAcceleration[attacker], fighter.yAcceleration, 0f);
             }
         }
     }
