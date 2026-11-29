@@ -4819,7 +4819,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             if (game.getSelectedAction() == action) {
                 if (ActionScreenLayout.hasInlineActionControls(action)) {
-                    if (actionCanShowMap()) setActionDetailsOpen(!modalOpen);
+                    if (actionCanShowMap()) modalOpen = !modalOpen;
                     return;
                 }
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH_OFF);
@@ -4854,11 +4854,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
     }
 
-    private void setActionDetailsOpen(boolean open) {
-        modalOpen = open;
-        audio.play(open ? OriginalAudio.Cue.ACTION_OPEN : OriginalAudio.Cue.ACTION_CLOSE);
-    }
-
     private boolean canAcceptInlineAction() {
         GameState.Action action = game.getSelectedAction();
         if (SourceActionMenuState.supports(action)) return sourceActionMenu.isAcceptVisible();
@@ -4868,12 +4863,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private boolean activateActionViewControl(float x, float y) {
         if (modalOpen && actionCanShowMap() && actionMapButton.contains(x, y)) {
-            setActionDetailsOpen(false);
+            modalOpen = false;
             return true;
         }
         if (!showsInlineActionFooter()) return false;
         if (actionFooterButtons[0].contains(x, y)) {
-            setActionDetailsOpen(true);
+            modalOpen = true;
         } else if (actionFooterButtons[1].contains(x, y)) {
             if (sourceActionMenu.canCancelFromMap(game)) cancelActionSelection(false);
         } else if (actionFooterButtons[2].contains(x, y)) {
@@ -4922,7 +4917,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         audio.play(OriginalAudio.Cue.STOCK_SELECT);
                     }
                     if (!modalOpen && sourceActionMenu.getError() != null) {
-                        setActionDetailsOpen(true);
+                        modalOpen = true;
+                        audio.play(OriginalAudio.Cue.ACTION_OPEN);
                     }
                 } else {
                     selectedEquipment = weapon;
@@ -5395,7 +5391,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void cancelActionSelection(boolean pending) {
-        boolean production = !pending && game.getSelectedAction() == GameState.Action.PRODUCTION;
+        // The authored Cancel callback sounds before dispatching the action,
+        // including when a ready carrier opens its discard prompt.
+        audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
         boolean closed;
         if (pending) {
             closed = game.respondToDiplomacyProposal(false);
@@ -5407,10 +5405,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             closed = true;
         }
         modalOpen = !closed;
-        if (closed) {
-            selectedEquipment = "";
-            audio.play(production ? OriginalAudio.Cue.ACTION_ACCEPT : OriginalAudio.Cue.ACTION_CLOSE);
-        }
+        if (closed) selectedEquipment = "";
     }
 
     private void closeHelpSelection() {
@@ -5715,9 +5710,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
                 }
             } else if (modalCancel.contains(x, y)) {
-                game.cancelSelection();
-                modalOpen = false;
-                audio.play(OriginalAudio.Cue.ACTION_CLOSE);
+                cancelActionSelection(false);
             }
             return;
         }
