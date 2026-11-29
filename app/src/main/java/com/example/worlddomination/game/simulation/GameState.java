@@ -4319,13 +4319,12 @@ public final class GameState {
         @SuppressWarnings("unchecked")
         Map<String, Integer>[] slotsByPlayer = new Map[players.length];
         int[] nextSlotByPlayer = new int[players.length];
-        // A ready rocket or plane retains its prepared physical building location.
-        // Reserve it before visiting other frames, regardless of their queue order.
+        // The source's fixed-location launch reuses the previous preparation clip.
+        // Reserve it before visiting the companion action's frame.
         for (ActionOrder order : turnOrders) {
             if (order.playerId < 0 || order.playerId >= players.length
                     || order.action != Action.PREPARED_ATTACK || order.prepareCarrier
-                    || !("silo".equals(order.actionBuildingFrameName)
-                    || "airfield".equals(order.actionBuildingFrameName))) continue;
+                    || !usesFixedPreparedLaunchSlot(order.actionBuildingFrameName)) continue;
             PlayerState player = playerById(order.playerId);
             if (!order.weaponName.equals(player.preparedCarrierName)
                     || player.preparedLaunchSlot < 1 || player.preparedLaunchSlot > 2) continue;
@@ -4766,6 +4765,7 @@ public final class GameState {
         }
 
         attacker.preparedCarrierName = null;
+        attacker.preparedLaunchSlot = -1;
         for (ShipStrike strike : order.shipStrikes) {
             battleStockUses.add(attacker.weapons.get(strike.payloadName));
         }
@@ -4923,16 +4923,20 @@ public final class GameState {
         }
     }
 
+    private static boolean usesFixedPreparedLaunchSlot(String frame) {
+        return "silo".equals(frame) || "airfield".equals(frame)
+                || "ship".equals(frame) || "space".equals(frame);
+    }
+
     private void publishCarrierPreparations(ActionOrder[] carrierPreparations) {
         for (ActionOrder preparation : carrierPreparations) {
             if (preparation == null) {
                 continue;
             }
             PlayerState player = playerById(preparation.playerId);
-            WeaponState carrier = player.weapons.get(preparation.weaponName);
             player.preparedCarrierName = preparation.weaponName;
-            player.preparedLaunchSlot = ("rocket".equals(carrier.definition.type)
-                    || "plane".equals(carrier.definition.type)) ? preparation.actionBuildingSlot : -1;
+            player.preparedLaunchSlot = usesFixedPreparedLaunchSlot(preparation.actionBuildingFrameName)
+                    ? preparation.actionBuildingSlot : -1;
         }
     }
 
