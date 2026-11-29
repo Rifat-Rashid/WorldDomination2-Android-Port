@@ -979,6 +979,83 @@ public final class SourceActionMenusInstrumentedTest {
         });
     }
 
+    @Test public void spyWarningKeepsMapAndSurvivesUntilItsOwnOk() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            stock(state, "spy1", 1);
+            state.getHuman().spyReadiness = 0;
+            Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
+            Rectangle map = (Rectangle) field("actionMapButton").get(app);
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            Map<OriginalAudio.Cue, Sound> originals = new EnumMap<>(OriginalAudio.Cue.class);
+            List<OriginalAudio.Cue> played = new ArrayList<>();
+            for (OriginalAudio.Cue cue : new OriginalAudio.Cue[]{OriginalAudio.Cue.ACTION_SWITCH,
+                    OriginalAudio.Cue.STOCK_SELECT, OriginalAudio.Cue.UNIT_SELECT,
+                    OriginalAudio.Cue.ACTION_OPEN, OriginalAudio.Cue.ACTION_CLOSE}) {
+                Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                        new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                            if ("play".equals(method.getName())) played.add(cue);
+                            return method.getReturnType() == long.class ? 1L : null;
+                        });
+                originals.put(cue, sounds.put(cue, recorder));
+            }
+            try {
+                begin(app, GameState.Action.PRODUCTION);
+                played.clear();
+                equipment(app, "spy1");
+                assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
+                assertTrue(field("modalOpen").getBoolean(app));
+                assertTrue(played.isEmpty());
+                begin(app, GameState.Action.ATTACK);
+                assertEquals("spy_error", menu(app).getKey());
+                assertFalse(field("modalOpen").getBoolean(app));
+                played.clear();
+                equipment(app, "spy1");
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue(played.isEmpty());
+
+                tap(app, footer[0]);
+                assertTrue(field("modalOpen").getBoolean(app));
+                tap(app, map);
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue(played.isEmpty());
+
+                state.getHuman().spyReadiness = 25;
+                equipment(app, "spy1");
+                assertEquals(Collections.singletonList(OriginalAudio.Cue.STOCK_SELECT), played);
+                assertEquals("spy_error", menu(app).getKey());
+                assertEquals("spy1", menu(app).getSelectedEquipment());
+                played.clear();
+                cityTap(app, 1, 0);
+                assertFalse(state.hasSelectedActionCityTarget());
+                tap(app, footer[0]);
+                sourceControlTap(app, "spy_error", "error_window/btnOK");
+                assertEquals("attack1", menu(app).getKey());
+                assertEquals("spy1", menu(app).getSelectedEquipment());
+                assertTrue(played.isEmpty());
+
+                state.cancelSelection();
+                field("modalOpen").setBoolean(app, false);
+                state.getHuman().spyReadiness = 0;
+                equipment(app, "spy1");
+                assertEquals(Arrays.asList(OriginalAudio.Cue.ACTION_SWITCH, OriginalAudio.Cue.STOCK_SELECT), played);
+                assertEquals("spy_error", menu(app).getKey());
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertEquals(0, state.getQueuedActionCount());
+            } finally {
+                for (Map.Entry<OriginalAudio.Cue, Sound> entry : originals.entrySet()) {
+                    if (entry.getValue() == null) sounds.remove(entry.getKey());
+                    else sounds.put(entry.getKey(), entry.getValue());
+                }
+            }
+        });
+    }
+
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) {
