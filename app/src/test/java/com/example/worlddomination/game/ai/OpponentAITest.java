@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.ai;
 
+import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.TechnologyCatalog;
 import org.junit.Test;
@@ -188,19 +189,29 @@ public final class OpponentAITest {
 
     @Test
     public void rejectedDuplicateRollConsumesCompanionAttempt() throws Exception {
-        assertResetConsumesCompanionAttempt(1);
+        assertRejectedCompanionConsumesAttempt(1, false);
     }
 
     @Test
     public void duplicateWithoutConventionalStockConsumesCompanionAttempt() throws Exception {
-        assertResetConsumesCompanionAttempt(0);
+        assertRejectedCompanionConsumesAttempt(0, false);
     }
 
-    private static void assertResetConsumesCompanionAttempt(int duplicateRoll) throws Exception {
+    @Test
+    public void rejectedStagedAttackConsumesCompanionAttempt() throws Exception {
+        assertRejectedCompanionConsumesAttempt(0, true);
+    }
+
+    private static void assertRejectedCompanionConsumesAttempt(int duplicateRoll,
+                                                               boolean stageAttack) throws Exception {
         GameState state = gameWithRegularFirstOpponent(7402L);
         GameState.PlayerState actor = state.getPlayerState(1);
         configureSourcePreparationScenario(actor, "rocket1");
         setPreparedCarrier(actor, "rocket1");
+        if (stageAttack) {
+            actor.getWeapons().get("soldier1").active = true;
+            actor.getWeapons().get("soldier1").inStock = 1;
+        }
         actor.moneyMillions = 100;
         actor.turnMoneyMillions = 100;
         setRegardToward(actor, state.getHuman().id, 50);
@@ -209,7 +220,11 @@ public final class OpponentAITest {
             if (target.alive && target.id != actor.id && !actor.hasCeasefireWith(target.id)) {
                 target.moneyMillions = 20;
                 target.populationMillions = 100;
-                target.getCity(0).populationMillions = 1;
+                if (stageAttack) {
+                    for (CityState city : target.getCities()) city.populationMillions = 100;
+                } else {
+                    target.getCity(0).populationMillions = 1;
+                }
                 eligibleTargets++;
             }
         }
@@ -225,8 +240,9 @@ public final class OpponentAITest {
         assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
         assertFalse(decisions.get(0).prepareCarrier);
         assertEquals(GameState.Action.RESOURCES, decisions.get(1).action);
-        assertEquals("One duplicate roll and one rejected diplomacy scan",
-                1 + eligibleTargets, random.getDrawCount());
+        int attackDraws = stageAttack ? 3 : 1;
+        assertEquals("Attack draws followed by one rejected diplomacy scan",
+                attackDraws + eligibleTargets, random.getDrawCount());
     }
 
     @Test
