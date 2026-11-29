@@ -19,6 +19,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.ui.ActionSlotAnimation;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.EndgameScreenLayout;
@@ -83,8 +84,22 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
         assertEquals("Independent source fixture bytes", expectedHash, hash.toString());
         JsonValue golden = new JsonReader().parse(new String(bytes, StandardCharsets.UTF_8));
         assertEquals(victory ? 31 : 29, golden.get("turns").size);
+        JsonValue controlsTrace;
+        try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-terminal-turn-controls.json")) {
+            controlsTrace = new JsonReader().parse(input);
+        }
+        Method tubeLabel = WorldDominationGame.class.getDeclaredMethod(
+                "sourceTubeActionLabel", GameState.Action.class);
+        tubeLabel.setAccessible(true);
+        for (JsonValue sample : controlsTrace.get("tubeLabels")) {
+            assertEquals(sample.asString(), tubeLabel.invoke(null, GameState.Action.valueOf(sample.name)));
+        }
+        JsonValue terminalControls = controlsTrace.get(victory ? "victory" : "defeat");
+        assertEquals("Tube trace uses the same legal route", expectedHash,
+                terminalControls.getString("campaignSha256"));
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
-            Runner runner = new Runner(victory, golden);
+            Runner runner = new Runner(victory, golden, terminalControls, tubeLabel);
             scenario.onActivity(activity -> Gdx.app.postRunnable(runner));
             if (!runner.done.await(WALL_SECONDS + 5, TimeUnit.SECONDS)) {
                 runner.cancelled = true;
@@ -99,6 +114,8 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
     private static final class Runner implements Runnable {
         final boolean victory;
         final JsonValue golden;
+        final JsonValue terminalControls;
+        final Method tubeLabel;
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WALL_SECONDS);
@@ -113,7 +130,12 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
         int renderedBattleTurn = -1;
         long finalScore;
 
-        Runner(boolean victory, JsonValue golden) { this.victory = victory; this.golden = golden; }
+        Runner(boolean victory, JsonValue golden, JsonValue terminalControls, Method tubeLabel) {
+            this.victory = victory;
+            this.golden = golden;
+            this.terminalControls = terminalControls;
+            this.tubeLabel = tubeLabel;
+        }
 
         @Override public void run() {
             boolean complete = false;
@@ -196,6 +218,16 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                                     if (victory) assertEquals(1, state.getFinalScoreBreakdown().getFlagBonusCount());
                                     finalScore = state.getFinalScore();
                                     assertEquals(MatchOutcomeSequence.Phase.BEFORE_ENDGAME, outcome().getPhase());
+                                    assertTerminalTurnControls();
+                                    capture(app, prefix() + "-hud-handoff.png");
+                                    Rectangle[] tubes = (Rectangle[]) value(app, "actionSlots");
+                                    tap(app, tubes[0]);
+                                    tap(app, tubes[1]);
+                                    tap(app, (Rectangle) value(app, "confirmButton"));
+                                    assertEquals(0, state.getQueuedActionCount());
+                                    assertEquals(terminalControls.getInt("turn"), state.getTurn());
+                                    assertNull(state.getSelectedAction());
+                                    assertTerminalTurnControls();
                                     outcomeTicks = 0; stage = 3;
                                 }
                                 break;
@@ -210,6 +242,9 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                         for (int i = 0; i < TICKS_PER_GL_CHUNK; i++) {
                             assertTrue("Bounded terminal score sequence", ++outcomeTicks <= MAX_TURN_TICKS);
                             fixedTick(app);
+                            if (outcomeTicks <= MatchOutcomeSequence.TICKS_BEFORE_ENDGAME) {
+                                assertTerminalTurnControls();
+                            }
                             if (outcomeTicks == MatchOutcomeSequence.TICKS_BEFORE_ENDGAME) {
                                 assertEquals(MatchOutcomeSequence.Phase.INTRO, outcome().getPhase());
                                 capture(app, prefix() + "-intro.png");
@@ -251,6 +286,28 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 catch (Throwable error) { failure.compareAndSet(null, error); complete = true; }
                 if (complete) done.countDown();
                 else if (!cancelled) Gdx.app.postRunnable(this);
+            }
+        }
+
+        private void assertTerminalTurnControls() throws Exception {
+            ActionSlotAnimation tubes = (ActionSlotAnimation) value(app, "actionSlotAnimation");
+            ConfirmTurnAnimation hatch = (ConfirmTurnAnimation) value(app, "confirmTurnAnimation");
+            // Android already closed the live controls before the battle. At
+            // handoff it shows the source result without replaying that motion.
+            JsonValue settled = terminalControls.get("atScoreIntro");
+            assertEquals("Terminal hatch frame", settled.getInt("hatchFrame"), hatch.getFrame());
+            assertFalse("A decorative terminal hatch never arms a turn", hatch.isPending());
+            for (int slot = 0; slot < 2; slot++) {
+                assertEquals("Terminal tube " + slot, settled.get("tubes").getInt(slot),
+                        tubes.getFrame(slot));
+                String label = settled.get("labels").getString(slot);
+                if (label.isEmpty()) {
+                    assertNull("Closed tube has no action label", tubes.getDisplayedAction(slot));
+                } else {
+                    assertNotNull(tubes.getDisplayedAction(slot));
+                    assertEquals(label, tubeLabel.invoke(null, tubes.getDisplayedAction(slot)));
+                    assertEquals("Retain the already populated label", 1f, tubes.getLabelAlpha(slot), 0f);
+                }
             }
         }
 
