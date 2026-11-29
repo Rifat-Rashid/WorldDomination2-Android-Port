@@ -25,6 +25,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.Set;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -70,6 +71,27 @@ public final class SourceActionMenusInstrumentedTest {
             assertEquals(GameState.Action.PRODUCTION, state.getQueuedAction(1));
             assertFalse(field("modalOpen").getBoolean(app));
             assertEquals(funds - reservedBudget, state.getTurnMoneyMillions());
+
+            List<String> queuedMessages = List.copyOf(state.getMessages());
+            Rectangle technology = ((Rectangle[]) field("navRows").get(app))[GameState.Action.RESEARCH.ordinal()];
+            assertTrue(navigation.contains(technology.x + technology.width / 2f,
+                    technology.y + technology.height / 2f));
+            tap(app, technology);
+            String preview = (String) field("selectedEquipment").get(app);
+            assertTrue("Test with stocked equipment", state.getAvailableWeaponStock(0, "rocket1") > 0);
+            equipment(app, "rocket1");
+            assertEquals(preview, field("selectedEquipment").get(app));
+            assertNull(state.getSelectedAction());
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
+            assertEquals(GameState.Action.PRODUCTION, state.getQueuedAction(1));
+            assertEquals(funds - reservedBudget, state.getTurnMoneyMillions());
+            assertEquals(queuedMessages, state.getMessages());
+
+            Rectangle production = ((Rectangle[]) field("navRows").get(app))[GameState.Action.PRODUCTION.ordinal()];
+            tap(app, production);
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
+            assertNull(state.getQueuedAction(1));
+            assertEquals(funds, state.getTurnMoneyMillions());
         });
     }
 

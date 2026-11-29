@@ -56,16 +56,17 @@ public final class GameStateTest {
         assertTrue(state.acceptSelectedAction());
 
         for (int i = 0; i < 6; i++) {
-            state.selectAction(GameState.Action.DIPLOMACY);
+            state.removeQueuedAction(1);
+            state.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue(state.acceptSelectedAction());
         }
-        String fullActionQueueMessage =
-                "Both action slots are full. Confirm the turn or clear them.";
+        String removedActionMessage = "Mass Media removed.";
         assertTrue(state.getMessages().size() > 4);
-        assertTrue(state.getMessages().contains(fullActionQueueMessage));
+        assertTrue(state.getMessages().contains(removedActionMessage));
 
         state.confirmTurn();
 
-        assertFalse(state.getMessages().contains(fullActionQueueMessage));
+        assertFalse(state.getMessages().contains(removedActionMessage));
         assertFalse(state.getMessages().contains(
                 "Welcome, commander. Select two actions."));
         assertTrue(state.getMessages().contains("Turn 1 complete."));

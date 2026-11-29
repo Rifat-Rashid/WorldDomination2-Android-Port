@@ -1881,18 +1881,12 @@ public final class GameState {
             cancelSelection();
             return;
         }
-        if (isActionBioloaded(0, action)) {
-            // The source locks this button without canceling the current action.
+        if (isActionBioloaded(0, action) || queuedActions.size() >= MAX_TURN_ACTIONS) {
+            // The source blocks a new selection while this action or the queue is locked.
             return;
         }
         if (selectedAction == action) {
             cancelSelection();
-            return;
-        }
-        if (queuedActions.size() >= MAX_TURN_ACTIONS) {
-            addMessage("Both action slots are full. Confirm the turn or clear them.");
-            selectedAction = null;
-            selectedActionTargetConfirmed = false;
             return;
         }
         selectedAction = action;
