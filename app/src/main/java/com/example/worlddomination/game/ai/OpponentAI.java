@@ -395,7 +395,10 @@ public final class OpponentAI {
 
             Decision decision = planRankedAction(state, player, scored, random,
                     decisions.size() + 1, plannedWeaponUse);
-            if (decision == null && index == decisions.size()) {
+            // A leading attack that already failed advanced the source cursor
+            // before the retry filled slot one, so slot two can only advance.
+            boolean firstSlotRetried = initialAttackAlreadyAttempted && index == 1;
+            if (decision == null && index == decisions.size() && !firstSlotRetried) {
                 // A rejected initial candidate for this slot is tested again
                 // once before the source advances to the next ranked action.
                 decision = planRankedAction(state, player, scored, random,
@@ -816,13 +819,11 @@ public final class OpponentAI {
 
         String readyCarrier = attacker.getPreparedCarrierName();
         if (readyCarrier != null) {
-            List<String> payloads = state.getAvailablePreparedPayloads(
-                    attacker.id, readyCarrier);
-            if (payloads.isEmpty()) {
-                return decisions;
-            }
             GameState.WeaponState carrier = attacker.getWeapons().get(readyCarrier);
             if ("ship".equals(carrier.definition.type)) {
+                if (state.getAvailablePreparedPayloads(attacker.id, readyCarrier).isEmpty()) {
+                    return decisions;
+                }
                 Decision ship = planShipPreparedAttack(state, attacker, readyCarrier,
                         target, random, plannedUse);
                 if (ship == null) {
@@ -863,20 +864,18 @@ public final class OpponentAI {
 
             GameState.WeaponState payload = highestKillPayload(state, attacker,
                     readyCarrier, plannedUse);
-            if (payload == null) {
-                return decisions;
-            }
             GameState.WeaponState conventional = strongestAvailableSoldier(
                     attacker, plannedUse);
             // Source requires any stocked conventional weapon, including spies.
-            if (duplicateAttack && duplicateSuppressed != null && conventional == null
+            if (duplicateAttack && payload != null && duplicateSuppressed != null && conventional == null
                     && !hasAvailableSpy(attacker, plannedUse)) {
                 duplicateSuppressed[0] = true;
             }
             // The source counts stocked spies as conventional for the paired
             // route, then excludes them from its direct companion candidates.
             // A spy-only stock can therefore stage an undefined direct weapon.
-            if (duplicateAttack && (conventional != null || hasAvailableSpy(attacker, plannedUse))) {
+            if (duplicateAttack && payload != null
+                    && (conventional != null || hasAvailableSpy(attacker, plannedUse))) {
                 int conventionalKills = conventional == null
                         ? 0 : conventional.definition.maxKillsMillions;
                 CityState pairedCity = largestCityBelowCombinedKills(target,
@@ -921,12 +920,14 @@ public final class OpponentAI {
                 }
             }
 
-            int cityIndex = lastCityAtOrBelowKills(target,
-                    payload.definition.maxKillsMillions);
+            // The source picks a random city even when no payload can be
+            // selected. Only the final getTarget check rejects that attempt.
+            int cityIndex = payload == null ? -1
+                    : lastCityAtOrBelowKills(target, payload.definition.maxKillsMillions);
             if (cityIndex < 0) {
                 cityIndex = randomPopulatedCity(target, random);
             }
-            if (cityIndex >= 0) {
+            if (payload != null && cityIndex >= 0) {
                 decisions.add(preparedDecision(attacker.id, target.id, cityIndex,
                         readyCarrier, payload.definition.name));
             }
