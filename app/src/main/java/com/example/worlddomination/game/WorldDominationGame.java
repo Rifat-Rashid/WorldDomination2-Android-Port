@@ -2568,7 +2568,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         int visiblePlayers = 0;
         for (int playerId = 1; playerId < 5; playerId++) {
             GameState.PlayerState player = game.getPlayerState(playerId);
-            if (player.alive || player.getLeaderId() >= 0) {
+            if (player.getPlayerColor() != 0) {
                 visiblePlayers++;
             }
         }
@@ -2589,7 +2589,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         int visibleSlot = 0;
         for (int playerId = 1; playerId < 5; playerId++) {
             GameState.PlayerState player = game.getPlayerState(playerId);
-            if (!player.alive && player.getLeaderId() < 0) {
+            if (player.getPlayerColor() == 0) {
                 continue;
             }
             float x = startX + visibleSlot * slotWidth;
@@ -2598,11 +2598,18 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             portraitPlayerIds[visibleSlot] = playerId;
             phonePanelRenderer.draw(batch, card);
             int leaderId = player.getLeaderId();
-            if (leaderId >= 0) {
+            int fallbackPortrait = (playerId - 1) % uiAssets.portraits.length;
+            if (!player.alive) {
+                int frame = leaderId >= 0 ? GameSetup.leader(leaderId).portraitFrame : fallbackPortrait + 1;
+                TextureRegion defeated = flashAnimationAssets == null ? null
+                        : flashAnimationAssets.getDefeatedLeaderPortraitFrame(frame);
+                if (defeated != null) {
+                    drawContained(defeated, x + 5f, y + 3f, cardWidth - 10f, cardHeight - 6f);
+                }
+            } else if (leaderId >= 0) {
                 drawSetupLeaderPortrait(leaderId, x + 5f, y + 3f,
                         cardWidth - 10f, cardHeight - 6f);
             } else {
-                int fallbackPortrait = (playerId - 1) % uiAssets.portraits.length;
                 drawContained(uiAssets.portraits[fallbackPortrait], x + 5f, y + 3f,
                         cardWidth - 10f, cardHeight - 6f);
             }

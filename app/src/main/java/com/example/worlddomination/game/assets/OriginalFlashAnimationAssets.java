@@ -71,6 +71,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     /** Alive portrait clip used by both the source setup and gameplay leader cards. */
     public static final int LEADER_PORTRAITS_SYMBOL_ID = 3191;
     public static final String LEADER_PORTRAITS_TIMELINE = "leaderPortraits";
+    private static final int DEFEATED_LEADER_PORTRAITS_SYMBOL_ID = 3148;
+    static final String DEFEATED_LEADER_PORTRAITS_TIMELINE = "defeatedLeaderPortraits";
     private static final int[] DIPLOMACY_PORTRAIT_CORNERS = {3900, 3897, 3906, 3903};
     private static final int SETUP_PORTRAIT_COUNT = 19;
     /** Visible second frame of the source setup btnCancel movie clip (5826). */
@@ -243,7 +245,15 @@ public final class OriginalFlashAnimationAssets implements Disposable {
 
     public TextureRegion getLeaderPortraitFrame(int frameNumber) {
         if (!areSetupPortraitsLoaded()) return null;
-        FlashAnimationTimeline timeline = getTimeline(LEADER_PORTRAITS_TIMELINE);
+        return getPortraitFrame(LEADER_PORTRAITS_TIMELINE, frameNumber);
+    }
+
+    public TextureRegion getDefeatedLeaderPortraitFrame(int frameNumber) {
+        return getPortraitFrame(DEFEATED_LEADER_PORTRAITS_TIMELINE, frameNumber);
+    }
+
+    private TextureRegion getPortraitFrame(String timelineName, int frameNumber) {
+        FlashAnimationTimeline timeline = getTimeline(timelineName);
         FlashAnimationTimeline.Frame frame = timeline == null ? null : timeline.getFrame(frameNumber - 1);
         return frame == null ? null : getShape(frame.shapeId);
     }
@@ -399,6 +409,9 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             }
 
             Set<Integer> earlyShapeIds = collectSetupPortraitShapeIds(loadedTimelines, cachedShape);
+            // Defeated portraits are needed by the gameplay HUD and restored matches.
+            earlyShapeIds.addAll(collectPortraitShapeIds(
+                    loadedTimelines.get(DEFEATED_LEADER_PORTRAITS_TIMELINE), cachedShape));
             earlyShapeIds.addAll(loadedEarlyCenterUiArt);
             earlyShapeIds.addAll(collectFlagFamilyShapeIds(loadedTimelines, flagChildren,
                     cachedShape));
@@ -759,6 +772,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
         }
         result.put(LEADER_PORTRAITS_TIMELINE,
                 loadTimelineBySymbolId(scene, LEADER_PORTRAITS_SYMBOL_ID));
+        result.put(DEFEATED_LEADER_PORTRAITS_TIMELINE,
+                loadTimelineBySymbolId(scene, DEFEATED_LEADER_PORTRAITS_SYMBOL_ID));
         result.put(HIDDEN_ORCA_TIMELINE, loadTimelineBySymbolId(scene, 5765));
         result.put(HIDDEN_NESSY_TIMELINE, loadTimelineBySymbolId(scene, 5720));
         return result;
