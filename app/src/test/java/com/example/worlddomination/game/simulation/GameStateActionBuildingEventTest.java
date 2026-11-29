@@ -86,22 +86,60 @@ public final class GameStateActionBuildingEventTest {
 
     @Test
     public void diplomacyAndPropagandaUseSourceQueueOrderAndOriginalFlashLabels() {
-        GameState state = new GameState(1, 29L, false);
+        for (boolean diplomacyFirst : new boolean[]{true, false}) {
+            GameState state = new GameState(0, 151L, false);
+            if (diplomacyFirst) queueDiplomacy(state);
+            state.selectAction(GameState.Action.PROPAGANDA);
+            assertTrue(state.configurePropaganda(1, 0));
+            assertTrue(state.acceptSelectedAction());
+            if (!diplomacyFirst) queueDiplomacy(state);
+            state.confirmTurn();
+
+            // Original phone playback places these two frames in queued order.
+            List<GameState.ActionBuildingEvent> buildings = state.getLastTurnActionBuildings();
+            assertEquals(2, buildings.size());
+            assertEvent(buildings.get(diplomacyFirst ? 0 : 1), GameState.Action.DIPLOMACY,
+                    "diplomacy", diplomacyFirst ? 1 : 2, diplomacyFirst ? 0 : 1);
+            assertEvent(buildings.get(diplomacyFirst ? 1 : 0), GameState.Action.PROPAGANDA,
+                    "propaganda", diplomacyFirst ? 2 : 1, diplomacyFirst ? 1 : 0);
+            assertEquals(GameState.Action.PROPAGANDA, state.getLastTurnBattleRecords().get(0).action);
+            assertEquals(GameState.Action.DIPLOMACY, state.getLastTurnBattleRecords().get(1).action);
+        }
+    }
+
+    @Test
+    public void submarinePreparationBuildsBeforeFactoryInEitherQueuePosition() {
+        for (boolean prepareFirst : new boolean[]{true, false}) {
+            GameState state = new GameState(0, 151L, false);
+            GameState.WeaponState submarine = state.getHuman().getWeapons().get("sub");
+            submarine.active = true;
+            submarine.inStock = 1;
+            if (prepareFirst) queueSubmarinePreparation(state);
+            state.selectAction(GameState.Action.PRODUCTION);
+            assertTrue(state.configureProductionSlider("soldier", 30));
+            assertTrue(state.acceptSelectedAction());
+            if (!prepareFirst) queueSubmarinePreparation(state);
+            state.confirmTurn();
+
+            List<GameState.ActionBuildingEvent> buildings = state.getLastTurnActionBuildings();
+            assertEquals(2, buildings.size());
+            assertEvent(buildings.get(0), GameState.Action.PREPARED_ATTACK, "sub", 1, 0);
+            assertEvent(buildings.get(1), GameState.Action.PRODUCTION, "factory", 2, 1);
+            assertEquals("sub", state.getHuman().getPreparedCarrierName());
+        }
+    }
+
+    private static void queueDiplomacy(GameState state) {
         state.selectAction(GameState.Action.DIPLOMACY);
-        assertTrue(state.canAcceptDiplomacy());
+        assertTrue(state.selectDiplomacyTarget(1));
+        assertTrue(state.selectDiplomacyOption(0));
         assertTrue(state.acceptSelectedAction());
-        state.selectAction(GameState.Action.PROPAGANDA);
-        assertTrue(state.configurePropaganda(1, 0));
+    }
+
+    private static void queueSubmarinePreparation(GameState state) {
+        state.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(state.configurePreparedCarrier("sub"));
         assertTrue(state.acceptSelectedAction());
-
-        state.confirmTurn();
-
-        List<GameState.ActionBuildingEvent> buildings = state.getLastTurnActionBuildings();
-        assertEquals(2, buildings.size());
-        assertEvent(buildings.get(0), GameState.Action.PROPAGANDA,
-                "propaganda", 1, 0);
-        assertEvent(buildings.get(1), GameState.Action.DIPLOMACY,
-                "diplomacy", 2, 1);
     }
 
     @Test
