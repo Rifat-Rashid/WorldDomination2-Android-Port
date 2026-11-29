@@ -75,7 +75,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     static final String DEFEATED_LEADER_PORTRAITS_TIMELINE = "defeatedLeaderPortraits";
     /** Visible frame of the source leader card ceasefire indicator (3109). */
     public static final int RIVAL_CEASEFIRE_BADGE_SHAPE_ID = 3108;
-    /** Full Flash upper HUD graphic containing the instruction well. */
+    /** Original upper HUD bitmap containing the portrait wells and instruction strip. */
     public static final int PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID = 4456;
     /** Leaf of the original rival badge's active frame (3196 -> 3195 -> 3194). */
     public static final int RIVAL_CONTAMINATION_BADGE_SHAPE_ID = 3194;
