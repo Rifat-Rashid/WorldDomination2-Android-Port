@@ -28,6 +28,22 @@ import static org.junit.Assert.fail;
 
 public final class OriginalFlashAnimationAssetsTest {
     @Test
+    public void sourcePortraitInstructionCropRemainsInTheOriginalPanel() throws Exception {
+        int shape = OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID;
+        assertEquals(4456, shape);
+        Path path = Paths.get("src/main/assets/original/runtime/shapes/" + shape + ".svgz");
+        byte[] svg;
+        try (InputStream input = new GZIPInputStream(Files.newInputStream(path))) {
+            svg = input.readAllBytes();
+        }
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(svg);
+        StringBuilder hex = new StringBuilder();
+        for (byte value : digest) hex.append(String.format("%02x", value & 255));
+        assertEquals("920234182e8b05d58e7b75984bc8bd08294ec74d6a454bda29f9e96c0c602420",
+                hex.toString());
+    }
+
+    @Test
     public void battlefieldFramePreservesTheSourceTransparentBitmap() throws Exception {
         Path path = Paths.get("src/main/assets/original/ui/battlefield-frame.png");
         byte[] bytes = Files.readAllBytes(path);

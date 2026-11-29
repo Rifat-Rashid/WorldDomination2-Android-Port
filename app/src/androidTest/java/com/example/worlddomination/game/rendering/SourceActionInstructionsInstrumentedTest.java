@@ -65,6 +65,9 @@ public final class SourceActionInstructionsInstrumentedTest {
                     SourceActionInstruction instruction = (SourceActionInstruction)
                             field("sourceActionInstruction").get(app);
 
+                    render(app);
+                    assertOriginalStrip(app);
+                    capture(app, "source-portrait-instruction-strip-idle.png");
                     navigation(app, GameState.Action.PROPAGANDA);
                     assertEquals("propaganda1", menu(app).getKey());
                     assertPrompt(instruction, SourceActionInstruction.SELECT_CITY, 108);
@@ -76,6 +79,7 @@ public final class SourceActionInstructionsInstrumentedTest {
                     assertEquals("The phone shows instructions in the portrait strip",
                             field("portraitStrip").get(app), viewport);
                     assertFalse("The pending action caption and buttons remain clear", viewport.overlaps(cancel));
+                    assertOriginalStrip(app);
                     capture(app, "source-propaganda-instruction.png");
                     city(app, 0, 0);
                     assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 108);
@@ -123,6 +127,8 @@ public final class SourceActionInstructionsInstrumentedTest {
                     double nextRandom = state.createPresentationRandomCopy().nextDouble();
                     render(app); render(app); render(app);
                     assertPrompt(instruction, SourceActionInstruction.SELECT_WEAPON, 88);
+                    assertTrue("The longest prompt fits the original phone well",
+                            glyphs.width < ((Rectangle) field("portraitStrip").get(app)).width - 2f);
                     assertEquals("Drawing must not consume game randomness", nextRandom,
                             state.createPresentationRandomCopy().nextDouble(), 0.0);
                     navigation(app, GameState.Action.PROPAGANDA);
@@ -181,6 +187,34 @@ public final class SourceActionInstructionsInstrumentedTest {
             assertTrue("Source action instruction integration timed out", done.await(90, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Source action instructions", failure.get());
         }
+    }
+
+    private static void assertOriginalStrip(WorldDominationGame app) throws Exception {
+        Rectangle header = (Rectangle) field("centerHeader").get(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        float width = Math.min(360f * 10f / 17f, header.width - 12f);
+        float height = width * 17f / 360f;
+        float x = header.x + header.width / 2f + width * .28f;
+        float y = header.y + 7f;
+        // Colors sampled from the read-only Python stage at (488, 97/102/108).
+        float[] relativeRows = {.12f, .45f, .80f};
+        int[][] source = {{84, 106, 104}, {54, 62, 65}, {14, 16, 15}};
+        for (int row = 0; row < relativeRows.length; row++) {
+            Vector2 at = viewport.project(new Vector2(x, y + (.5f - relativeRows[row]) * height));
+            byte[] color = ScreenUtils.getFrameBufferPixels(Math.round(at.x), Math.round(at.y),
+                    1, 1, false);
+            int deviation = 0;
+            for (int channel = 0; channel < 3; channel++) {
+                deviation += Math.abs((color[channel] & 255) - source[row][channel]);
+            }
+            assertTrue("Original portrait strip tone at row " + row + ": "
+                    + java.util.Arrays.toString(color) + " vs " + java.util.Arrays.toString(source[row]),
+                    deviation < 45);
+        }
+        Rectangle strip = (Rectangle) field("portraitStrip").get(app);
+        assertEquals("Uniform source crop width", width, strip.width, .001f);
+        assertEquals("Centered source crop", header.x + header.width / 2f,
+                strip.x + strip.width / 2f, .001f);
     }
 
     private static void assertPrompt(SourceActionInstruction state, String text, int ticks) {
