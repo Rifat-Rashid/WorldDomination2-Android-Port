@@ -73,6 +73,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     public static final String LEADER_PORTRAITS_TIMELINE = "leaderPortraits";
     private static final int DEFEATED_LEADER_PORTRAITS_SYMBOL_ID = 3148;
     static final String DEFEATED_LEADER_PORTRAITS_TIMELINE = "defeatedLeaderPortraits";
+    /** Visible frame of the source leader card ceasefire indicator (3109). */
+    public static final int RIVAL_CEASEFIRE_BADGE_SHAPE_ID = 3108;
     private static final int[] DIPLOMACY_PORTRAIT_CORNERS = {3900, 3897, 3906, 3903};
     private static final int[] RIVAL_COLOR_STRIPS = {3060, 3062, 3066, 3068, 3058};
     static final int RIVAL_REGARD_MASK = 3104;
@@ -433,6 +435,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             earlyShapeIds.addAll(loadedEarlyCenterUiArt);
             earlyShapeIds.addAll(collectFlagFamilyShapeIds(loadedTimelines, flagChildren,
                     cachedShape));
+            earlyShapeIds.add(RIVAL_CEASEFIRE_BADGE_SHAPE_ID);
             earlyShapeIds.removeAll(loadedPortraitIds);
             earlyUiPacker = new PixmapPacker(1024, 1024,
                     Pixmap.Format.RGBA8888, 2, true);

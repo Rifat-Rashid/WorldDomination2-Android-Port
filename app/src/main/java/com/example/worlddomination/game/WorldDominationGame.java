@@ -110,6 +110,7 @@ import com.example.worlddomination.game.rendering.SourceStoppedClipQueue;
 import com.example.worlddomination.game.rendering.SourceBattleUnitPlayback;
 import com.example.worlddomination.game.rendering.SourceBattleTicker;
 import com.example.worlddomination.game.rendering.SourceEndgameRenderer;
+import com.example.worlddomination.game.rendering.SourceRivalCeasefireRenderer;
 import com.example.worlddomination.game.assets.OriginalEndgameAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
@@ -338,6 +339,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle navPanel = new Rectangle();
     private final Rectangle infoPanel = new Rectangle();
     private final Rectangle portraitStrip = new Rectangle();
+    private final SourceRivalCeasefireRenderer rivalCeasefireRenderer =
+            new SourceRivalCeasefireRenderer();
     private final Rectangle[] portraitCards = new Rectangle[4];
     private final int[] portraitPlayerIds = {-1, -1, -1, -1};
     private final Rectangle toolbarPanel = new Rectangle();
@@ -2369,6 +2372,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         drawContained(uiAssets.logo, logoPanel.x + 7f, logoPanel.y + 2f,
                 logoPanel.width - 14f, logoPanel.height - 4f);
         drawPortraits();
+        rivalCeasefireRenderer.draw(batch, flashAnimationAssets, game, portraitCards,
+                portraitPlayerIds, portraitStrip.y + portraitStrip.height);
         synchronizeTurnControls();
         batch.draw(actionTubeAssets.getFrame(actionSlotAnimation.getFrame(0)), actionSlots[0].x, actionSlots[0].y,
                 actionSlots[0].width, actionSlots[0].height);
