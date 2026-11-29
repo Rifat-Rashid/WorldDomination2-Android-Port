@@ -124,6 +124,7 @@ import com.example.worlddomination.game.ui.SourceStockControlState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
 import com.example.worlddomination.game.ui.EconomyWarningText;
 import com.example.worlddomination.game.rendering.SourceActionMenuRenderer;
+import com.example.worlddomination.game.rendering.SourceRivalStatusRenderer;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.InformationPanelLayout;
 import com.example.worlddomination.game.ui.InformationPanelText;
@@ -168,13 +169,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             "WARHEAD", "BIOLOAD"
     };
     private static final String[] DIFFICULTY_LABELS = {"EASY", "MEDIUM", "HARD"};
-    private static final Color[] SETUP_PLAYER_COLORS = {
-            new Color(0.10f, 0.20f, 0.58f, 1f),
-            new Color(0.72f, 0.08f, 0.08f, 1f),
-            new Color(0.68f, 0.39f, 0.06f, 1f),
-            new Color(0.72f, 0.69f, 0.04f, 1f),
-            new Color(0.02f, 0.78f, 0.13f, 1f)
-    };
     private static final int GESTURE_NONE = 0;
     private static final int GESTURE_NAV = 1;
     private static final int GESTURE_EQUIPMENT = 2;
@@ -231,12 +225,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final float[] BUTTON_SELECTED_BOTTOM = {0.05f, 0.17f, 0.24f};
     private static final float[] BUTTON_NORMAL_TOP = {0.19f, 0.27f, 0.31f};
     private static final float[] BUTTON_NORMAL_BOTTOM = {0.04f, 0.09f, 0.12f};
-    private static final Color[] PORTRAIT_COLORS = {
-            new Color(0.84f, 0.12f, 0.08f, 1f),
-            new Color(0.94f, 0.58f, 0.09f, 1f),
-            new Color(0.15f, 0.63f, 0.86f, 1f),
-            new Color(0.89f, 0.79f, 0.12f, 1f)
-    };
 
     private static final class PendingBattleAnimation {
         final GameState.CombatEvent event;
@@ -461,6 +449,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private SourceInformationPanel informationPanelRenderer;
     private SourceEquipmentCards equipmentCardsRenderer;
     private SourceScorePanel scorePanelRenderer;
+    private final SourceRivalStatusRenderer rivalStatusRenderer = new SourceRivalStatusRenderer();
     private OriginalActionTubeAssets actionTubeAssets;
     private final ActionSlotAnimation actionSlotAnimation = new ActionSlotAnimation();
     private final ConfirmTurnAnimation confirmTurnAnimation = new ConfirmTurnAnimation();
@@ -2389,8 +2378,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         batch.draw(uiAssets.metalTile, portraitStrip.x, portraitStrip.y,
                 portraitStrip.width, portraitStrip.height);
         batch.setColor(Color.WHITE);
-        batch.end();
         drawPortraitMeters();
+        batch.end();
 
         shapes.begin(ShapeRenderer.ShapeType.Line);
         if (showBattlefield) {
@@ -2611,21 +2600,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawPortraitMeters() {
-        shapes.setProjectionMatrix(camera.combined);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        if (flashAnimationAssets == null) return;
         for (int i = 0; i < portraitCards.length; i++) {
-            Rectangle card = portraitCards[i];
-            if (portraitPlayerIds[i] < 0 || card.width <= 0f || card.height <= 0f) {
-                continue;
-            }
-            GameState.PlayerState player = game.getPlayerState(portraitPlayerIds[i]);
-            int color = player.getPlayerColor();
-            shapes.setColor(color > 0 && color <= SETUP_PLAYER_COLORS.length
-                    ? SETUP_PLAYER_COLORS[color - 1] : PORTRAIT_COLORS[i]);
-            shapes.rect(card.x + 5f, card.y + card.height - 4f,
-                    card.width - 10f, 2f);
+            int playerId = portraitPlayerIds[i];
+            if (playerId <= 0) continue;
+            GameState.PlayerState player = game.getPlayerState(playerId);
+            rivalStatusRenderer.draw(batch, flashAnimationAssets, portraitCards[i],
+                    playerId, player.getPlayerColor(), player.getRegardTowardExact(0));
         }
-        shapes.end();
     }
 
     private void drawContained(com.badlogic.gdx.graphics.g2d.TextureRegion region,

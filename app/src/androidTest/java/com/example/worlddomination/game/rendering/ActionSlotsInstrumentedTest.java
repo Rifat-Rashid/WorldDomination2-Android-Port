@@ -8,6 +8,8 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
@@ -20,6 +22,7 @@ import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.concurrent.CountDownLatch;
@@ -197,6 +200,91 @@ public final class ActionSlotsInstrumentedTest {
         int sx = Math.round(start.x), sy = Gdx.graphics.getHeight() - Math.round(start.y);
         int ex = Math.round(end.x), ey = Gdx.graphics.getHeight() - Math.round(end.y);
         app.touchDown(sx, sy, 0, 0); app.touchDragged(ex, ey, 0); app.touchUp(ex, ey, 0, 0);
+    }
+
+    @Test public void rivalStatusMeterTracksSourceRegardAfterARealTurn() throws Exception {
+        JsonValue source;
+        try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-rival-status-seed1.json")) {
+            source = new JsonReader().parse(input);
+        }
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(source.getLong("seed"));
+            setup.setDifficulty(source.getInt("difficulty"));
+            for (int leader = 0; leader < 4; leader++) assertTrue(setup.toggleOpponent(leader));
+            GameState state = new GameState(setup);
+            Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+            activate.setAccessible(true);
+            activate.invoke(app, state);
+
+            assertRivalStatus(app, state, source, "initial");
+            int before = sampleOrangeMeterBoundary(app, source);
+            queueEconomy(app, state);
+            advance(app, 24);
+            tap(app, (Rectangle) field("confirmButton").get(app));
+            assertTrue(((ConfirmTurnAnimation) field("confirmTurnAnimation").get(app)).isPending());
+            advance(app, 20);
+            assertEquals(1, state.getTurn());
+            assertRivalStatus(app, state, source, "settled");
+            int after = sampleOrangeMeterBoundary(app, source);
+            assertTrue("Source regard grows from 70 to 77 across the sample point: "
+                    + before + " -> " + after, after > before + 140);
+            capture(app, "source-rival-status-turn1.png");
+        });
+    }
+
+    private static void assertRivalStatus(WorldDominationGame app, GameState state,
+                                          JsonValue source, String stage) throws Exception {
+        render(app);
+        Rectangle[] cards = (Rectangle[]) field("portraitCards").get(app);
+        int[] ids = (int[]) field("portraitPlayerIds").get(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Pixmap pixmap = ScreenUtils.getFrameBufferPixmap(0, 0, Gdx.graphics.getBackBufferWidth(),
+                Gdx.graphics.getBackBufferHeight());
+        try {
+            for (JsonValue rival : source.get(stage)) {
+                int playerId = rival.getInt("player");
+                int slot = playerId - 1;
+                assertEquals(playerId, ids[slot]);
+                double regard = state.getPlayerState(playerId).getRegardTowardExact(0);
+                assertEquals("Rival's regard toward the human", rival.getDouble("regard"), regard, 0.00001);
+                Rectangle card = cards[slot];
+                Vector2 inside = projectSourceMeter(viewport, card, source, rival, 0.20f);
+                Vector2 above = projectSourceMeter(viewport, card, source, rival, 0.90f);
+                int inner = rgbSum(pixmap.getPixel((int) inside.x, (int) inside.y));
+                int outer = rgbSum(pixmap.getPixel((int) above.x, (int) above.y));
+                assertTrue(stage + " regard mask for player " + playerId + ": " + inner + " vs " + outer,
+                        inner > outer + 145);
+            }
+        } finally {
+            pixmap.dispose();
+        }
+    }
+
+    private static int sampleOrangeMeterBoundary(WorldDominationGame app, JsonValue source)
+            throws Exception {
+        Rectangle orange = ((Rectangle[]) field("portraitCards").get(app))[1];
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 sample = projectSourceMeter(viewport, orange, source, source.get("initial").get(1), 0.735f);
+        Pixmap pixel = ScreenUtils.getFrameBufferPixmap((int) sample.x, (int) sample.y, 1, 1);
+        try {
+            return rgbSum(pixel.getPixel(0, 0));
+        } finally {
+            pixel.dispose();
+        }
+    }
+
+    private static Vector2 projectSourceMeter(Viewport viewport, Rectangle card, JsonValue source,
+                                              JsonValue rival, float fraction) {
+        float offsetX = rival.getFloat("meterLeft")
+                + rival.getFloat("meterXScale") * source.getFloat("maskWidth") / 2f;
+        float y = card.y + 7f + (88f - rival.getFloat("meterBase") + fraction * source.getFloat("maskHeight"))
+                * (card.height - 15f) / 72f;
+        return viewport.project(new Vector2(card.x + card.width - 7f + 3f * offsetX / 8f, y));
+    }
+
+    private static int rgbSum(int rgba) {
+        return (rgba >>> 24 & 255) + (rgba >>> 16 & 255) + (rgba >>> 8 & 255);
     }
 
     private static void queueEconomy(WorldDominationGame app, GameState state) throws Exception {
