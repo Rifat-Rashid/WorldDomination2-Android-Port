@@ -5,6 +5,8 @@ import com.example.worlddomination.game.simulation.WeaponCatalog;
 
 /** Source centerScreen4444 transitions, independent of graphics and Android. */
 public final class SourceActionMenuState {
+    private static final int SHIP_STRIKE_LIMIT = 3;
+
     private GameState.Action action;
     private boolean weaponChosen, cityChosen, leaderChosen, optionChosen, cancelling;
     private boolean pendingError;
@@ -143,6 +145,8 @@ public final class SourceActionMenuState {
         if (!game.getAvailablePreparedPayloads(0, carrier).contains(name)) return false;
         int remaining = game.getAvailableWeaponStock(0, name);
         if ("ship".equals(carrier)) {
+            // Presenter_interface stops selecting new payloads on the full ship frame.
+            if (game.getSelectedShipStrikeCount() >= SHIP_STRIKE_LIMIT) return false;
             for (GameState.ShipStrike strike : game.getSelectedShipStrikes())
                 if (name.equals(strike.payloadName)) remaining--;
         }
@@ -305,8 +309,8 @@ public final class SourceActionMenuState {
                 if (weaponChosen && "space".equals(game.getSelectedPreparedCarrier()))
                     key += "-" + Math.max(1, Math.min(25, game.getHuman().religion));
             }
-            else if ("ship".equals(carrier)) key = game.getSelectedShipStrikeCount() == 3 ? "ship2"
-                    : payload == null ? "ship1-" + game.getSelectedShipStrikeCount() : "preAttack4-ship";
+            else if ("ship".equals(carrier)) key = shipStrikeCount == SHIP_STRIKE_LIMIT ? "ship2"
+                    : payload == null ? "ship1-" + shipStrikeCount : "preAttack4-ship";
             else if (payload == null) key = "preAttack2";
             else if (!cityChosen) key = "preAttack4";
             else key = "specialLoad".equals(payload) ? "preAttack_space"

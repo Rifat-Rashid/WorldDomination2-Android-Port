@@ -4,6 +4,7 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -16,6 +17,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -26,8 +28,10 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -457,6 +461,72 @@ public final class SourceActionMenusInstrumentedTest {
             if (failure.get() != null) throw new AssertionError("Original action menu integration", failure.get());
         }
     }
+    @Test public void fullShipIgnoresSparePayloadTapsAndQueuesItsOriginalTargets() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            stock(state, "ship", 1);
+            state.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(state.configurePreparedCarrier("ship"));
+            assertTrue(state.acceptSelectedAction());
+            state.selectAction(GameState.Action.RESOURCES);
+            assertTrue(state.acceptSelectedAction());
+            state.confirmTurn();
+            while (state.getPendingHumanDiplomacyProposal() != null) {
+                assertTrue(state.respondToDiplomacyProposal(false));
+            }
+            assertEquals("ship", state.getPreparedCarrierName(0));
+            stock(state, "warhead1", 4);
+            stock(state, "bioload1", 1);
+            begin(app, GameState.Action.PREPARED_ATTACK);
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            int[] starts = {0};
+            Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("play")) {
+                            assertEquals(0.8f, (Float) args[2], 0f);
+                            starts[0]++;
+                            return 1L;
+                        }
+                        return null;
+                    });
+            OriginalAudio.Cue cue = OriginalAudio.Cue.STOCK_SELECT;
+            Sound original = sounds.put(cue, recorder);
+            try {
+                for (int city = 0; city < 3; city++) {
+                    equipment(app, "warhead1");
+                    assertEquals("preAttack4-ship", menu(app).getKey());
+                    cityTap(app, 1, city);
+                    assertEquals(city + 1, state.getSelectedShipStrikeCount());
+                }
+                assertEquals(3, starts[0]);
+                assertEquals("ship2", menu(app).getKey());
+                equipment(app, "warhead1");
+                equipment(app, "bioload1");
+                assertEquals("Spare payloads stay silent after the third strike", 3, starts[0]);
+                assertNull(menu(app).getSelectedEquipment());
+                cityTap(app, 1, 3);
+                assertEquals("ship2", menu(app).getKey());
+                tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+                assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(0));
+                assertEquals(3, state.getQueuedShipStrikeCount(0));
+                for (int city = 0; city < 3; city++) {
+                    assertEquals(1, state.getQueuedShipStrikePlayer(0, city));
+                    assertEquals(city, state.getQueuedShipStrikeCity(0, city));
+                }
+                assertEquals(1, state.getAvailableWeaponStock(0, "warhead1"));
+                assertEquals(1, state.getAvailableWeaponStock(0, "bioload1"));
+            } finally {
+                if (original == null) sounds.remove(cue);
+                else sounds.put(cue, original);
+            }
+        });
+    }
+
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) {
