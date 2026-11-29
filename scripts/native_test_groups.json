@@ -387,6 +387,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "fullShipIgnoresSparePayloadTapsAndQueuesItsOriginalTargets"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "allNinePhoneNavigationRowsOpenTheirSourceViews"
     ],
     [

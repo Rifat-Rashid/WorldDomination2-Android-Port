@@ -140,6 +140,31 @@ public final class SourceActionMenuStateTest {
         assertEquals("ship", game.getPreparedCarrierName(0)); assertEquals(0, game.getSelectedShipStrikeCount());
         assertEquals(3, game.getWeaponStock(0, "warhead1"));
     }
+
+    @Test public void fullShipIgnoresSparePayloadAndKeepsItsFirstThreeStrikes() {
+        readyCarrier("ship");
+        stock("warhead1", 4);
+        for (int city = 0; city < 3; city++) {
+            assertTrue(menu.chooseEquipment(game, "warhead1"));
+            assertTrue(menu.chooseCity(game, 1, city));
+        }
+        assertEquals("ship2", menu.getKey());
+        assertEquals(1, menu.availableStock(game, "warhead1"));
+        assertEquals(1, menu.availableStock(game, "bioload1"));
+        assertFalse(menu.chooseEquipment(game, "warhead1"));
+        assertFalse(menu.chooseEquipment(game, "bioload1"));
+        assertNull(menu.getSelectedEquipment());
+        assertFalse(menu.chooseCity(game, 1, 3));
+        assertTrue(menu.canAcceptFromMap(game));
+        assertTrue(menu.accept(game));
+        assertEquals(3, game.getQueuedShipStrikeCount(0));
+        for (int city = 0; city < 3; city++) {
+            assertEquals(1, game.getQueuedShipStrikePlayer(0, city));
+            assertEquals(city, game.getQueuedShipStrikeCity(0, city));
+        }
+        assertEquals(1, game.getAvailableWeaponStock(0, "warhead1"));
+        assertEquals(1, game.getAvailableWeaponStock(0, "bioload1"));
+    }
     @Test public void freshMapCancelRequiresAnAuthoredCallback() {
         GameState.Action[] unconfigured = {
                 GameState.Action.PRODUCTION, GameState.Action.RESEARCH, GameState.Action.ATTACK,
