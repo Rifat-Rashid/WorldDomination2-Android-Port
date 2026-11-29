@@ -29,6 +29,9 @@ public final class SourceMultiSeedCampaignTest {
     private static final String FIXTURE = "/source-campaign-matrix.json.gz";
     private static final String SHA256 =
             "791caa57f36ac88a25b2afadd9deefa29c5041233bed6d088bb4a12a943dc7b1";
+    private static final String DUPLICATE_COMPANION_FIXTURE = "/source-duplicate-companion-campaigns.json.gz";
+    private static final String DUPLICATE_COMPANION_SHA256 =
+            "72b9d3a73e22adab8b9f20e7251f402d59b5bbd2ae66353bab159d021d8d7532";
 
     private final long seed;
     private final int difficulty;
@@ -42,16 +45,23 @@ public final class SourceMultiSeedCampaignTest {
 
     @Parameterized.Parameters(name = "seed={0}, difficulty={1}")
     public static Collection<Object[]> campaigns() throws Exception {
+        List<Object[]> cases = readCampaigns(FIXTURE, SHA256, 12, 289);
+        cases.addAll(readCampaigns(DUPLICATE_COMPANION_FIXTURE, DUPLICATE_COMPANION_SHA256, 2, 69));
+        return cases;
+    }
+
+    private static List<Object[]> readCampaigns(String fixture, String expectedHash,
+                                                 int expectedCases, int expectedTurns) throws Exception {
         byte[] compressed;
-        try (InputStream stream = SourceMultiSeedCampaignTest.class.getResourceAsStream(FIXTURE)) {
-            assertNotNull("source matrix resource", stream);
+        try (InputStream stream = SourceMultiSeedCampaignTest.class.getResourceAsStream(fixture)) {
+            assertNotNull(fixture, stream);
             compressed = stream.readAllBytes();
         }
         StringBuilder hash = new StringBuilder();
         for (byte value : MessageDigest.getInstance("SHA-256").digest(compressed)) {
             hash.append(String.format(Locale.ROOT, "%02x", value & 0xff));
         }
-        assertEquals("independently captured source matrix bytes", SHA256, hash.toString());
+        assertEquals(fixture + " source matrix bytes", expectedHash, hash.toString());
         JsonValue matrix;
         try (GZIPInputStream stream = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
             matrix = new JsonReader().parse(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
@@ -64,8 +74,8 @@ public final class SourceMultiSeedCampaignTest {
             cases.add(new Object[]{setup.getLong("seed"), setup.getInt("difficulty"), campaign});
             totalTurns += campaign.get("turns").size;
         }
-        assertEquals("all captured seed/difficulty pairs", 12, cases.size());
-        assertEquals("retain every source turn, including later stock collisions", 289, totalTurns);
+        assertEquals(fixture + " captured seed and difficulty pairs", expectedCases, cases.size());
+        assertEquals(fixture + " captured turns", expectedTurns, totalTurns);
         return cases;
     }
 

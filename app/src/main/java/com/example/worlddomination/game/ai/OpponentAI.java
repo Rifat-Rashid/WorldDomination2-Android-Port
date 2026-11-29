@@ -228,16 +228,15 @@ public final class OpponentAI {
                 attackPlan = planSourceAttack(state, player, random,
                         false, plannedWeaponUse, null, precedingOrder != null);
             }
-            if (precedingOrder != null && attackPlan.size() > 1) {
-                Decision ship = attackPlan.get(0);
-                if (ship.action == GameState.Action.PREPARED_ATTACK && !ship.prepareCarrier
-                        && "ship".equals(ship.weaponName)) {
-                    // getTarget may replace this accepted slot first with a
-                    // conventional companion and then with the cash-alert spy.
-                    // Preserve the final result without refunding reservations.
-                    Decision companion = attackPlan.get(1);
-                    decisions.set(0, companion);
-                    markPlannedUse(companion, plannedWeaponUse);
+            int nextRankedAction = 2;
+            if (!attackPlan.isEmpty() && isReadyShipStrike(attackPlan.get(0))) {
+                if (precedingOrder == null) {
+                    // The ship filled slot one after the initial order failed.
+                    // getTarget replaced the previously staged rank-three
+                    // order with an attack that the slot-two pass rejects.
+                    nextRankedAction++;
+                } else {
+                    replaceFirstWithShipCompanion(decisions, attackPlan, plannedWeaponUse);
                 }
             }
             for (Decision decision : attackPlan) {
@@ -248,7 +247,7 @@ public final class OpponentAI {
             }
             if (decisions.size() < 2) {
                 return planRemainingRankedActions(state, player, scores, random,
-                        decisions, plannedWeaponUse, 2);
+                        decisions, plannedWeaponUse, nextRankedAction);
             }
             return decisions;
         }
@@ -309,22 +308,15 @@ public final class OpponentAI {
                     markPlannedUse(decision, plannedWeaponUse);
                 }
                 if (attackSlot == 0 && companion != null && decisions.size() < 2) {
-                    // A ready ship stages an "attack" in the second slot. The
-                    // source rejects that staged action before advancing to
-                    // this ranked companion, so its initial retry is already
-                    // spent. New carrier preparation still starts directly
-                    // with the ranked companion and retains its two attempts.
-                    Decision firstOrder = attackPlan.get(0);
-                    boolean rejectedShipCompanion = firstOrder.action
-                            == GameState.Action.PREPARED_ATTACK
-                            && !firstOrder.prepareCarrier
-                            && "ship".equals(firstOrder.weaponName);
                     Decision secondOrder = planRankedAction(state, player, companion,
                             random, 2, plannedWeaponUse);
-                    // A staged attack or reset rejected before the ranked action
-                    // already spent the second slot's initial attempt.
-                    if (secondOrder == null && !rejectedShipCompanion && !duplicateSuppressed[0]
-                            && !rejectedUnpairedCompanion && !rejectedPreparedCompanion) {
+                    // TurnAction accepts a reset only for an attack companion.
+                    // A rejected staged attack or reset already spent the first
+                    // try. An ordinary ranked companion still gets a retry.
+                    boolean priorCompanionRejected = isReadyShipStrike(attackPlan.get(0))
+                            || duplicateSuppressed[0] || (duplicateAttack && companionWasReset)
+                            || rejectedUnpairedCompanion || rejectedPreparedCompanion;
+                    if (secondOrder == null && !priorCompanionRejected) {
                         secondOrder = planRankedAction(state, player, companion,
                                 random, 2, plannedWeaponUse);
                     }
@@ -375,11 +367,12 @@ public final class OpponentAI {
                 && decisions.size() < 2; index++) {
             ScoredAction scored = scores.get(index);
             if (scored.action == GameState.Action.ATTACK) {
+                boolean secondSlot = !decisions.isEmpty();
                 boolean duplicateAttack = index == 0 && scores.size() > 1
                         && scored.score - 50 > scores.get(1).score
                         && !(initialAttackAlreadyAttempted && index == firstActionIndex);
                 List<Decision> attackPlan = planSourceAttack(state, player, random,
-                        duplicateAttack, plannedWeaponUse);
+                        duplicateAttack, plannedWeaponUse, null, secondSlot);
                 if (attackPlan.isEmpty() && index == decisions.size()
                         && !(initialAttackAlreadyAttempted && index == firstActionIndex)) {
                     // Model.doTurn retries the initial candidate for the
@@ -389,7 +382,16 @@ public final class OpponentAI {
                     // On rejection Model.doTurn restores the ranked companion
                     // action before retrying, replacing any duplicate attack.
                     attackPlan = planSourceAttack(state, player, random,
-                            false, plannedWeaponUse);
+                            false, plannedWeaponUse, null, secondSlot);
+                }
+                if (!attackPlan.isEmpty() && isReadyShipStrike(attackPlan.get(0))) {
+                    if (secondSlot) {
+                        replaceFirstWithShipCompanion(decisions, attackPlan, plannedWeaponUse);
+                    } else {
+                        // The ship replaced the next ranked order with an attack.
+                        // The source rejects it before continuing down the ranks.
+                        index++;
+                    }
                 }
                 for (Decision decision : attackPlan) {
                     if (decisions.size() == 2) {
@@ -416,6 +418,23 @@ public final class OpponentAI {
             }
         }
         return decisions;
+    }
+
+    private static boolean isReadyShipStrike(Decision decision) {
+        return decision.action == GameState.Action.PREPARED_ATTACK
+                && !decision.prepareCarrier && "ship".equals(decision.weaponName);
+    }
+
+    private static void replaceFirstWithShipCompanion(List<Decision> decisions,
+                                                       List<Decision> attackPlan,
+                                                       Map<String, Integer> plannedWeaponUse) {
+        if (attackPlan.size() > 1) {
+            // Slot two can replace the accepted slot-one order with a direct
+            // attack or a cash-alert spy. Preserve the original reservation.
+            Decision companion = attackPlan.get(1);
+            decisions.set(0, companion);
+            markPlannedUse(companion, plannedWeaponUse);
+        }
     }
 
     private static void addPlannedDecision(GameState.PlayerState player,
