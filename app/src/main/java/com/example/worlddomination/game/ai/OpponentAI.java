@@ -313,9 +313,9 @@ public final class OpponentAI {
                             && "ship".equals(firstOrder.weaponName);
                     Decision secondOrder = planRankedAction(state, player, companion,
                             random, 2, plannedWeaponUse);
-                    if (secondOrder == null && !rejectedShipCompanion) {
-                        // Model.doTurn retries the initial second-slot candidate
-                        // before advancing its score cursor to a lower-ranked action.
+                    // Duplicate suppression resets the second slot. The source's
+                    // rejected reset already uses its initial attempt.
+                    if (secondOrder == null && !rejectedShipCompanion && !duplicateSuppressed[0]) {
                         secondOrder = planRankedAction(state, player, companion,
                                 random, 2, plannedWeaponUse);
                     }
