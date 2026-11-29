@@ -126,7 +126,7 @@ class NativeGroupTests(unittest.TestCase):
 
     def test_manifest_is_exact_closed_inventory_and_both_groups_make_beta(self):
         self.assertEqual(122, len(self.manifest["requiredClasses"]))
-        self.assertEqual(198, len(self.manifest["expectedCases"]))
+        self.assertEqual(199, len(self.manifest["expectedCases"]))
         self.assertEqual({"a", "b"}, {g["id"] for g in self.manifest["groups"]})
         self.assertEqual({"beta-ui-evidence", "propaganda-evidence"},
                          {e for g in self.manifest["groups"] for e in g["evidence"]})
@@ -343,7 +343,7 @@ class NativeGroupTests(unittest.TestCase):
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
         self.assertEqual(122, sum(row["classes"] for row in result.values()))
-        self.assertEqual(198, sum(row["executed"] for row in result.values()))
+        self.assertEqual(199, sum(row["executed"] for row in result.values()))
         self.assertEqual(237, sum(row["requiredPngs"] for row in result.values()))
 
     def test_unsaved_score_requires_actual_endgame_capture(self):

@@ -372,6 +372,10 @@
       "originalMenusSelectTargetsEquipmentAndQueueAllFiveActions"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "authoredCancelPlaysCueInDetailsMapAndPreparedPrompt"
+    ],
+    [
       "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
       "modalAnswersWaitForNextTurnWhileDemandReservesMoney"
     ],

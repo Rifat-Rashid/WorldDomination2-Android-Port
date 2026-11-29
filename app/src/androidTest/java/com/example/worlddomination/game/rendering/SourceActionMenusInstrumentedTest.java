@@ -4,6 +4,7 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -16,6 +17,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -26,8 +28,13 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -457,6 +464,132 @@ public final class SourceActionMenusInstrumentedTest {
             if (failure.get() != null) throw new AssertionError("Original action menu integration", failure.get());
         }
     }
+    @Test public void authoredCancelPlaysCueInDetailsMapAndPreparedPrompt() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            Map<OriginalAudio.Cue, Sound> previous = new EnumMap<>(OriginalAudio.Cue.class);
+            List<OriginalAudio.Cue> played = new ArrayList<>();
+            for (OriginalAudio.Cue cue : new OriginalAudio.Cue[]{
+                    OriginalAudio.Cue.ACTION_ACCEPT, OriginalAudio.Cue.ACTION_OPEN,
+                    OriginalAudio.Cue.ACTION_CLOSE}) {
+                Sound recording = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                        new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                            if ("play".equals(method.getName())) played.add(cue);
+                            return method.getReturnType() == long.class ? 1L : null;
+                        });
+                previous.put(cue, sounds.put(cue, recording));
+            }
+            try {
+                GameState game = fresh(app);
+                begin(app, GameState.Action.RESOURCES);
+                played.clear();
+                tap(app, (Rectangle) field("modalCancel").get(app));
+                assertNull(game.getSelectedAction());
+                assertCancelCue("Resources Details", played);
+
+                begin(app, GameState.Action.MASS_MEDIA);
+                played.clear();
+                showDetails(app);
+                assertTrue(field("modalOpen").getBoolean(app));
+                assertTrue("The source Details wrapper is silent", played.isEmpty());
+                tap(app, (Rectangle) field("actionMapButton").get(app));
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertEquals(GameState.Action.MASS_MEDIA, game.getSelectedAction());
+                assertTrue("The source Map wrapper is silent", played.isEmpty());
+                begin(app, GameState.Action.MASS_MEDIA);
+                assertTrue(field("modalOpen").getBoolean(app));
+                begin(app, GameState.Action.MASS_MEDIA);
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue("The selected row toggles Details and Map silently", played.isEmpty());
+                Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
+                tap(app, footer[1]);
+                assertNull(game.getSelectedAction());
+                assertCancelCue("Mass Media map footer", played);
+
+                begin(app, GameState.Action.DIPLOMACY);
+                sourceTap(app, 50f, 80f);
+                sourceTap(app, 70f, 169f);
+                assertTrue(menu(app).isCancelVisible());
+                played.clear();
+                sourceTap(app, 50f, 259f);
+                assertNull(game.getSelectedAction());
+                assertCancelCue("Diplomacy Details", played);
+
+                assertPreparedCancelCues(app, played);
+                assertIncomingCancelCue(app, played);
+            } finally {
+                for (Map.Entry<OriginalAudio.Cue, Sound> entry : previous.entrySet()) {
+                    if (entry.getValue() == null) sounds.remove(entry.getKey());
+                    else sounds.put(entry.getKey(), entry.getValue());
+                }
+            }
+        });
+    }
+
+    private static void assertPreparedCancelCues(WorldDominationGame app, List<OriginalAudio.Cue> played)
+            throws Exception {
+        GameState game = fresh(app);
+        stock(game, "rocket1", 1);
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedCarrier("rocket1"));
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        while (game.getPendingHumanDiplomacyProposal() != null) {
+            assertTrue(game.respondToDiplomacyProposal(false));
+        }
+        begin(app, GameState.Action.PREPARED_ATTACK);
+        assertEquals("preAttack2", menu(app).getKey());
+        played.clear();
+        Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
+        tap(app, footer[1]);
+        assertEquals("preCancel", menu(app).getKey());
+        assertTrue(field("modalOpen").getBoolean(app));
+        assertEquals("rocket1", game.getPreparedCarrierName(0));
+        assertCancelCue("Prepared carrier discard prompt", played);
+
+        sourceTap(app, 50f, 259f);
+        assertNull(game.getSelectedAction());
+        assertEquals("rocket1", game.getPreparedCarrierName(0));
+        assertEquals(0, game.getQueuedActionCount());
+        assertCancelCue("Decline carrier discard", played);
+    }
+
+    private static void assertIncomingCancelCue(WorldDominationGame app, List<OriginalAudio.Cue> played)
+            throws Exception {
+        GameSetup setup = new GameSetup(11L);
+        setup.setDifficulty(0);
+        for (int leader : new int[]{5, 9, 13, 18}) assertTrue(setup.toggleOpponent(leader));
+        GameState game = new GameState(setup);
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        GameState.DiplomacyProposal proposal = game.getPendingHumanDiplomacyProposal();
+        assertNotNull(proposal);
+        assertEquals(2, proposal.proposerId);
+        assertEquals(4, proposal.optionIndex);
+        field("game").set(app, game);
+        ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
+        render(app);
+        played.clear();
+        sourceTap(app, 50f, 259f);
+        assertNull(game.getPendingHumanDiplomacyProposal());
+        assertFalse(game.getHuman().hasCeasefireWith(2));
+        assertCancelCue("Reject incoming diplomacy", played);
+    }
+
+    private static void assertCancelCue(String control, List<OriginalAudio.Cue> played) {
+        assertEquals(control, Collections.singletonList(OriginalAudio.Cue.ACTION_ACCEPT), played);
+        played.clear();
+    }
+
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) {
