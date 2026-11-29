@@ -1134,8 +1134,9 @@ public final class GameState {
             if (deathFrame != -1 && (deathFrame < 10 || deathFrame > 15 || cityPopulation > 0)) {
                 throw new IOException("Invalid saved city ruin frame");
             }
+            // Older checkpoints can contain a negative settled city population.
             CityState city = new CityState(playerId * 5 + index, playerId, index,
-                    cityPopulation, deathFrame);
+                    Math.max(0, cityPopulation), deathFrame);
             city.bioloaded = input.readBoolean();
             city.bioloadInBattle = input.readBoolean();
             player.cities.add(city);
@@ -3640,6 +3641,11 @@ public final class GameState {
             // Presenter.updatePlayerVars_4 clears this comparison value after
             // all turn results have been applied. Keep the attacker itself.
             player.lastAttackedByCasualties = 0;
+            // Game.advance only clamps the settled city model once all
+            // source combat, propaganda and result callbacks are complete.
+            for (CityState city : player.cities) {
+                if (city.populationMillions < 0) city.setPopulationMillions(0);
+            }
         }
         collectActionBuildingEvents(turnOrders);
         turn++;

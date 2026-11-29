@@ -26,6 +26,21 @@ import static org.junit.Assert.assertTrue;
 
 public final class GameSaveCodecTest {
     @Test
+    public void loadingLegacyOverdrawnCityPublishesZeroAndKeepsRuin() throws Exception {
+        GameState game = new GameState(2, 125L, false);
+        CityState city = game.getPlayerState(3).getCity(0);
+        city.setPopulationMillions(-11);
+        int ruinFrame = city.getDeathFrame();
+
+        GameState restored = GameSaveCodec.decode(GameSaveCodec.encode(game));
+        CityState restoredCity = restored.getPlayerState(3).getCity(0);
+        assertEquals(0, restoredCity.populationMillions);
+        assertEquals(ruinFrame, restoredCity.getArtworkFrame());
+        assertEquals(game.createPresentationRandomCopy().nextDouble(),
+                restored.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
+    @Test
     public void loadsAndContinuesMatchWrittenByFirstSaveRelease() throws IOException {
         // Written by the unmodified version-1 encoder at 2fc0863 with seed 0 and rivals 0 and 1.
         // Turn 0 settled 50% rocket production and Resources. Turn 1 queued Resources and
