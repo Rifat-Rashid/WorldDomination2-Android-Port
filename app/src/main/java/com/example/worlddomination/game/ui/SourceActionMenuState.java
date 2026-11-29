@@ -83,11 +83,7 @@ public final class SourceActionMenuState {
         String type = weapon.definition.type;
         if ("soldier".equals(type) || "spy".equals(type)) return GameState.Action.ATTACK;
         if ("anti".equals(type)) return GameState.Action.DEFENSE;
-        String carrier = game.getPreparedCarrierName(0);
-        if (carrier == null && game.getAvailablePreparedCarrierStock(0).contains(name)
-                || carrier != null && game.getAvailablePreparedPayloads(0, carrier).contains(name))
-            return GameState.Action.PREPARED_ATTACK;
-        return null;
+        return game.isPreparedAttackEquipmentChoice(name) ? GameState.Action.PREPARED_ATTACK : null;
     }
 
     public boolean chooseEquipment(GameState game, String name) {
