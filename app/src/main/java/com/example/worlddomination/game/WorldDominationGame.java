@@ -134,6 +134,7 @@ import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.NavigationPanelLayout;
 import com.example.worlddomination.game.ui.PreparedShipStrikeSelection;
 import com.example.worlddomination.game.ui.ProductionScreenLayout;
+import com.example.worlddomination.game.ui.RivalPortraitLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SafeAreaInsets;
 import com.example.worlddomination.game.ui.PanelGestureVelocity;
@@ -351,6 +352,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle infoPanel = new Rectangle();
     private final Rectangle portraitStrip = new Rectangle();
     private final Rectangle[] portraitCards = new Rectangle[4];
+    private final TextureRegion emptyPortraitCrop = new TextureRegion();
     private final int[] portraitPlayerIds = {-1, -1, -1, -1};
     private final Rectangle toolbarPanel = new Rectangle();
     private final Rectangle helpButton = new Rectangle();
@@ -676,6 +678,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
         logoPanel.set(leftPanel.x, contentY + contentHeight - 62f, leftWidth, 62f);
         centerHeader.set(centerLeft, contentY + contentHeight - 62f, centerWidth, 62f);
+        RivalPortraitLayout.setBounds(centerHeader, portraitCards);
         infoPanel.set(leftPanel.x, contentY, leftWidth, 82f);
         NavigationPanelLayout.setPanelBounds(logoPanel, infoPanel, navPanel);
         NavigationPanelLayout.setContentBounds(navPanel, navViewport);
@@ -2565,49 +2568,38 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawPortraits() {
-        int visiblePlayers = 0;
-        for (int playerId = 1; playerId < 5; playerId++) {
-            GameState.PlayerState player = game.getPlayerState(playerId);
-            if (player.alive || player.getLeaderId() >= 0) {
-                visiblePlayers++;
-            }
-        }
         for (int slot = 0; slot < portraitCards.length; slot++) {
-            portraitPlayerIds[slot] = -1;
-            portraitCards[slot].set(0f, 0f, 0f, 0f);
-        }
-        if (visiblePlayers == 0) {
-            return;
-        }
-
-        float slotWidth = Math.min(84f, (centerHeader.width - 16f) / visiblePlayers);
-        float cardWidth = slotWidth - 3f;
-        float cardHeight = Math.min(51f, centerHeader.height - 9f);
-        float startX = centerHeader.x + centerHeader.width / 2f
-                - slotWidth * visiblePlayers / 2f;
-        float y = centerHeader.y + 6f;
-        int visibleSlot = 0;
-        for (int playerId = 1; playerId < 5; playerId++) {
+            int playerId = slot + 1;
             GameState.PlayerState player = game.getPlayerState(playerId);
-            if (!player.alive && player.getLeaderId() < 0) {
-                continue;
-            }
-            float x = startX + visibleSlot * slotWidth;
-            Rectangle card = portraitCards[visibleSlot];
-            card.set(x, y, cardWidth, cardHeight);
-            portraitPlayerIds[visibleSlot] = playerId;
+            Rectangle card = portraitCards[slot];
             phonePanelRenderer.draw(batch, card);
             int leaderId = player.getLeaderId();
-            if (leaderId >= 0) {
-                drawSetupLeaderPortrait(leaderId, x + 5f, y + 3f,
-                        cardWidth - 10f, cardHeight - 6f);
+            if (!player.alive && leaderId < 0) {
+                portraitPlayerIds[slot] = -1;
+                drawEmptyRivalPortrait(slot, card);
             } else {
-                int fallbackPortrait = (playerId - 1) % uiAssets.portraits.length;
-                drawContained(uiAssets.portraits[fallbackPortrait], x + 5f, y + 3f,
-                        cardWidth - 10f, cardHeight - 6f);
+                portraitPlayerIds[slot] = playerId;
+                if (leaderId >= 0) {
+                    drawSetupLeaderPortrait(leaderId, card.x + 5f, card.y + 3f,
+                            card.width - 10f, card.height - 6f);
+                } else {
+                    int fallbackPortrait = slot % uiAssets.portraits.length;
+                    drawContained(uiAssets.portraits[fallbackPortrait], card.x + 5f, card.y + 3f,
+                            card.width - 10f, card.height - 6f);
+                }
             }
-            visibleSlot++;
         }
+    }
+
+    private void drawEmptyRivalPortrait(int slot, Rectangle card) {
+        TextureRegion header = flashAnimationAssets.getShape(
+                OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
+        if (header == null) return;
+        // Original phone samples stage (211 + 93 * slot, 18, 61, 65) from
+        // the opaque HUD bitmap positioned at (183, -29).
+        emptyPortraitCrop.setRegion(header, 28 + 93 * slot, 47, 61, 65);
+        drawContained(emptyPortraitCrop, card.x + 5f, card.y + 3f,
+                card.width - 10f, card.height - 6f);
     }
 
     private void drawPortraitMeters() {
@@ -4463,16 +4455,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         preparePhonePanel(stockPanel);
         preparePhonePanel(messagePanel);
         preparePhonePanel(actionPanel);
-        int visiblePlayers = 0;
-        for (int id = 1; id < 5; id++) {
-            GameState.PlayerState player = game.getPlayerState(id);
-            if (player.alive || player.getLeaderId() >= 0) visiblePlayers++;
-        }
-        if (visiblePlayers > 0) {
-            phonePanelRenderer.prepare(Math.round(Math.min(84f,
-                    (centerHeader.width - 16f) / visiblePlayers) - 3f),
-                    Math.round(Math.min(51f, centerHeader.height - 9f)));
-        }
+        preparePhonePanel(portraitCards[0]);
     }
 
     private void preparePhonePanel(Rectangle bounds) {
@@ -4705,9 +4688,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private int portraitPlayerAt(float x, float y) {
         for (int slot = 0; slot < portraitCards.length; slot++) {
-            if (portraitPlayerIds[slot] > 0 && portraitCards[slot].contains(x, y)) {
-                return portraitPlayerIds[slot];
-            }
+            if (portraitCards[slot].contains(x, y)) return slot + 1;
         }
         return -1;
     }
@@ -4740,7 +4721,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             audio.play(OriginalAudio.Cue.ACTION_SWITCH);
             audio.play(OriginalAudio.Cue.ACTION_OPEN);
         }
-        // The header still opens the menu for a defeated rival or a ceasefire.
+        // An empty well, defeated rival or ceasefire still opens the menu.
         // Only eligible rivals replace the current target.
         sourceActionMenu.chooseLeader(game, playerId);
         sourceActionInstruction.onSelectionUpdate(diplomacy, sourceActionMenu.getKey());
