@@ -1,0 +1,310 @@
+{
+  "source": "SetupMenu control replay with the original canonical turn callbacks",
+  "rawCaptureSha256": "ca0966bcbd3ac9532c8ed2c304bb95cf97b6753996ffba6bcfdfd5e21c3e3810",
+  "sourceSha256": {
+    "wd2/setup_menu.py": "5633326451e768a84a14bde04e452043ba7fac2617a4c71b7b36dcd0495f0c4a",
+    "wd2/game.py": "b3ff34d109ed9048d42bd05ee46fa5dee1b1c02e088e903bee7942d0ef9a07be",
+    "wd2/generated/Presenter.py": "eb8aad7305c870b157a3199b7d8213edb22f4fd35d169395cee3db95b12c08b9",
+    "wd2/generated/TechTree.py": "4d608cefc4e6d4630c2c191c08120b02d0f007bb297df389b0be92d86320a748"
+  },
+  "seed": 0,
+  "difficulty": 2,
+  "opponents": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "initial": {
+    "rngNext": 0.9638385459738009,
+    "cash": 55,
+    "budget": 55,
+    "score": 0,
+    "invented": [
+      "antiAir",
+      "antiRocket",
+      "bioload1",
+      "plane1",
+      "rocket1",
+      "soldier1",
+      "spy1",
+      "warhead1"
+    ],
+    "stock": {
+      "bioload1": 0,
+      "bioload2": 0,
+      "bioload3": 0,
+      "bioload4": 0,
+      "plane1": 0,
+      "plane2": 0,
+      "rocket1": 0,
+      "rocket2": 0,
+      "rocket3": 0,
+      "rocket4": 0,
+      "ship": 0,
+      "soldier1": 0,
+      "soldier2": 0,
+      "soldier3": 0,
+      "soldier4": 0,
+      "space": 0,
+      "specialLoad": 0,
+      "spy1": 1,
+      "spy2": 0,
+      "spy3": 0,
+      "spy4": 0,
+      "sub": 0,
+      "warhead1": 0,
+      "warhead2": 0,
+      "warhead3": 0,
+      "warhead4": 0
+    }
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "controls": [
+        {
+          "tech": [
+            "spy2"
+          ],
+          "type": "research"
+        },
+        {
+          "type": "resources"
+        }
+      ],
+      "state": {
+        "rngNext": 0.3114460010002068,
+        "cash": 76,
+        "budget": 76,
+        "score": 26390,
+        "invented": [
+          "antiAir",
+          "antiRocket",
+          "bioload1",
+          "plane1",
+          "rocket1",
+          "soldier1",
+          "spy1",
+          "spy2",
+          "warhead1"
+        ],
+        "stock": {
+          "bioload1": 0,
+          "bioload2": 0,
+          "bioload3": 0,
+          "bioload4": 0,
+          "plane1": 0,
+          "plane2": 0,
+          "rocket1": 0,
+          "rocket2": 0,
+          "rocket3": 0,
+          "rocket4": 0,
+          "ship": 0,
+          "soldier1": 0,
+          "soldier2": 0,
+          "soldier3": 0,
+          "soldier4": 0,
+          "space": 0,
+          "specialLoad": 0,
+          "spy1": 1,
+          "spy2": 0,
+          "spy3": 0,
+          "spy4": 0,
+          "sub": 0,
+          "warhead1": 0,
+          "warhead2": 0,
+          "warhead3": 0,
+          "warhead4": 0
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "controls": [
+        {
+          "category": "spy",
+          "percent": 100,
+          "type": "production"
+        },
+        {
+          "type": "resources"
+        }
+      ],
+      "state": {
+        "rngNext": 0.04825636228829444,
+        "cash": 37,
+        "budget": 37,
+        "score": 96708,
+        "invented": [
+          "antiAir",
+          "antiRocket",
+          "bioload1",
+          "plane1",
+          "rocket1",
+          "soldier1",
+          "spy1",
+          "spy2",
+          "warhead1"
+        ],
+        "stock": {
+          "bioload1": 0,
+          "bioload2": 0,
+          "bioload3": 0,
+          "bioload4": 0,
+          "plane1": 0,
+          "plane2": 0,
+          "rocket1": 0,
+          "rocket2": 0,
+          "rocket3": 0,
+          "rocket4": 0,
+          "ship": 0,
+          "soldier1": 0,
+          "soldier2": 0,
+          "soldier3": 0,
+          "soldier4": 0,
+          "space": 0,
+          "specialLoad": 0,
+          "spy1": 5,
+          "spy2": 5,
+          "spy3": 0,
+          "spy4": 0,
+          "sub": 0,
+          "warhead1": 0,
+          "warhead2": 0,
+          "warhead3": 0,
+          "warhead4": 0
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "controls": [
+        {
+          "type": "resources"
+        },
+        {
+          "type": "media"
+        }
+      ],
+      "state": {
+        "rngNext": 0.9886898889857565,
+        "cash": 67,
+        "budget": 67,
+        "score": 115578,
+        "invented": [
+          "antiAir",
+          "antiRocket",
+          "bioload1",
+          "plane1",
+          "rocket1",
+          "soldier1",
+          "spy1",
+          "spy2",
+          "warhead1"
+        ],
+        "stock": {
+          "bioload1": 0,
+          "bioload2": 0,
+          "bioload3": 0,
+          "bioload4": 0,
+          "plane1": 0,
+          "plane2": 0,
+          "rocket1": 0,
+          "rocket2": 0,
+          "rocket3": 0,
+          "rocket4": 0,
+          "ship": 0,
+          "soldier1": 0,
+          "soldier2": 0,
+          "soldier3": 0,
+          "soldier4": 0,
+          "space": 0,
+          "specialLoad": 0,
+          "spy1": 5,
+          "spy2": 5,
+          "spy3": 0,
+          "spy4": 0,
+          "sub": 0,
+          "warhead1": 0,
+          "warhead2": 0,
+          "warhead3": 0,
+          "warhead4": 0
+        }
+      }
+    },
+    {
+      "turn": 4,
+      "controls": [
+        {
+          "declined": {
+            "leader": 3,
+            "option": 1
+          }
+        },
+        {
+          "tech": [
+            "rocket2",
+            "warhead2",
+            "soldier2"
+          ],
+          "type": "research"
+        },
+        {
+          "cityID": 5,
+          "type": "attack",
+          "weapon": "spy2"
+        }
+      ],
+      "state": {
+        "rngNext": 0.9117833181295222,
+        "cash": 49,
+        "budget": 49,
+        "score": 164048,
+        "invented": [
+          "antiAir",
+          "antiRocket",
+          "bioload1",
+          "bioload2",
+          "plane1",
+          "rocket1",
+          "rocket2",
+          "soldier1",
+          "soldier2",
+          "spy1",
+          "spy2",
+          "warhead1",
+          "warhead2"
+        ],
+        "stock": {
+          "bioload1": 0,
+          "bioload2": 0,
+          "bioload3": 0,
+          "bioload4": 0,
+          "plane1": 1,
+          "plane2": 0,
+          "rocket1": 1,
+          "rocket2": 0,
+          "rocket3": 0,
+          "rocket4": 0,
+          "ship": 0,
+          "soldier1": 1,
+          "soldier2": 0,
+          "soldier3": 0,
+          "soldier4": 0,
+          "space": 0,
+          "specialLoad": 0,
+          "spy1": 5,
+          "spy2": 4,
+          "spy3": 0,
+          "spy4": 0,
+          "sub": 0,
+          "warhead1": 0,
+          "warhead2": 0,
+          "warhead3": 0,
+          "warhead4": 0
+        }
+      }
+    }
+  ]
+}

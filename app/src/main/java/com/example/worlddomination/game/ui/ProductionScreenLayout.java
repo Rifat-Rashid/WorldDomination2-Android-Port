@@ -17,6 +17,11 @@ public final class ProductionScreenLayout {
             61f, 104f, 61f, 61f, 104f, 147f, 190f, 234f
     };
     private static final float TRACK_LENGTH = 96.5f;
+    private static final double[] SLIDER_ORIGIN_X = {
+            8.05, 8.05, 125.05, 242.05, 242.05, 8.05, 8.05, 8.05
+    };
+    private static final double SOURCE_MAX_WIDTH = 98.11793518066406;
+    private static final float HANDLE_REGISTRATION_FROM_CENTER = 5.7f;
     private static final float HIT_PADDING_X = 7f;
     private static final float HIT_HALF_HEIGHT = 9f;
     private static final float HANDLE_WIDTH = 10f;
@@ -45,6 +50,14 @@ public final class ProductionScreenLayout {
         float height = width / aspect;
         return output.set(mapFrame.x + (mapFrame.width - width) / 2f,
                 mapFrame.y + (mapFrame.height - height) / 2f, width, height);
+    }
+
+    /** Bounds of the authored off frame and its hit target in the phone crop. */
+    public static Rectangle setFooterButtonBounds(Rectangle modal, boolean accept, Rectangle output) {
+        float sx = modal.width / ART_WIDTH;
+        float sy = modal.height / ART_HEIGHT;
+        return output.set(modal.x + (accept ? 274.2f : 23.2f) * sx,
+                modal.y + 3.5f * sy, 55f * sx, 24f * sy);
     }
 
     /** Authored txt1 and txt2 fields in the source phone crop. */
@@ -125,11 +138,11 @@ public final class ProductionScreenLayout {
     public static int percentAt(int sliderIndex, Rectangle modal, float worldX,
                                 int remainingPercent) {
         checkSliderIndex(sliderIndex);
-        float scaleX = modal.width / ART_WIDTH;
-        float start = modal.x + TRACK_CENTER_X[sliderIndex] * scaleX;
-        float length = TRACK_LENGTH * scaleX;
-        float position = Math.max(0f, Math.min(1f, (worldX - start) / length));
-        int percent = sourceStepPercent(position * 100f);
+        double sourceX = (worldX - modal.x) / (modal.width / ART_WIDTH)
+                - SLIDER_ORIGIN_X[sliderIndex];
+        double steps = (SOURCE_MAX_WIDTH / 100d) * sourceX / 10d;
+        int percent = (int) Math.floor(sourceX > SOURCE_MAX_WIDTH / 2d ? steps + .5d : steps) * 10;
+        percent = Math.max(0, Math.min(100, percent));
         return Math.min(percent, Math.max(0, Math.min(100, remainingPercent)));
     }
 
@@ -142,13 +155,10 @@ public final class ProductionScreenLayout {
         return percentAt(sliderIndex, modal, worldX - handleGrabOffsetX, remainingPercent);
     }
 
-    /** Source slider rounds down through the midpoint and rounds to nearest above it. */
-    public static int sourceStepPercent(float rawPercent) {
-        float clamped = Math.max(0f, Math.min(100f, rawPercent));
-        int step = clamped > 50f
-                ? Math.round(clamped / 10f)
-                : (int) Math.floor(clamped / 10f);
-        return Math.max(0, Math.min(100, step * 10));
+    /** Converts the grab point from the drawn marker center to the authored clip origin. */
+    public static float handleGrabOffset(Rectangle modal, Rectangle handle, float worldX) {
+        return worldX - (handle.x + handle.width / 2f)
+                + HANDLE_REGISTRATION_FROM_CENTER * modal.width / ART_WIDTH;
     }
 
     /** Sets the inner fill rectangle for one original special-carrier stat bar. */

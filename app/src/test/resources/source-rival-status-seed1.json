@@ -1,0 +1,175 @@
+{
+  "seed": 1,
+  "difficulty": 1,
+  "initial": [
+    {
+      "player": 1,
+      "regard": 45,
+      "color": "green",
+      "shape": 3058,
+      "stripCropLeft": 2.0,
+      "meterLeft": 2.6499999999999773,
+      "meterBase": 86.10000000000002,
+      "meterXScale": 1.1894683837890625
+    },
+    {
+      "player": 2,
+      "regard": 70,
+      "color": "orange",
+      "shape": 3066,
+      "stripCropLeft": 3.0,
+      "meterLeft": 3.0,
+      "meterBase": 86.25,
+      "meterXScale": 1.1894683837890625
+    },
+    {
+      "player": 3,
+      "regard": 50,
+      "color": "yellow",
+      "shape": 3068,
+      "stripCropLeft": 2.0,
+      "meterLeft": 2.75,
+      "meterBase": 86.35000000000002,
+      "meterXScale": 1.1894683837890625
+    },
+    {
+      "player": 4,
+      "regard": 50,
+      "color": "red",
+      "shape": 3062,
+      "stripCropLeft": 1.0,
+      "meterLeft": 3.0,
+      "meterBase": 85.75,
+      "meterXScale": 1.1894683837890625
+    }
+  ],
+  "settled": [
+    {
+      "player": 1,
+      "regard": 48,
+      "color": "green",
+      "shape": 3058,
+      "stripCropLeft": 2.0,
+      "meterLeft": 2.6499999999999773,
+      "meterBase": 86.10000000000002,
+      "meterXScale": 1.1894683837890625
+    },
+    {
+      "player": 2,
+      "regard": 77,
+      "color": "orange",
+      "shape": 3066,
+      "stripCropLeft": 3.0,
+      "meterLeft": 3.0,
+      "meterBase": 86.25,
+      "meterXScale": 1.1894683837890625
+    },
+    {
+      "player": 3,
+      "regard": 52,
+      "color": "yellow",
+      "shape": 3068,
+      "stripCropLeft": 2.0,
+      "meterLeft": 2.75,
+      "meterBase": 86.35000000000002,
+      "meterXScale": 1.1894683837890625
+    },
+    {
+      "player": 4,
+      "regard": 52,
+      "color": "red",
+      "shape": 3062,
+      "stripCropLeft": 1.0,
+      "meterLeft": 3.0,
+      "meterBase": 85.75,
+      "meterXScale": 1.1894683837890625
+    }
+  ],
+  "strips": {
+    "blue": {
+      "shape": 3060,
+      "sha256": "e7d1f6634388cbda5fda6ac141f6fbbd219d4f535013abac03f230d2e6bb169b",
+      "highlight": [
+        52,
+        206,
+        255,
+        255
+      ],
+      "shade": [
+        0,
+        116,
+        153,
+        255
+      ]
+    },
+    "red": {
+      "shape": 3062,
+      "sha256": "a76b15ba2307d98777398075058388a26aad9ca1cce56fb5f759b101ce58f64a",
+      "highlight": [
+        239,
+        68,
+        68,
+        255
+      ],
+      "shade": [
+        141,
+        13,
+        13,
+        255
+      ]
+    },
+    "orange": {
+      "shape": 3066,
+      "sha256": "8130be7e9669e500df2c12c04fd034a6e30ce24ffc4c748cfdc9d7d3fbef209a",
+      "highlight": [
+        255,
+        169,
+        75,
+        255
+      ],
+      "shade": [
+        193,
+        99,
+        0,
+        255
+      ]
+    },
+    "yellow": {
+      "shape": 3068,
+      "sha256": "182ec2344643022bd92fa08cf546ff3f77d1937e5eeebf4af74c894722c6f0ec",
+      "highlight": [
+        255,
+        254,
+        73,
+        255
+      ],
+      "shade": [
+        192,
+        187,
+        0,
+        255
+      ]
+    },
+    "green": {
+      "shape": 3058,
+      "sha256": "af269b28a605441377517d2a22de0568779a1858877d8d3f9407e684eb277c0e",
+      "highlight": [
+        86,
+        226,
+        82,
+        255
+      ],
+      "shade": [
+        25,
+        131,
+        22,
+        255
+      ]
+    }
+  },
+  "maskSha256": "7785fea609bf9a4bc54052c699ab8ed094af6a9fa8e146be0e7002f81f6be5c9",
+  "maskWidth": 4.75,
+  "maskHeight": 70,
+  "maskBelowAnchor": 0.55,
+  "meterOpacity": 0.6015625
+}

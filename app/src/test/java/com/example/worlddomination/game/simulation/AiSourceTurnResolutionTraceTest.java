@@ -1798,13 +1798,13 @@ public final class AiSourceTurnResolutionTraceTest {
             if (event.attackerPlayerId == 3) {
                 playerThreeMissions++;
                 assertEquals(4, event.defenderPlayerId);
-                assertEquals(1, event.actionBuildingSlot);
+                assertEquals(2, event.actionBuildingSlot);
                 assertEquals("religion", event.actionBuildingFrame);
                 assertEquals("mus", event.religionCode);
             } else if (event.attackerPlayerId == 4) {
                 playerFourMissions++;
                 assertEquals(0, event.defenderPlayerId);
-                assertEquals(1, event.actionBuildingSlot);
+                assertEquals(2, event.actionBuildingSlot);
                 assertEquals("tech", event.actionBuildingFrame);
                 assertEquals("bhu", event.religionCode);
             }
@@ -1907,7 +1907,7 @@ public final class AiSourceTurnResolutionTraceTest {
         GameState.SpyMissionEvent spyMission = spyMissions.get(0);
         assertEquals(3, spyMission.attackerPlayerId);
         assertEquals(0, spyMission.defenderPlayerId);
-        assertEquals(1, spyMission.actionBuildingSlot);
+        assertEquals(2, spyMission.actionBuildingSlot);
         assertEquals("religion", spyMission.actionBuildingFrame);
         assertEquals("mus", spyMission.religionCode);
 
@@ -2060,7 +2060,7 @@ public final class AiSourceTurnResolutionTraceTest {
         GameState.SpyMissionEvent spyMission = spyMissions.get(0);
         assertEquals(2, spyMission.attackerPlayerId);
         assertEquals(0, spyMission.defenderPlayerId);
-        assertEquals(1, spyMission.actionBuildingSlot);
+        assertEquals(2, spyMission.actionBuildingSlot);
         assertEquals("spyCenter", spyMission.actionBuildingFrame);
         assertEquals("com", spyMission.religionCode);
 

@@ -825,15 +825,14 @@ public final class FlashBattleUnitRenderer {
                     drawSourceRocketShape(batch, mapBounds, route, maskShape, mask,
                             child, sourceX, sourceY, 1f);
                     actionBuildingMasks.endCoverage(batch);
-                    drawSourceRocketShape(batch, mapBounds, route, 792, body,
-                            parent, sourceX, sourceY, 1f);
+                    drawSourceRocketBitmap(batch, mapBounds, route, 792, body,
+                            parent, sourceX, sourceY);
                     if (rocket.getSourceFrame() == 1) {
                         TextureRegion tint = assets.getShape(794);
                         if (tint != null) {
-                            child.setProduct(parent, 1f, 0f, 0f, 1f, -22.05f, -5.55f);
                             beginSubmarineTint(batch, animation.getSourceTint());
-                            drawSourceRocketShape(batch, mapBounds, route, 794, tint,
-                                    child, sourceX, sourceY, 1f);
+                            drawSourceRocketBitmap(batch, mapBounds, route, 794, tint,
+                                    parent, sourceX, sourceY);
                             batch.setShader(previousShader);
                         }
                     }
@@ -845,9 +844,8 @@ public final class FlashBattleUnitRenderer {
                     if (rocket.getSourceFrame() == 3) {
                         TextureRegion tint = assets.getShape(794);
                         if (tint != null) {
-                            child.setProduct(parent, 1f, 0f, 0f, 1f, -22.05f, -5.55f);
-                            drawSourceRocketShape(batch, mapBounds, route, 794, tint,
-                                    child, sourceX, sourceY, 1f);
+                            drawSourceRocketBitmap(batch, mapBounds, route, 794, tint,
+                                    parent, sourceX, sourceY);
                         }
                     }
                 }
@@ -856,6 +854,23 @@ public final class FlashBattleUnitRenderer {
             batch.setShader(previousShader);
             batch.setPackedColor(previousColor);
         }
+    }
+
+    private void drawSourceRocketBitmap(SpriteBatch batch, Rectangle mapBounds,
+            FlashBattleRoutes.RocketStrike route, int shapeId, TextureRegion region,
+            FlashAffineTransform parent, float sourceX, float sourceY) {
+        // Shapes 792 and 794 each fill a horizontal path with a vertical
+        // 24x142 image. Keep the full bitmap and apply its SVG pattern matrix
+        // beneath the moving symbol. The tint's local placement gives it the
+        // same registration as the body after applying its own pattern.
+        float b = -0.4583f * 24f / region.getRegionWidth();
+        float c = 0.4583f * 142f / region.getRegionHeight();
+        float tx = -22.05f - c * assets.getShapeOriginY(shapeId);
+        float ty = 5.45f - b * assets.getShapeOriginX(shapeId);
+        FlashAffineTransform fill = sourceRocketTransforms[1]
+                .setProduct(parent, 0f, b, c, 0f, tx, ty);
+        drawSourceRocketShape(batch, mapBounds, route, shapeId, region,
+                fill, sourceX, sourceY, 1f);
     }
 
     private void drawSourceRocketSmokeSlot(SpriteBatch batch, Rectangle mapBounds,

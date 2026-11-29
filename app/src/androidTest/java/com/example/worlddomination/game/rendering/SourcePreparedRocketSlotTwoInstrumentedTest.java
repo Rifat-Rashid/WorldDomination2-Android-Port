@@ -191,6 +191,10 @@ public final class SourcePreparedRocketSlotTwoInstrumentedTest {
         float ox=a.getShapeOriginX(shape), oy=a.getShapeOriginY(shape);
         float[] xx={ox,ox,ox+r.getRegionWidth(),ox+r.getRegionWidth()};
         float[] yy={oy+r.getRegionHeight(),oy,oy,oy+r.getRegionHeight()};
+        if (shape == 792 || shape == 794) {
+            SourceSiloRocketRenderingInstrumentedTest.bitmapFillCorners(xx, yy);
+            px = py = 0f;
+        }
         float[] v=new float[20];
         float progress=(rocketX-route.launch.x)/(route.target.x-route.launch.x);
         float shift=BattlefieldCityLayout.sourceXBetween(bounds,rocketX,0,1,progress)

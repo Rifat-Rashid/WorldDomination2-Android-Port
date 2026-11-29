@@ -632,7 +632,7 @@ public final class SourceBattleCleanupInstrumentedTest {
                 "carrierPlaneAnimations").get(app);
     }
 
-    private static void capture(WorldDominationGame app, String name) throws Exception {
+    static void capture(WorldDominationGame app, String name) throws Exception {
         field(WorldDominationGame.class, "skipNextFrameDelta").setBoolean(app, true);
         app.render();
         int width = Gdx.graphics.getBackBufferWidth();

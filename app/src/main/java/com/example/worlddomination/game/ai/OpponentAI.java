@@ -255,10 +255,11 @@ public final class OpponentAI {
             if (duplicateSuppressed[0] && scores.size() > 1) {
                 companion = scores.get(1);
             }
-            if (duplicateAttack && !duplicateSuppressed[0]
+            boolean rejectedUnpairedCompanion = duplicateAttack && !duplicateSuppressed[0]
                     && attackPlan.size() == 1
                     && attackPlan.get(0).action == GameState.Action.PREPARED_ATTACK
-                    && scores.size() > 1) {
+                    && !attackPlan.get(0).prepareCarrier;
+            if (rejectedUnpairedCompanion && scores.size() > 1) {
                 // A ready non-ship carrier may choose a random city for the
                 // prepared strike and stage a direct companion. The Flash
                 // rejects that companion when no city fits the combined
@@ -313,9 +314,10 @@ public final class OpponentAI {
                             && "ship".equals(firstOrder.weaponName);
                     Decision secondOrder = planRankedAction(state, player, companion,
                             random, 2, plannedWeaponUse);
-                    if (secondOrder == null && !rejectedShipCompanion) {
-                        // Model.doTurn retries the initial second-slot candidate
-                        // before advancing its score cursor to a lower-ranked action.
+                    // A staged attack or reset rejected before the ranked action
+                    // already spent the second slot's initial attempt.
+                    if (secondOrder == null && !rejectedShipCompanion && !duplicateSuppressed[0]
+                            && !rejectedUnpairedCompanion && !rejectedPreparedCompanion) {
                         secondOrder = planRankedAction(state, player, companion,
                                 random, 2, plannedWeaponUse);
                     }
@@ -393,7 +395,10 @@ public final class OpponentAI {
 
             Decision decision = planRankedAction(state, player, scored, random,
                     decisions.size() + 1, plannedWeaponUse);
-            if (decision == null && index == decisions.size()) {
+            // A leading attack that already failed advanced the source cursor
+            // before the retry filled slot one, so slot two can only advance.
+            boolean firstSlotRetried = initialAttackAlreadyAttempted && index == 1;
+            if (decision == null && index == decisions.size() && !firstSlotRetried) {
                 // A rejected initial candidate for this slot is tested again
                 // once before the source advances to the next ranked action.
                 decision = planRankedAction(state, player, scored, random,
@@ -814,13 +819,11 @@ public final class OpponentAI {
 
         String readyCarrier = attacker.getPreparedCarrierName();
         if (readyCarrier != null) {
-            List<String> payloads = state.getAvailablePreparedPayloads(
-                    attacker.id, readyCarrier);
-            if (payloads.isEmpty()) {
-                return decisions;
-            }
             GameState.WeaponState carrier = attacker.getWeapons().get(readyCarrier);
             if ("ship".equals(carrier.definition.type)) {
+                if (state.getAvailablePreparedPayloads(attacker.id, readyCarrier).isEmpty()) {
+                    return decisions;
+                }
                 Decision ship = planShipPreparedAttack(state, attacker, readyCarrier,
                         target, random, plannedUse);
                 if (ship == null) {
@@ -845,7 +848,7 @@ public final class OpponentAI {
                 // Its spy replaces the conventional companion, not the ship.
                 SpyTarget spyTarget = findSpyTarget(state, attacker, random);
                 if (spyTarget != null && spyTarget.cashAlert) {
-                    Decision spy = planCashAlertSpyAttack(state, attacker, spyTarget, random);
+                    Decision spy = planSpyAttack(state, attacker, spyTarget, random);
                     if (retainShipCompanion && spy != null) {
                         companion = spy;
                     }
@@ -861,15 +864,22 @@ public final class OpponentAI {
 
             GameState.WeaponState payload = highestKillPayload(state, attacker,
                     readyCarrier, plannedUse);
-            if (payload == null) {
-                return decisions;
-            }
             GameState.WeaponState conventional = strongestAvailableSoldier(
                     attacker, plannedUse);
-            if (duplicateAttack && conventional != null) {
+            // Source requires any stocked conventional weapon, including spies.
+            if (duplicateAttack && payload != null && duplicateSuppressed != null && conventional == null
+                    && !hasAvailableSpy(attacker, plannedUse)) {
+                duplicateSuppressed[0] = true;
+            }
+            // The source counts stocked spies as conventional for the paired
+            // route, then excludes them from its direct companion candidates.
+            // A spy-only stock can therefore stage an undefined direct weapon.
+            if (duplicateAttack && payload != null
+                    && (conventional != null || hasAvailableSpy(attacker, plannedUse))) {
+                int conventionalKills = conventional == null
+                        ? 0 : conventional.definition.maxKillsMillions;
                 CityState pairedCity = largestCityBelowCombinedKills(target,
-                        payload.definition.maxKillsMillions
-                                + conventional.definition.maxKillsMillions);
+                        payload.definition.maxKillsMillions + conventionalKills);
                 int preparedCity;
                 int conventionalCity;
                 if (pairedCity != null) {
@@ -887,7 +897,8 @@ public final class OpponentAI {
                             readyCarrier, payload.definition.name));
                     if (pairedCity != null) {
                         decisions.add(attackDecision(attacker.id, target.id,
-                                conventionalCity, conventional.definition.name));
+                                conventionalCity,
+                                conventional == null ? null : conventional.definition.name));
                     }
                     // The first getTarget call checks the spy cash alert after
                     // creating the paired slot and can replace that companion
@@ -896,8 +907,7 @@ public final class OpponentAI {
                     // trace.
                     SpyTarget spyTarget = findSpyTarget(state, attacker, random);
                     if (spyTarget != null && spyTarget.cashAlert) {
-                        Decision spyAttack = planCashAlertSpyAttack(state, attacker,
-                                spyTarget, random);
+                        Decision spyAttack = planSpyAttack(state, attacker, spyTarget, random);
                         if (spyAttack != null) {
                             if (decisions.size() > 1) {
                                 decisions.set(1, spyAttack);
@@ -910,12 +920,14 @@ public final class OpponentAI {
                 }
             }
 
-            int cityIndex = lastCityAtOrBelowKills(target,
-                    payload.definition.maxKillsMillions);
+            // The source picks a random city even when no payload can be
+            // selected. Only the final getTarget check rejects that attempt.
+            int cityIndex = payload == null ? -1
+                    : lastCityAtOrBelowKills(target, payload.definition.maxKillsMillions);
             if (cityIndex < 0) {
                 cityIndex = randomPopulatedCity(target, random);
             }
-            if (cityIndex >= 0) {
+            if (payload != null && cityIndex >= 0) {
                 decisions.add(preparedDecision(attacker.id, target.id, cityIndex,
                         readyCarrier, payload.definition.name));
             }
@@ -924,8 +936,7 @@ public final class OpponentAI {
             // unused carrier/payload selection does not consume inventory.
             SpyTarget spyTarget = findSpyTarget(state, attacker, random);
             if (spyTarget != null && spyTarget.cashAlert) {
-                Decision spyAttack = planCashAlertSpyAttack(state, attacker,
-                        spyTarget, random);
+                Decision spyAttack = planSpyAttack(state, attacker, spyTarget, random);
                 if (spyAttack != null) {
                     decisions.clear();
                     decisions.add(spyAttack);
@@ -956,13 +967,11 @@ public final class OpponentAI {
                         Collections.<String>emptyList(), 0, target.id, -1,
                         carrierName, null, true, -1));
             }
-            // The Flash performs the spy alert check after selecting a new
-            // carrier. A triggered cash alert replaces that action with a spy
-            // mission, leaving the selected carrier unused.
+            // Source can fall back to a stocked spy target when the carrier
+            // selection is empty. A selected carrier only yields to a cash alert.
             SpyTarget spyTarget = findSpyTarget(state, attacker, random);
-            if (spyTarget != null && spyTarget.cashAlert) {
-                Decision spyAttack = planCashAlertSpyAttack(state, attacker,
-                        spyTarget, random);
+            if (spyTarget != null && (carrierName == null || spyTarget.cashAlert)) {
+                Decision spyAttack = planSpyAttack(state, attacker, spyTarget, random);
                 if (spyAttack != null) {
                     decisions.clear();
                     decisions.add(spyAttack);
@@ -1215,10 +1224,8 @@ public final class OpponentAI {
         return SPY_BUILDINGS[randomInclusive(random, 0, SPY_BUILDINGS.length - 1)];
     }
 
-    private static Decision planCashAlertSpyAttack(GameState state,
-                                                    GameState.PlayerState attacker,
-                                                    SpyTarget target,
-                                                    Random random) {
+    private static Decision planSpyAttack(GameState state, GameState.PlayerState attacker,
+                                          SpyTarget target, Random random) {
         GameState.PlayerState spyTarget = state.getPlayerState(target.playerId);
         GameState.WeaponState spy = attacker.getWeapons().get("spy" + target.spyLevel);
         if (spyTarget == null || spy == null) {
@@ -1832,7 +1839,9 @@ public final class OpponentAI {
         for (Map.Entry<String, Integer> percentage : percentages.entrySet()) {
             int budget = GameState.sourceProductionBudgetMillions(
                     player.turnMoneyMillions, percentage.getValue());
-            if (budget > 0) {
+            // Source emits a produce2 result for every positive percentage,
+            // even when the resulting allocation floors to zero.
+            if (percentage.getValue() > 0 && budget >= 0) {
                 budgets.put(percentage.getKey(), budget);
                 reserved += budget;
             }
@@ -1963,10 +1972,10 @@ public final class OpponentAI {
             return target;
         }
 
-        // The source iterates a filtered rival array but indexes activePlayerArr.
-        // Preserve that selection order and its population filter for full parity.
+        // Source for-in walks the filtered rival keys from last to first,
+        // but uses each key to read activePlayerArr. Equal regard overwrites.
         double lowestRegard = 100;
-        for (int index = 0; index < candidates.size(); index++) {
+        for (int index = candidates.size() - 1; index >= 0; index--) {
             GameState.PlayerState indexed = activePlayers.get(index);
             if (indexed.id != actor.id && indexed.populationMillions > 0
                     && actor.getRegardTowardExact(indexed.id) <= lowestRegard

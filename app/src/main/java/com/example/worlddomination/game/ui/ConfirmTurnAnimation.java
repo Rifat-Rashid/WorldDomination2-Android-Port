@@ -46,6 +46,13 @@ public final class ConfirmTurnAnimation {
     public float getElapsedSeconds() { return (float) elapsed; }
     public boolean isAnimating() { return pending || frame != target; }
 
+    /** Restores the source result artwork after playback, without starting a new animation. */
+    public void showMatchResult(boolean defeated) {
+        frame = target = defeated ? OPEN_FRAME : CLOSED_FRAME;
+        pending = false;
+        elapsed = 0;
+    }
+
     public void reset() {
         frame = target = CLOSED_FRAME;
         pending = false;
