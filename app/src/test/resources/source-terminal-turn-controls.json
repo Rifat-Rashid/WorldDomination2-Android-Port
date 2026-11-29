@@ -1,0 +1,97 @@
+{
+  "referenceSwfSha256": "fe60c4d8793a23e7ddd59ddcb406b5471540e28d64f7552d17308fbb269e6fe1",
+  "victory": {
+    "seed": 0,
+    "difficulty": 0,
+    "turn": 31,
+    "sourceBattleTicks": 344,
+    "expected": "win",
+    "canonicalRngNext": 0.9766334965740477,
+    "campaignSha256": "f4f832d6e2950078dd3f2ca111513c3cbbc9c68f9fe60e84bd7f79b18541c6f3",
+    "atHandoff": {
+      "tubes": [
+        11,
+        11
+      ],
+      "target": [
+        1,
+        1
+      ],
+      "hatch": "closed",
+      "hatchFrame": 11,
+      "labels": [
+        "",
+        ""
+      ],
+      "status": "win",
+      "actionTubeSamples": []
+    },
+    "atScoreIntro": {
+      "tubes": [
+        1,
+        1
+      ],
+      "target": [
+        1,
+        1
+      ],
+      "hatch": "closed",
+      "hatchFrame": 1,
+      "labels": [
+        "",
+        ""
+      ],
+      "status": "win",
+      "actionTubeSamples": []
+    }
+  },
+  "defeat": {
+    "seed": 1,
+    "difficulty": 1,
+    "turn": 29,
+    "sourceBattleTicks": 537,
+    "expected": "lost",
+    "canonicalRngNext": 0.10340270920963646,
+    "campaignSha256": "e270960743ffef77cf5e940da5775b706026460dfbbf5f30dcd585bdb05f732c",
+    "atHandoff": {
+      "tubes": [
+        11,
+        11
+      ],
+      "target": [
+        11,
+        11
+      ],
+      "hatch": "open",
+      "hatchFrame": 11,
+      "labels": [
+        "RESOURCES",
+        "MASS MEDIA"
+      ],
+      "status": "lost",
+      "actionTubeSamples": []
+    },
+    "atScoreIntro": {
+      "tubes": [
+        11,
+        11
+      ],
+      "target": [
+        11,
+        11
+      ],
+      "hatch": "open",
+      "hatchFrame": 11,
+      "labels": [
+        "RESOURCES",
+        "MASS MEDIA"
+      ],
+      "status": "lost",
+      "actionTubeSamples": []
+    }
+  },
+  "tubeLabels": {
+    "RESEARCH": "TECHNOLOGY",
+    "MASS_MEDIA": "MASS MEDIA"
+  }
+}

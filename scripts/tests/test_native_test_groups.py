@@ -344,7 +344,7 @@ class NativeGroupTests(unittest.TestCase):
         result = groups.verify_artifacts(self.manifest, self.root)
         self.assertEqual(124, sum(row["classes"] for row in result.values()))
         self.assertEqual(205, sum(row["executed"] for row in result.values()))
-        self.assertEqual(237, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(239, sum(row["requiredPngs"] for row in result.values()))
 
     def test_unsaved_score_requires_actual_endgame_capture(self):
         self.fixture()
@@ -528,7 +528,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(237, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(239, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

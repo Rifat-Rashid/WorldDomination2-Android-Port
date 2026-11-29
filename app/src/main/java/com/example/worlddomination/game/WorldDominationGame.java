@@ -3363,7 +3363,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 drawCentered("ATTACK", target.x + target.width / 2f,
                         target.y + target.height / 2f - 2f, 6.5f);
             } else {
-                drawCentered(sourceActionLabel(action), target.x + target.width / 2f,
+                drawCentered(sourceTubeActionLabel(action), target.x + target.width / 2f,
                         target.y + target.height / 2f + 3f, 8f);
             }
         }
@@ -3380,6 +3380,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         drawCentered(sourceActionLabel(action), target.x + target.width / 2f,
                 target.y + target.height / 2f + 3f, 8f);
         font.setColor(Color.WHITE);
+    }
+
+    private static String sourceTubeActionLabel(GameState.Action action) {
+        if (action == GameState.Action.RESEARCH) return "TECHNOLOGY";
+        if (action == GameState.Action.MASS_MEDIA) return "MASS MEDIA";
+        return sourceActionLabel(action);
     }
 
     private static String sourceActionLabel(GameState.Action action) {
@@ -5734,11 +5740,19 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void synchronizeTurnControls() {
         if (game == null) return;
-        if (confirmTurnAnimation.synchronize(game.getQueuedActionCount(), turnPlaybackSequence.isBlockingInput())) {
+        boolean playbackBlocking = turnPlaybackSequence.isBlockingInput();
+        boolean confirming = confirmTurnAnimation.isPending();
+        GameState.MatchStatus result = game.getMatchStatus();
+        if (!playbackBlocking && !confirming && MatchOutcomePresentation.isFinished(result)) {
+            actionSlotAnimation.showMatchResult(game);
+            confirmTurnAnimation.showMatchResult(result == GameState.MatchStatus.DEFEAT);
+            return;
+        }
+        if (confirmTurnAnimation.synchronize(game.getQueuedActionCount(), playbackBlocking)) {
             audio.play(confirmTurnAnimation.isOpening() ? OriginalAudio.Cue.CONFIRM_OPEN : OriginalAudio.Cue.CONFIRM_CLOSE);
         }
-        actionSlotAnimation.synchronize(game, turnPlaybackSequence.isBlockingInput(),
-                confirmTurnAnimation.isPending(), confirmTurnAnimation.getElapsedSeconds());
+        actionSlotAnimation.synchronize(game, playbackBlocking,
+                confirming, confirmTurnAnimation.getElapsedSeconds());
     }
 
     private void confirmTurnAndPreparePlayback() {

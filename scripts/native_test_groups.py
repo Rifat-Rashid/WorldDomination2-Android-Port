@@ -33,7 +33,7 @@ LEGAL_TERMINAL = "com.example.worlddomination.game.rendering.SourceLegalTerminal
 LEGAL_TERMINAL_EVIDENCE = {
     f"legal-terminal-{outcome}-{phase}.png"
     for outcome in ("victory", "defeat")
-    for phase in ("terminal-battle", "intro", "score-complete", "new-game")
+    for phase in ("terminal-battle", "hud-handoff", "intro", "score-complete", "new-game")
 }
 PREPARED_STOCK_EVIDENCE = {
     "stock-prepared-launch-accepted.png", "stock-prepared-launch-removed.png"
