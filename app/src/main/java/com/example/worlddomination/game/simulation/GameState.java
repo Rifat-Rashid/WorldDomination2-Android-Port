@@ -3427,6 +3427,7 @@ public final class GameState {
             spyWeaponStockBases.put(player.id, weaponStocks);
         }
         List<ActionOrder> resolvedDefenses = new ArrayList<>();
+        ActionOrder[] carrierPreparations = new ActionOrder[players.length];
         List<BiologicalEffect> biologicalEffects = new ArrayList<>();
         TurnPopulationChanges populationChanges = new TurnPopulationChanges();
         List<PlayerMessage> spyResultMessages = new ArrayList<>();
@@ -3455,10 +3456,14 @@ public final class GameState {
                             spyMoneyBases, spyWeaponStockBases, spyOutcomes);
                 } else if (order.action == Action.PREPARED_ATTACK) {
                     resolvePreparedAttack(order, resolvedDefenses, biologicalEffects,
-                            populationChanges);
+                            populationChanges, carrierPreparations);
                 }
             }
         }
+        // turnResults expires old ready carriers even when defeat later
+        // prevents updatePlayerVars_2 from settling this turn's preparations.
+        List<PlayerMessage> expiredPreparationMessages = new ArrayList<>();
+        expirePreparedAttacks(turnOrders, expiredPreparationMessages);
         // The source calculates strike casualties and their immediate score
         // draws during turnResults, then creates the battle script and consumes
         // its 15 presentation timer values before later result scoring.
@@ -3531,6 +3536,7 @@ public final class GameState {
         }
         boolean humanSurvivedBattle = getHuman().alive;
         if (humanSurvivedBattle) {
+            publishCarrierPreparations(carrierPreparations);
             // Presenter.updatePlayerVars_2 reduces battle stock after city
             // elimination checks; that phase does not run after human defeat.
             for (WeaponState used : battleStockUses) {
@@ -3616,7 +3622,9 @@ public final class GameState {
         acceptedHumanDiplomacy.clear();
         rejectedHumanDiplomacy.clear();
         if (humanSurvivedBattle) {
-            clearExpiredPreparedAttacks(turnOrders);
+            for (PlayerMessage message : expiredPreparationMessages) {
+                addMessage(message.playerId, message.text);
+            }
         }
         for (PlayerState player : players) {
             player.religion = Math.min(100, Math.max(0, player.religion));
@@ -4437,19 +4445,18 @@ public final class GameState {
     private void resolvePreparedAttack(ActionOrder order,
                                        List<ActionOrder> resolvedDefenses,
                                        List<BiologicalEffect> biologicalEffects,
-                                       TurnPopulationChanges populationChanges) {
+                                       TurnPopulationChanges populationChanges,
+                                       ActionOrder[] carrierPreparations) {
         PlayerState attacker = playerById(order.playerId);
         if (order.prepareCarrier) {
             WeaponState carrier = attacker.weapons.get(order.weaponName);
-            if (attacker.preparedCarrierName != null || !isCarrier(carrier)
-                    || !carrier.active || carrier.inStock <= 0) {
+            if (attacker.preparedCarrierName != null || carrierPreparations[attacker.id] != null
+                    || !isCarrier(carrier) || !carrier.active || carrier.inStock <= 0) {
                 addMessage(attacker, "Strike preparation cancelled: carrier or payload is unavailable.");
                 return;
             }
             battleStockUses.add(carrier);
-            attacker.preparedCarrierName = order.weaponName;
-            attacker.preparedLaunchSlot = ("rocket".equals(carrier.definition.type)
-                    || "plane".equals(carrier.definition.type)) ? order.actionBuildingSlot : -1;
+            carrierPreparations[attacker.id] = order;
             addMessage(attacker, "Nation " + attacker.id + " prepared " + order.weaponName + ".");
             return;
         }
@@ -4746,11 +4753,26 @@ public final class GameState {
         }
     }
 
-    private void clearExpiredPreparedAttacks(List<ActionOrder> turnOrders) {
-        for (PlayerState player : players) {
-            if (player.preparedCarrierName == null) {
+    private void publishCarrierPreparations(ActionOrder[] carrierPreparations) {
+        for (ActionOrder preparation : carrierPreparations) {
+            if (preparation == null) {
                 continue;
             }
+            PlayerState player = playerById(preparation.playerId);
+            WeaponState carrier = player.weapons.get(preparation.weaponName);
+            player.preparedCarrierName = preparation.weaponName;
+            player.preparedLaunchSlot = ("rocket".equals(carrier.definition.type)
+                    || "plane".equals(carrier.definition.type)) ? preparation.actionBuildingSlot : -1;
+        }
+    }
+
+    private void expirePreparedAttacks(List<ActionOrder> turnOrders, List<PlayerMessage> expiredMessages) {
+        for (PlayerState player : players) {
+            if (!player.alive || player.preparedCarrierName == null) {
+                continue;
+            }
+            player.preparedCarrierName = null;
+            player.preparedLaunchSlot = -1;
             boolean usedPreparedAttackAction = false;
             for (ActionOrder order : turnOrders) {
                 if (order.playerId == player.id && order.action == Action.PREPARED_ATTACK) {
@@ -4759,9 +4781,8 @@ public final class GameState {
                 }
             }
             if (!usedPreparedAttackAction) {
-                player.preparedCarrierName = null;
-                player.preparedLaunchSlot = -1;
-                addMessage(player, "Nation " + player.id + " cancelled its unused prepared strike.");
+                expiredMessages.add(new PlayerMessage(player.id,
+                        "Nation " + player.id + " cancelled its unused prepared strike."));
             }
         }
     }

@@ -3,6 +3,7 @@ package com.example.worlddomination.game.simulation;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import java.io.InputStream;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -71,10 +72,12 @@ public final class PreparedLaunchRegardTest {
                 + "$TurnPopulationChanges");
         Constructor<?> changesConstructor = changesType.getDeclaredConstructor();
         changesConstructor.setAccessible(true);
+        Object carrierPreparations = Array.newInstance(orderType, game.getPlayers().length);
         Method resolve = GameState.class.getDeclaredMethod("resolvePreparedAttack", orderType,
-                List.class, List.class, changesType);
+                List.class, List.class, changesType, carrierPreparations.getClass());
         resolve.setAccessible(true);
-        resolve.invoke(game, launch, defenses, new ArrayList<>(), changesConstructor.newInstance());
+        resolve.invoke(game, launch, defenses, new ArrayList<>(), changesConstructor.newInstance(),
+                carrierPreparations);
 
         assertEquals(1, game.getLastTurnCombatEvents().size());
         GameState.CombatEvent event = game.getLastTurnCombatEvents().get(0);
