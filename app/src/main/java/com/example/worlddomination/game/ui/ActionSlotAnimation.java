@@ -2,8 +2,14 @@ package com.example.worlddomination.game.ui;
 
 import com.example.worlddomination.game.simulation.GameState;
 
+import java.util.function.Consumer;
+
 /** Source tube frames plus a short label fill for the mobile default-open slots. */
 public final class ActionSlotAnimation {
+    public enum FrameCue { OPEN, CLOSE }
+
+    private static final int OPEN_CUE_FRAME = 2;
+    private static final int CLOSE_CUE_FRAME = 9;
     public static final int OPEN_FRAME = 10;
     public static final int SET_FRAME = 11;
     public static final int LABEL_FILL_TICKS = 9;
@@ -11,6 +17,15 @@ public final class ActionSlotAnimation {
     private final int[] targets = {OPEN_FRAME, OPEN_FRAME};
     private final int[] labelTicks = new int[2];
     private final GameState.Action[] displayed = new GameState.Action[2];
+    private final Consumer<FrameCue> onFrameCue;
+
+    public ActionSlotAnimation() {
+        this(cue -> {});
+    }
+
+    public ActionSlotAnimation(Consumer<FrameCue> onFrameCue) {
+        this.onFrameCue = onFrameCue;
+    }
 
     /** Preview the selected action in the next free slot; accepting still owns the queue. */
     public void synchronize(GameState state, boolean playbackBlocking,
@@ -35,7 +50,11 @@ public final class ActionSlotAnimation {
 
     public void tick() {
         for (int slot = 0; slot < 2; slot++) {
-            frames[slot] += Integer.compare(targets[slot], frames[slot]);
+            int direction = Integer.compare(targets[slot], frames[slot]);
+            frames[slot] += direction;
+            // Btn_tube's onEnterFrame plays these cues only on the respective crossing.
+            if (direction > 0 && frames[slot] == OPEN_CUE_FRAME) onFrameCue.accept(FrameCue.OPEN);
+            if (direction < 0 && frames[slot] == CLOSE_CUE_FRAME) onFrameCue.accept(FrameCue.CLOSE);
             if (displayed[slot] != null && labelTicks[slot] < LABEL_FILL_TICKS) {
                 labelTicks[slot]++;
             }

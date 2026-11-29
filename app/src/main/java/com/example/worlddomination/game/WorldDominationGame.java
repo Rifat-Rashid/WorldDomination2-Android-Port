@@ -462,7 +462,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private SourceEquipmentCards equipmentCardsRenderer;
     private SourceScorePanel scorePanelRenderer;
     private OriginalActionTubeAssets actionTubeAssets;
-    private final ActionSlotAnimation actionSlotAnimation = new ActionSlotAnimation();
+    private final ActionSlotAnimation actionSlotAnimation =
+            new ActionSlotAnimation(this::playActionSlotFrameCue);
     private final ConfirmTurnAnimation confirmTurnAnimation = new ConfirmTurnAnimation();
     private final TurnActionDisplay turnActionDisplay = new TurnActionDisplay();
     private TurnControlRenderer turnControlRenderer;
@@ -4765,6 +4766,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             sourceActionMenu.clearEconomyWarning();
             for (int slot = 0; slot < actionSlots.length; slot++) {
                 if (game.getQueuedAction(slot) == action) {
+                    audio.play(OriginalAudio.Cue.ACTION_SWITCH_OFF);
                     activateActionSlot(slot);
                     return;
                 }
@@ -5703,7 +5705,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     sourceActionMenu.getKey());
             selectedEquipment = "";
             modalOpen = ActionScreenLayout.opensCenterDialog(GameState.Action.SKIP);
+            audio.play(OriginalAudio.Cue.ACTION_OPEN);
         }
+    }
+
+    private void playActionSlotFrameCue(ActionSlotAnimation.FrameCue cue) {
+        audio.play(cue == ActionSlotAnimation.FrameCue.OPEN
+                ? OriginalAudio.Cue.ACTION_OPEN : OriginalAudio.Cue.ACTION_CLOSE);
     }
 
     private boolean isTurnInputBlocked() {

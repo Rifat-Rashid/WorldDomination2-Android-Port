@@ -328,6 +328,10 @@
       "economyMenusRouteTouchesReserveBudgetsAndRefundTheirOwnSlots"
     ],
     [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "actionTubeSoundsMatchSourceCallbacksAndClosingFrames"
+    ],
+    [
       "com.example.worlddomination.game.rendering.TechnologyUiInstrumentedTest",
       "originalResearchIsClippedWhiteTintedAndTouchAligned"
     ],
