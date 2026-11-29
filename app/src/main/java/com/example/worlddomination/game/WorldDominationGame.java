@@ -2373,7 +2373,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 logoPanel.width - 14f, logoPanel.height - 4f);
         drawPortraits();
         rivalCeasefireRenderer.draw(batch, flashAnimationAssets, game, portraitCards,
-                portraitPlayerIds, portraitStrip.y + portraitStrip.height);
+                portraitPlayerIds, portraitStrip);
         synchronizeTurnControls();
         batch.draw(actionTubeAssets.getFrame(actionSlotAnimation.getFrame(0)), actionSlots[0].x, actionSlots[0].y,
                 actionSlots[0].width, actionSlots[0].height);

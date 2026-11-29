@@ -31,7 +31,7 @@ public final class SourceRivalCeasefireRenderer {
     private final TextureRegion clippedBadge = new TextureRegion();
 
     public void draw(SpriteBatch batch, OriginalFlashAnimationAssets assets, GameState game,
-                     Rectangle[] cards, int[] playerIds, float stripTop) {
+                     Rectangle[] cards, int[] playerIds, Rectangle strip) {
         TextureRegion badge = assets.getShape(RIVAL_CEASEFIRE_BADGE_SHAPE_ID);
         if (badge == null) return;
         float registrationX = assets.getShapeOriginX(RIVAL_CEASEFIRE_BADGE_SHAPE_ID);
@@ -61,10 +61,16 @@ public final class SourceRivalCeasefireRenderer {
                 peerBadge++;
             }
             if (human.hasCeasefireWith(playerId)) {
-                // The phone's lower strip covers one pixel of the source portrait crop.
-                float badgeBottom = Math.max(cropBottom, stripTop - scale);
+                float sourceX = 38.7f + firstCardOffset + registrationX;
+                float badgeLeft = cropLeft + sourceX * scale;
+                float badgeRight = badgeLeft + badge.getRegionWidth() * scale;
+                float badgeBottom = cropBottom;
+                if (badgeLeft < strip.x + strip.width && badgeRight > strip.x) {
+                    // The source strip overlaps one pixel of the portrait crop.
+                    badgeBottom = Math.max(cropBottom, strip.y + strip.height - scale);
+                }
                 drawBadge(batch, badge, human.getPlayerColor(), cropLeft, badgeBottom, scale,
-                        38.7f + firstCardOffset + registrationX, 45.85f + registrationY, 1f);
+                        sourceX, 45.85f + registrationY, 1f);
             }
         }
         batch.setPackedColor(packedColor);
