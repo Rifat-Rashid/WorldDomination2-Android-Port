@@ -6,6 +6,7 @@
     "nativeXmlSha256": "4337322429ec8168881382c260de990be4ef29cd4d4efe06050f2054cfd5f26a"
   },
   "requiredClasses": [
+    "com.example.worlddomination.GameAppContextInstrumentedTest",
     "com.example.worlddomination.testing.GameActivityScenarioInstrumentedTest",
     "com.example.worlddomination.game.assets.EarlySetupPortraitsInstrumentedTest",
     "com.example.worlddomination.game.rendering.FlashAtlasContextRecoveryInstrumentedTest",
@@ -134,6 +135,7 @@
     {
       "id": "a",
       "classes": [
+        "com.example.worlddomination.GameAppContextInstrumentedTest",
         "com.example.worlddomination.testing.GameActivityScenarioInstrumentedTest",
         "com.example.worlddomination.game.assets.EarlySetupPortraitsInstrumentedTest",
         "com.example.worlddomination.game.assets.BitmapPixmapTransferInstrumentedTest",
@@ -273,6 +275,10 @@
     }
   ],
   "expectedCases": [
+    [
+      "com.example.worlddomination.GameAppContextInstrumentedTest",
+      "configuredPackageLaunchesTheGameActivity"
+    ],
     [
       "com.example.worlddomination.testing.GameActivityScenarioInstrumentedTest",
       "repeatedFullAtlasLaunchesReleaseManagedResources"
