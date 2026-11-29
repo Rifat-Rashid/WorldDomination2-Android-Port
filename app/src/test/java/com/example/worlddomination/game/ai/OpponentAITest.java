@@ -1841,6 +1841,37 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void shipFillingTheFirstSlotSkipsTheRankedOrderItReplaced() throws Exception {
+        assertCompanionAfterFailedDefense("ship", GameState.Action.MASS_MEDIA);
+    }
+
+    @Test
+    public void readyRocketFillingTheFirstSlotKeepsTheRankedCompanion() throws Exception {
+        assertCompanionAfterFailedDefense("rocket1", GameState.Action.RESOURCES);
+    }
+
+    private static void assertCompanionAfterFailedDefense(String carrier,
+                                                          GameState.Action expectedCompanion)
+            throws Exception {
+        GameState state = gameWithRegularFirstOpponent(1, 90L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, carrier);
+        setPreparedCarrier(actor, carrier);
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor,
+                new SequenceRandom(), Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.DEFENSE, 498),
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 486),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 172),
+                        new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 42)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
+        assertEquals(carrier, decisions.get(0).weaponName);
+        assertFalse(decisions.get(0).prepareCarrier);
+        assertEquals(expectedCompanion, decisions.get(1).action);
+    }
+
+    @Test
     public void biologicalStrikeBlocksHumanActionsAndRestoresTemporaryWeaponLocks()
             throws Exception {
         GameState state = new GameState(1, 1L);

@@ -228,16 +228,23 @@ public final class OpponentAI {
                 attackPlan = planSourceAttack(state, player, random,
                         false, plannedWeaponUse, null, precedingOrder != null);
             }
-            if (precedingOrder != null && attackPlan.size() > 1) {
+            int nextRankedAction = 2;
+            if (!attackPlan.isEmpty()) {
                 Decision ship = attackPlan.get(0);
                 if (ship.action == GameState.Action.PREPARED_ATTACK && !ship.prepareCarrier
                         && "ship".equals(ship.weaponName)) {
-                    // getTarget may replace this accepted slot first with a
-                    // conventional companion and then with the cash-alert spy.
-                    // Preserve the final result without refunding reservations.
-                    Decision companion = attackPlan.get(1);
-                    decisions.set(0, companion);
-                    markPlannedUse(companion, plannedWeaponUse);
+                    if (precedingOrder == null) {
+                        // The ship filled slot one after the initial order failed.
+                        // getTarget replaced the previously staged rank-three
+                        // order with an attack that the slot-two pass rejects.
+                        nextRankedAction++;
+                    } else if (attackPlan.size() > 1) {
+                        // A ship in slot two can replace the accepted slot-one
+                        // order, including with a cash-alert spy. Keep its reservation.
+                        Decision companion = attackPlan.get(1);
+                        decisions.set(0, companion);
+                        markPlannedUse(companion, plannedWeaponUse);
+                    }
                 }
             }
             for (Decision decision : attackPlan) {
@@ -248,7 +255,7 @@ public final class OpponentAI {
             }
             if (decisions.size() < 2) {
                 return planRemainingRankedActions(state, player, scores, random,
-                        decisions, plannedWeaponUse, 2);
+                        decisions, plannedWeaponUse, nextRankedAction);
             }
             return decisions;
         }
