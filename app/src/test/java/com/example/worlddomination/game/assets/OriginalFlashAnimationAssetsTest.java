@@ -81,6 +81,36 @@ public final class OriginalFlashAnimationAssetsTest {
     }
 
     @Test
+    public void defeatedRivalsUseEveryAuthoredPortraitFrameAndPackagedShape() throws Exception {
+        JsonValue source;
+        try (InputStream fixture = getClass().getResourceAsStream("/source-defeated-portrait-frames.json")) {
+            assertNotNull(fixture);
+            source = new JsonReader().parse(fixture);
+        }
+        JsonValue scene = loadScene();
+        FlashAnimationTimeline defeated = OriginalFlashAnimationAssets.loadTimelines(scene)
+                .get(OriginalFlashAnimationAssets.DEFEATED_LEADER_PORTRAITS_TIMELINE);
+        assertNotNull(defeated);
+        assertEquals(19, source.get("frames").size);
+        Set<Integer> packed = OriginalFlashAnimationAssets.collectPortraitShapeIds(
+                defeated, shape -> Files.isRegularFile(shapeAsset(shape)));
+        assertEquals("Nineteen defeated portraits plus the shared removal shape", 20, packed.size());
+        java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+        for (JsonValue observed : source.get("frames")) {
+            int shape = observed.getInt("shape");
+            int frame = observed.getInt("frame");
+            assertEquals(shape, defeated.getFrame(frame - 1).shapeId);
+            assertTrue(packed.contains(shape));
+            try (InputStream original = new GZIPInputStream(Files.newInputStream(shapeAsset(shape)))) {
+                byte[] digest = sha.digest(original.readAllBytes());
+                StringBuilder hex = new StringBuilder();
+                for (byte value : digest) hex.append(String.format("%02x", value & 255));
+                assertEquals("Original Flash shape " + shape, observed.getString("sha256"), hex.toString());
+            }
+        }
+    }
+
+    @Test
     public void firstStageRejectsAnyMissingSelectablePortrait() throws IOException {
         FlashAnimationTimeline portraits = OriginalFlashAnimationAssets.loadTimelineBySymbolId(
                 loadScene(), OriginalFlashAnimationAssets.LEADER_PORTRAITS_SYMBOL_ID);
