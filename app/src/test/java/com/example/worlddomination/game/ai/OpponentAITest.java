@@ -187,6 +187,40 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void resetSecondSlotUsesItsInitialAttemptBeforeTryingRankedDiplomacy() throws Exception {
+        GameState state = gameWithRegularFirstOpponent(7402L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, "rocket1");
+        setPreparedCarrier(actor, "rocket1");
+        actor.moneyMillions = 100;
+        actor.turnMoneyMillions = 100;
+        setRegardToward(actor, state.getHuman().id, 50);
+        int eligibleTargets = 0;
+        for (GameState.PlayerState target : state.getPlayers()) {
+            if (target.alive && target.id != actor.id && !actor.hasCeasefireWith(target.id)) {
+                target.moneyMillions = 20;
+                target.populationMillions = 100;
+                target.getCity(0).populationMillions = 1;
+                eligibleTargets++;
+            }
+        }
+
+        SequenceRandom random = new SequenceRandom(1);
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state,
+                actor, random, Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 200),
+                        new OpponentAI.ScoredAction(GameState.Action.DIPLOMACY, 90),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 80)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
+        assertFalse(decisions.get(0).prepareCarrier);
+        assertEquals(GameState.Action.RESOURCES, decisions.get(1).action);
+        assertEquals("One duplicate roll and one rejected diplomacy scan",
+                1 + eligibleTargets, random.getDrawCount());
+    }
+
+    @Test
     public void turnPlannerScoresEveryOpponentBeforePlanningAnyOpponent() {
         long seed = firstOrderSensitiveSeed();
         assertTrue("fixture search must find a turn where interleaving changes AI plans",
