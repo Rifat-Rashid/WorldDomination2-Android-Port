@@ -3551,9 +3551,11 @@ public final class GameState {
         // human's results, before the next player's results. Production belongs
         // to the later updatePlayerVars_3 phase. A sent proposal's regard bonus
         // must be visible to a following propaganda or combat regard result.
+        Set<String> settledResearch = new LinkedHashSet<>();
         for (int playerIndex = 0; humanSurvivedBattle
                 && playerIndex < players.length; playerIndex++) {
             PlayerState actor = players[playerIndex];
+            settledResearch.clear();
             // Source settles already-created results even if their AI actor
             // died in battle; only human defeat skips these result phases.
             for (ActionOrder order : turnOrders) {
@@ -3567,7 +3569,7 @@ public final class GameState {
                     PlayerState defender = playerById(order.targetPlayerId);
                     applyPropagandaHostilityEffects(actor, defender);
                 } else if (order.action == Action.RESEARCH) {
-                    resolveResearch(order);
+                    resolveResearch(order, settledResearch);
                 } else if (order.action == Action.DIPLOMACY) {
                     resolveDiplomacy(order);
                 }
@@ -4004,7 +4006,7 @@ public final class GameState {
         addToHighscore(player, 6, gain);
     }
 
-    private void resolveResearch(ActionOrder order) {
+    private void resolveResearch(ActionOrder order, Set<String> settledResearch) {
         PlayerState researcher = playerById(order.playerId);
         List<String> invented = new ArrayList<>();
         for (String technologyName : order.technologies) {
@@ -4013,9 +4015,12 @@ public final class GameState {
                 continue;
             }
             // Presenter.updatePlayerVars_2 scores each research result before
-            // checking live funds; spy theft can make a queued purchase fail.
+            // checking live funds. A spy can unlock the technology first, but
+            // the committed purchase still charges if the funds are available.
             addToHighscore(researcher, 4, technology.level);
-            if (researcher.hasTechnology(technology.name)
+            // Native queues can repeat a technology in both slots.
+            // Charge only the first successful purchase in that case.
+            if (settledResearch.contains(technology.name)
                     || (technology.group == 7 && !researcher.allowsSpecialTechnologies())
                     || researcher.moneyMillions < technology.costMillions
                     || (technology.prerequisite != null
@@ -4031,6 +4036,7 @@ public final class GameState {
                 weapon.active = true;
             }
             researcher.moneyMillions -= technology.costMillions;
+            settledResearch.add(technology.name);
             invented.add(technology.name.toUpperCase(java.util.Locale.US));
         }
         if (invented.isEmpty()) {
