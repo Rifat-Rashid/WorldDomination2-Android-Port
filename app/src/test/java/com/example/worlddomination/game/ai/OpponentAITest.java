@@ -187,7 +187,16 @@ public final class OpponentAITest {
     }
 
     @Test
-    public void resetSecondSlotUsesItsInitialAttemptBeforeTryingRankedDiplomacy() throws Exception {
+    public void rejectedDuplicateRollConsumesCompanionAttempt() throws Exception {
+        assertResetConsumesCompanionAttempt(1);
+    }
+
+    @Test
+    public void duplicateWithoutConventionalStockConsumesCompanionAttempt() throws Exception {
+        assertResetConsumesCompanionAttempt(0);
+    }
+
+    private static void assertResetConsumesCompanionAttempt(int duplicateRoll) throws Exception {
         GameState state = gameWithRegularFirstOpponent(7402L);
         GameState.PlayerState actor = state.getPlayerState(1);
         configureSourcePreparationScenario(actor, "rocket1");
@@ -205,7 +214,7 @@ public final class OpponentAITest {
             }
         }
 
-        SequenceRandom random = new SequenceRandom(1);
+        SequenceRandom random = new SequenceRandom(duplicateRoll);
         List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state,
                 actor, random, Arrays.asList(
                         new OpponentAI.ScoredAction(GameState.Action.ATTACK, 200),

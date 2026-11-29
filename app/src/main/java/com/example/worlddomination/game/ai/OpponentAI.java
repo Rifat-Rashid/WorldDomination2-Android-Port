@@ -313,7 +313,7 @@ public final class OpponentAI {
                             && "ship".equals(firstOrder.weaponName);
                     Decision secondOrder = planRankedAction(state, player, companion,
                             random, 2, plannedWeaponUse);
-                    // Duplicate suppression resets the second slot. The source's
+                    // A rejected duplicate resets the second slot. The source's
                     // rejected reset already uses its initial attempt.
                     if (secondOrder == null && !rejectedShipCompanion && !duplicateSuppressed[0]) {
                         secondOrder = planRankedAction(state, player, companion,
@@ -866,6 +866,11 @@ public final class OpponentAI {
             }
             GameState.WeaponState conventional = strongestAvailableSoldier(
                     attacker, plannedUse);
+            // Source requires any stocked conventional weapon, including spies.
+            if (duplicateAttack && duplicateSuppressed != null && conventional == null
+                    && !hasAvailableSpy(attacker, plannedUse)) {
+                duplicateSuppressed[0] = true;
+            }
             // The source counts stocked spies as conventional for the paired
             // route, then excludes them from its direct companion candidates.
             // A spy-only stock can therefore stage an undefined direct weapon.
