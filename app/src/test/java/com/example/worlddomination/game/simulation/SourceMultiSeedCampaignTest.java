@@ -110,7 +110,7 @@ public final class SourceMultiSeedCampaignTest {
         assertTerminal(game, capture.get("terminal"));
     }
 
-    private void assertState(GameState game, JsonValue state) {
+    void assertState(GameState game, JsonValue state) {
         int turn = state.getInt("turn");
         String prefix = where(turn);
         assertEquals(prefix + "turn", turn, game.getTurn());

@@ -1832,7 +1832,9 @@ public final class OpponentAI {
         for (Map.Entry<String, Integer> percentage : percentages.entrySet()) {
             int budget = GameState.sourceProductionBudgetMillions(
                     player.turnMoneyMillions, percentage.getValue());
-            if (budget > 0) {
+            // Source emits a produce2 result for every positive percentage,
+            // even when the resulting allocation floors to zero.
+            if (percentage.getValue() > 0 && budget >= 0) {
                 budgets.put(percentage.getKey(), budget);
                 reserved += budget;
             }
