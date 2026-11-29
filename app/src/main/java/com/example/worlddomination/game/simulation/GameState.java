@@ -5209,7 +5209,7 @@ public final class GameState {
         long sourceReturned = 0;
         for (Map.Entry<String, Double> investment : investments) {
             long returned = resolveProductionInvestment(producer, investment.getKey(),
-                    investment.getValue(), order.sliderProductionBudgets != null);
+                    investment.getValue());
             if (order.sliderProductionBudgets != null) sourceReturned += returned;
             else if (returned > 0) addMessage(producer, "Money returned from nation "
                     + producer.id + " production: " + returned + ".000.000");
@@ -5233,11 +5233,11 @@ public final class GameState {
     }
 
     private long resolveProductionInvestment(PlayerState producer, String category,
-                                             double budget, boolean sourceSlider) {
+                                             double budget) {
         int group = productionGroup(category);
-        // Positive human-slider or floored defense allocations still emit
-        // produce2 at zero budget and visit the source candidate loop.
-        if (group == 0 || budget < 0 || (!sourceSlider && group != 8 && budget == 0)) {
+        // A positive allocation visits the source candidate loop even when
+        // its budget floors to zero. Its empty draw still advances the RNG.
+        if (group == 0 || budget < 0) {
             return 0;
         }
         List<WeaponState> candidates = new ArrayList<>();
