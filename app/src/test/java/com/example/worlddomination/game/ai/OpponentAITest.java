@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.ai;
 
 import com.example.worlddomination.game.simulation.CityState;
+import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.TechnologyCatalog;
 import org.junit.Test;
@@ -47,12 +48,46 @@ public final class OpponentAITest {
     }
 
     @Test
-    public void researchTurnBonusStopsGrowingAtTheSourceSixtyTurnCap() {
+    public void researchTurnBonusUsesFullTurnNumberPastSixty() {
         assertEquals(0.0, OpponentAI.researchTurnRatio(0, 5), 0.0);
         assertEquals(54.0, OpponentAI.researchTurnRatio(30, 5), 0.0);
         assertEquals(108.0, OpponentAI.researchTurnRatio(60, 5), 0.0);
-        assertEquals(108.0, OpponentAI.researchTurnRatio(120, 5), 0.0);
-        assertEquals(54.0, OpponentAI.researchTurnRatio(120, 10), 0.0);
+        assertEquals(117.0, OpponentAI.researchTurnRatio(65, 5), 0.0);
+        assertEquals(216.0, OpponentAI.researchTurnRatio(120, 5), 0.0);
+        assertEquals(108.0, OpponentAI.researchTurnRatio(120, 10), 0.0);
+    }
+
+    @Test
+    public void lateResearchRanksAboveProductionInTheSourceCampaign() {
+        GameSetup setup = new GameSetup(101L);
+        setup.setDifficulty(1);
+        for (int leader = 0; leader < 4; leader++) {
+            assertTrue(setup.toggleOpponent(leader));
+        }
+        GameState game = new GameState(setup);
+        for (int turn = 1; turn <= 66; turn++) {
+            while (game.getPendingHumanDiplomacyProposal() != null) {
+                assertTrue(game.respondToDiplomacyProposal(false));
+            }
+            game.selectAction(GameState.Action.RESOURCES);
+            assertTrue("source Resources at turn " + turn, game.acceptSelectedAction());
+            game.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue("source Mass Media at turn " + turn, game.acceptSelectedAction());
+            game.confirmTurn();
+
+            if (turn == 64) {
+                assertEquals(0.795718442038492, game.createPresentationRandomCopy().nextDouble(), 0d);
+            } else if (turn == 65) {
+                GameState.PlayerState rival = game.getPlayerState(2);
+                assertEquals(Arrays.asList(GameState.Action.RESEARCH, GameState.Action.PRODUCTION),
+                        rival.getLastTurnActions());
+                assertTrue(rival.hasTechnology("sub"));
+                assertEquals(114, rival.moneyMillions);
+                assertEquals(0.8366960553160943, game.createPresentationRandomCopy().nextDouble(), 0d);
+            }
+        }
+        assertEquals(66, game.getTurn());
+        assertEquals(0.03452176860717093, game.createPresentationRandomCopy().nextDouble(), 0d);
     }
 
     @Test
