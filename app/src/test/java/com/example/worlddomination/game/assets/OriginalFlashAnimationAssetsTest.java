@@ -28,6 +28,27 @@ import static org.junit.Assert.fail;
 
 public final class OriginalFlashAnimationAssetsTest {
     @Test
+    public void rivalContaminationBadgeKeepsTheOriginalSvgAndRegistration() throws Exception {
+        int shape = OriginalFlashAnimationAssets.RIVAL_CONTAMINATION_BADGE_SHAPE_ID;
+        assertEquals(3194, shape);
+        Path path = Paths.get("src/main/assets/original/runtime/shapes/" + shape + ".svgz");
+        byte[] svg;
+        try (InputStream input = new GZIPInputStream(Files.newInputStream(path))) {
+            svg = input.readAllBytes();
+        }
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(svg);
+        StringBuilder hex = new StringBuilder();
+        for (byte value : digest) hex.append(String.format("%02x", value & 255));
+        assertEquals("43de9151411b5dcf4f70b355f3c17a2375026a121c6eb0bd982645a8ea27da61",
+                hex.toString());
+        float[] registration = new float[2];
+        OriginalFlashAnimationAssets.parseRegistrationOrigin(
+                new String(svg, StandardCharsets.UTF_8), registration);
+        assertEquals(-17.95f, registration[0], .001f);
+        assertEquals(-18f, registration[1], .001f);
+    }
+
+    @Test
     public void battlefieldFramePreservesTheSourceTransparentBitmap() throws Exception {
         Path path = Paths.get("src/main/assets/original/ui/battlefield-frame.png");
         byte[] bytes = Files.readAllBytes(path);

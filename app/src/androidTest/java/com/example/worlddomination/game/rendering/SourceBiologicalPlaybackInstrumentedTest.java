@@ -3,6 +3,13 @@ package com.example.worlddomination.game.rendering;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.CityState;
@@ -16,6 +23,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -103,6 +111,8 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             cities.reset(game);
             ((SourceBattleRecordClock) field(WorldDominationGame.class,
                     "battleRecordClock").get(app)).reset();
+            assertFalse(game.getPlayerState(1).isBioloaded());
+            byte[] beforeContamination = captureRivalBadge(app, null);
             invoke(app, "confirmTurnAndPreparePlayback");
             assertEquals(17, game.getTurn());
             assertEquals(43, game.getLastTurnCombatEvents().get(0).casualtiesMillions);
@@ -111,6 +121,10 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             TurnPlaybackSequence sequence = (TurnPlaybackSequence)
                     field(WorldDominationGame.class, "turnPlaybackSequence").get(app);
             assertEquals(TurnPlaybackSequence.Phase.IDLE, sequence.getPhase());
+            assertTrue("Source rival remains affected after the scene clears", game.getPlayerState(1).isBioloaded());
+            byte[] active = captureRivalBadge(app, "source-rival-contamination-active.png");
+            assertTrue("Original contamination badge must add lime-colored pixels to the rival card",
+                    newLimePixels(beforeContamination, active) >= 30);
             JSONArray samples = fixture.getJSONArray("idleSamples");
             JSONObject invariant = fixture.getJSONObject("idleInvariant");
             assertEquals("source observed every idle tick", 120, fixture.getInt("verifiedIdleTicks"));
@@ -133,6 +147,10 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             assertTrue(game.acceptSelectedAction());
             invoke(app, "confirmTurnAndPreparePlayback");
             assertEquals(18, game.getTurn());
+            assertFalse("The next turn clears the prior rival status", game.getPlayerState(1).isBioloaded());
+            byte[] cleared = captureRivalBadge(app, "source-rival-contamination-cleared.png");
+            assertEquals("The icon clears from the actual portrait", 0,
+                    newLimePixels(beforeContamination, cleared));
             JSONObject next = fixture.getJSONObject("nextConfirm");
             assertCanonicalIdle(next.getJSONObject("canonical"), game, cities);
             assertTrue("next isolated city state active", cities.isBattleActive());
@@ -150,6 +168,48 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             assertEquals(next.getJSONObject("nextBattleImage").getInt("frame"),
                     cities.getSourceCityFrame(CITY));
         }));
+    }
+
+    private static byte[] captureRivalBadge(WorldDominationGame app, String evidence) throws Exception {
+        field(WorldDominationGame.class, "skipNextFrameDelta").setBoolean(app, true);
+        app.render();
+        Rectangle card = ((Rectangle[]) field(WorldDominationGame.class, "portraitCards").get(app))[0];
+        assertEquals(1, ((int[]) field(WorldDominationGame.class, "portraitPlayerIds").get(app))[0]);
+        Viewport viewport = (Viewport) field(WorldDominationGame.class, "viewport").get(app);
+        float scale = Math.min((card.width - 10f) / 61f, (card.height - 6f) / 65f);
+        float left = card.x + (card.width - 61f * scale) / 2f;
+        Vector2 lowerLeft = viewport.project(new Vector2(left, card.y + 3f));
+        Vector2 upperRight = viewport.project(new Vector2(left + 23f * scale,
+                card.y + 3f + 24f * scale));
+        int x = Math.round(lowerLeft.x), y = Math.round(lowerLeft.y);
+        if (evidence != null) {
+            int width = Gdx.graphics.getBackBufferWidth();
+            int height = Gdx.graphics.getBackBufferHeight();
+            Pixmap screenshot = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+            try {
+                screenshot.getPixels().put(ScreenUtils.getFrameBufferPixels(0, 0, width, height, true));
+                File directory = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                        .getExternalFilesDir("beta-ui-evidence");
+                assertNotNull(directory);
+                PixmapIO.writePNG(Gdx.files.absolute(new File(directory, evidence).getAbsolutePath()), screenshot);
+            } finally {
+                screenshot.dispose();
+            }
+        }
+        return ScreenUtils.getFrameBufferPixels(x, y, Math.round(upperRight.x) - x,
+                Math.round(upperRight.y) - y, false);
+    }
+
+    private static int newLimePixels(byte[] baseline, byte[] after) {
+        assertEquals(baseline.length, after.length);
+        int changed = 0;
+        for (int i = 0; i < after.length; i += 4) {
+            int red = after[i] & 255, green = after[i + 1] & 255, blue = after[i + 2] & 255;
+            int oldGreen = baseline[i + 1] & 255;
+            if (green >= 150 && green - red >= 35 && green - blue >= 80
+                    && green - oldGreen >= 30) changed++;
+        }
+        return changed;
     }
 
     private static void assertCanonicalIdle(JSONObject expected, GameState game,

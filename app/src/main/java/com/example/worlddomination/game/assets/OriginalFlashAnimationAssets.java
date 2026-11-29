@@ -71,6 +71,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     /** Alive portrait clip used by both the source setup and gameplay leader cards. */
     public static final int LEADER_PORTRAITS_SYMBOL_ID = 3191;
     public static final String LEADER_PORTRAITS_TIMELINE = "leaderPortraits";
+    /** Leaf of the original rival badge's active frame (3196 -> 3195 -> 3194). */
+    public static final int RIVAL_CONTAMINATION_BADGE_SHAPE_ID = 3194;
     private static final int[] DIPLOMACY_PORTRAIT_CORNERS = {3900, 3897, 3906, 3903};
     private static final int SETUP_PORTRAIT_COUNT = 19;
     /** Visible second frame of the source setup btnCancel movie clip (5826). */
@@ -402,6 +404,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             earlyShapeIds.addAll(loadedEarlyCenterUiArt);
             earlyShapeIds.addAll(collectFlagFamilyShapeIds(loadedTimelines, flagChildren,
                     cachedShape));
+            earlyShapeIds.add(RIVAL_CONTAMINATION_BADGE_SHAPE_ID);
             earlyShapeIds.removeAll(loadedPortraitIds);
             earlyUiPacker = new PixmapPacker(1024, 1024,
                     Pixmap.Format.RGBA8888, 2, true);
