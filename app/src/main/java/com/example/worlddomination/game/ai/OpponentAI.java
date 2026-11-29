@@ -866,10 +866,14 @@ public final class OpponentAI {
             }
             GameState.WeaponState conventional = strongestAvailableSoldier(
                     attacker, plannedUse);
-            if (duplicateAttack && conventional != null) {
+            // The source counts stocked spies as conventional for the paired
+            // route, then excludes them from its direct companion candidates.
+            // A spy-only stock can therefore stage an undefined direct weapon.
+            if (duplicateAttack && (conventional != null || hasAvailableSpy(attacker, plannedUse))) {
+                int conventionalKills = conventional == null
+                        ? 0 : conventional.definition.maxKillsMillions;
                 CityState pairedCity = largestCityBelowCombinedKills(target,
-                        payload.definition.maxKillsMillions
-                                + conventional.definition.maxKillsMillions);
+                        payload.definition.maxKillsMillions + conventionalKills);
                 int preparedCity;
                 int conventionalCity;
                 if (pairedCity != null) {
@@ -887,7 +891,8 @@ public final class OpponentAI {
                             readyCarrier, payload.definition.name));
                     if (pairedCity != null) {
                         decisions.add(attackDecision(attacker.id, target.id,
-                                conventionalCity, conventional.definition.name));
+                                conventionalCity,
+                                conventional == null ? null : conventional.definition.name));
                     }
                     // The first getTarget call checks the spy cash alert after
                     // creating the paired slot and can replace that companion

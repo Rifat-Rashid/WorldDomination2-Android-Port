@@ -2215,11 +2215,8 @@ public final class GameState {
         }
         PlayerState proposer = players[proposerPlayerId];
         PlayerState target = players[targetPlayerId];
-        // Presenter.updatePlayerVars_2 applies already-planned proposal records
-        // even when an earlier accepted answer established a ceasefire this turn.
-        if (!proposer.alive || !target.alive) {
-            return false;
-        }
+        // Settle the committed record even if this battle eliminated either
+        // nation or an earlier answer established a ceasefire.
         return recordDiplomacyProposal(proposer, target, optionIndex);
     }
 
@@ -4057,9 +4054,9 @@ public final class GameState {
         PlayerState defender = playerById(order.targetPlayerId);
         CityState city = defender.getCity(order.targetCityIndex);
         WeaponState weapon = attacker.weapons.get(order.weaponName);
-        // A source ship can overwrite the other slot with an undefined-weapon
-        // attack. Its NaN casualty roll still consumes Math.random, but causes
-        // no damage or score. Keep this draw before the following ship strikes.
+        // The source can pair a prepared strike with an undefined direct
+        // weapon. Its NaN casualty roll still consumes a draw in slot order,
+        // but causes no damage or score.
         if (order.weaponName == null && defender.alive && city != null) {
             random.nextDouble();
             // Presenter treats the undefined casualty value as 40 for regard
@@ -5093,8 +5090,24 @@ public final class GameState {
     }
 
     private void applyPopulationChanges(TurnPopulationChanges changes) {
+        // The battle removes destroyed cities before checking for defeat.
+        // The later result phase commits changes to surviving cities only
+        // when the human still has a city.
+        boolean humanSurvives = false;
+        for (CityState city : getHuman().cities) {
+            if (!isCityDestroyedAtBattleEnd(city, changes)) {
+                humanSurvives = true;
+                break;
+            }
+        }
         for (PlayerState player : players) {
             for (CityState city : player.cities) {
+                if (!humanSurvives) {
+                    if (isCityDestroyedAtBattleEnd(city, changes)) {
+                        city.setPopulationMillions(0);
+                    }
+                    continue;
+                }
                 city.setPopulationMillions(city.populationMillions
                         - changes.battleCasualtiesFor(city));
                 for (int loss : changes.propagandaLossesFor(city)) {
@@ -5108,6 +5121,15 @@ public final class GameState {
             }
             player.populationMillions = totalPopulation(player);
         }
+    }
+
+    private static boolean isCityDestroyedAtBattleEnd(CityState city, TurnPopulationChanges changes) {
+        int population = city.populationMillions - changes.battleCasualtiesFor(city)
+                + changes.propagandaGainFor(city);
+        for (int loss : changes.propagandaLossesFor(city)) {
+            population -= loss;
+        }
+        return population <= 0;
     }
 
     private static int totalPopulation(PlayerState player) {
