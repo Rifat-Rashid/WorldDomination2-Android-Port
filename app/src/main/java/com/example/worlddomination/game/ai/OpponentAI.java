@@ -845,7 +845,7 @@ public final class OpponentAI {
                 // Its spy replaces the conventional companion, not the ship.
                 SpyTarget spyTarget = findSpyTarget(state, attacker, random);
                 if (spyTarget != null && spyTarget.cashAlert) {
-                    Decision spy = planCashAlertSpyAttack(state, attacker, spyTarget, random);
+                    Decision spy = planSpyAttack(state, attacker, spyTarget, random);
                     if (retainShipCompanion && spy != null) {
                         companion = spy;
                     }
@@ -896,8 +896,7 @@ public final class OpponentAI {
                     // trace.
                     SpyTarget spyTarget = findSpyTarget(state, attacker, random);
                     if (spyTarget != null && spyTarget.cashAlert) {
-                        Decision spyAttack = planCashAlertSpyAttack(state, attacker,
-                                spyTarget, random);
+                        Decision spyAttack = planSpyAttack(state, attacker, spyTarget, random);
                         if (spyAttack != null) {
                             if (decisions.size() > 1) {
                                 decisions.set(1, spyAttack);
@@ -924,8 +923,7 @@ public final class OpponentAI {
             // unused carrier/payload selection does not consume inventory.
             SpyTarget spyTarget = findSpyTarget(state, attacker, random);
             if (spyTarget != null && spyTarget.cashAlert) {
-                Decision spyAttack = planCashAlertSpyAttack(state, attacker,
-                        spyTarget, random);
+                Decision spyAttack = planSpyAttack(state, attacker, spyTarget, random);
                 if (spyAttack != null) {
                     decisions.clear();
                     decisions.add(spyAttack);
@@ -956,13 +954,11 @@ public final class OpponentAI {
                         Collections.<String>emptyList(), 0, target.id, -1,
                         carrierName, null, true, -1));
             }
-            // The Flash performs the spy alert check after selecting a new
-            // carrier. A triggered cash alert replaces that action with a spy
-            // mission, leaving the selected carrier unused.
+            // Source can fall back to a stocked spy target when the carrier
+            // selection is empty. A selected carrier only yields to a cash alert.
             SpyTarget spyTarget = findSpyTarget(state, attacker, random);
-            if (spyTarget != null && spyTarget.cashAlert) {
-                Decision spyAttack = planCashAlertSpyAttack(state, attacker,
-                        spyTarget, random);
+            if (spyTarget != null && (carrierName == null || spyTarget.cashAlert)) {
+                Decision spyAttack = planSpyAttack(state, attacker, spyTarget, random);
                 if (spyAttack != null) {
                     decisions.clear();
                     decisions.add(spyAttack);
@@ -1215,10 +1211,8 @@ public final class OpponentAI {
         return SPY_BUILDINGS[randomInclusive(random, 0, SPY_BUILDINGS.length - 1)];
     }
 
-    private static Decision planCashAlertSpyAttack(GameState state,
-                                                    GameState.PlayerState attacker,
-                                                    SpyTarget target,
-                                                    Random random) {
+    private static Decision planSpyAttack(GameState state, GameState.PlayerState attacker,
+                                          SpyTarget target, Random random) {
         GameState.PlayerState spyTarget = state.getPlayerState(target.playerId);
         GameState.WeaponState spy = attacker.getWeapons().get("spy" + target.spyLevel);
         if (spyTarget == null || spy == null) {
