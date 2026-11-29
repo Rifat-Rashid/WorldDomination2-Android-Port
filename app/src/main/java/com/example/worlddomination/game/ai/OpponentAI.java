@@ -1991,7 +1991,11 @@ public final class OpponentAI {
                 target = indexed;
             }
         }
-        if (target == null && !candidates.isEmpty()) {
+        if (target == null && candidates.isEmpty()) {
+            // Model.getTarget still calls Tools.randRange(0, -1). It draws
+            // once and indexes the empty candidate array at zero.
+            random.nextInt(1);
+        } else if (target == null) {
             target = candidates.get(randomInclusive(random, 0, candidates.size() - 1));
         }
         return target;
