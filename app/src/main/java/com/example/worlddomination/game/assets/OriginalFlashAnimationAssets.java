@@ -77,6 +77,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     public static final int RIVAL_CEASEFIRE_BADGE_SHAPE_ID = 3108;
     /** Full Flash upper HUD graphic containing the instruction well. */
     public static final int PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID = 4456;
+    /** Leaf of the original rival badge's active frame (3196 -> 3195 -> 3194). */
+    public static final int RIVAL_CONTAMINATION_BADGE_SHAPE_ID = 3194;
     private static final int[] DIPLOMACY_PORTRAIT_CORNERS = {3900, 3897, 3906, 3903};
     private static final int[] RIVAL_COLOR_STRIPS = {3060, 3062, 3066, 3068, 3058};
     static final int RIVAL_REGARD_MASK = 3104;
@@ -439,6 +441,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                     cachedShape));
             earlyShapeIds.add(RIVAL_CEASEFIRE_BADGE_SHAPE_ID);
             earlyShapeIds.add(PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
+            earlyShapeIds.add(RIVAL_CONTAMINATION_BADGE_SHAPE_ID);
             earlyShapeIds.removeAll(loadedPortraitIds);
             earlyUiPacker = new PixmapPacker(1024, 1024,
                     Pixmap.Format.RGBA8888, 2, true);
