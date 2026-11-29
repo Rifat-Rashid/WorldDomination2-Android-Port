@@ -4283,12 +4283,20 @@ public final class GameState {
 
     /** Assigns source action-building frames and the two per-player Flash positions. */
     private void assignActionBuildingSlots(List<ActionOrder> turnOrders) {
+        boolean[] shipPreparation = new boolean[players.length];
+        ActionOrder[] firstInitialVisit = new ActionOrder[players.length];
         for (ActionOrder order : turnOrders) {
             if (order.playerId < 0 || order.playerId >= players.length) {
                 continue;
             }
             WeaponState weapon = playerById(order.playerId).weapons.get(order.weaponName);
             order.actionBuildingFrameName = sourceActionBuildingFrame(order, weapon);
+            boolean blankShipVisit = isShipPreparation(order);
+            if (blankShipVisit) shipPreparation[order.playerId] = true;
+            if (order.actionBuildingFrameName != null && firstInitialVisit[order.playerId] == null
+                    && (blankShipVisit || sourceActionBuildingPriority(order) == 0)) {
+                firstInitialVisit[order.playerId] = order;
+            }
         }
 
         // Presenter.initBattle replaces a duplicate selected spy frame with the
@@ -4330,6 +4338,13 @@ public final class GameState {
                     || order.actionBuildingFrameName == null) {
                 continue;
             }
+            if (shipPreparation[order.playerId]) {
+                // The ship's dummy battle record visits an empty frame in the
+                // init queue. Later visits reuse slot two until the next turn.
+                order.actionBuildingSlot = order == firstInitialVisit[order.playerId]
+                        && !isShipPreparation(order) ? 1 : 2;
+                continue;
+            }
             Map<String, Integer> slots = slotsByPlayer[order.playerId];
             if (slots == null) {
                 slots = new LinkedHashMap<>();
@@ -4346,6 +4361,10 @@ public final class GameState {
                 order.actionBuildingSlot = slot;
             }
         }
+    }
+
+    private static boolean isShipPreparation(ActionOrder order) {
+        return order.prepareCarrier && "ship".equals(order.actionBuildingFrameName);
     }
 
     private static String sourceActionBuildingFrame(ActionOrder order, WeaponState weapon) {
