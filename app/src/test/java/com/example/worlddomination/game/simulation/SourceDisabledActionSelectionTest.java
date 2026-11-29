@@ -57,6 +57,16 @@ public final class SourceDisabledActionSelectionTest {
         assertEquals(messages, game.getMessages());
         assertTrue(game.acceptSelectedAction());
         assertSnapshot(game, probe.get("accepted"));
+
+        JsonValue fullQueue = capture.get("fullQueue");
+        assertSnapshot(game, fullQueue.get("before"));
+        messages = new ArrayList<>(game.getMessages());
+        game.selectAction(Action.RESEARCH);
+        assertSnapshot(game, fullQueue.get("after"));
+        assertEquals(messages, game.getMessages());
+
+        game.removeQueuedAction(1);
+        assertSnapshot(game, fullQueue.get("queuedProductionRemoved"));
     }
 
     private static void play(GameState game, JsonValue control) {

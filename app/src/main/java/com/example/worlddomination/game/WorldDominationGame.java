@@ -4770,7 +4770,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     return;
                 }
             }
-            if (game.isActionBioloaded(0, action)) return;
+            if (game.isActionBioloaded(0, action)
+                    || game.getQueuedActionCount() >= actionSlots.length) return;
             if (helpState.isOpen()) closeHelpSelection();
             if (!action.isPorted()) {
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
@@ -4850,6 +4851,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void activateEquipmentRow(float x, float y) {
+        if (game.getQueuedActionCount() >= actionSlots.length) return;
         for (int i = 0; i < equipmentRows.length; i++) {
             if (!isEquipmentHeading(i) && equipmentRows[i].contains(x, y)) {
                 String weapon = EQUIPMENT_WEAPON_NAMES[i];
