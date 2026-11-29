@@ -2942,6 +2942,8 @@ public final class GameState {
             }
             reserved = getSelectedResearchCostMillions();
         } else if (selectedAction == Action.PRODUCTION) {
+            // The authored footer requires a nonempty slider draft.
+            if (selectedProductionUsesSlider && selectedProductionPercentages.isEmpty()) return false;
             if (!selectedProductionPercentages.isEmpty()) {
                 for (Map.Entry<String, Integer> investment
                         : selectedProductionPercentages.entrySet()) {
