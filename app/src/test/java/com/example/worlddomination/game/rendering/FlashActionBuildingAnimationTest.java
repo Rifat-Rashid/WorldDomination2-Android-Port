@@ -57,6 +57,38 @@ public final class FlashActionBuildingAnimationTest {
     }
 
     @Test
+    public void factorySpyStartsItsRingAndSmokeDuringProductionReveal() {
+        GameState game = new GameState(1, 17L);
+        GameState.WeaponState spy = game.getHuman().getWeapons().get("spy1");
+        spy.active = true;
+        spy.inStock = 1;
+        game.selectAction(GameState.Action.ATTACK);
+        assertTrue(game.configureAttack(1, 0, "spy1"));
+        assertTrue(game.selectSpyBuilding("factory"));
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+
+        GameState.ActionBuildingEvent event = game.getLastTurnActionBuildings().stream()
+                .filter(building -> building.playerId == 0 && building.action == GameState.Action.ATTACK)
+                .findFirst().orElseThrow(AssertionError::new);
+        assertEquals("factory", event.frameName);
+        FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(event);
+        for (int tick = 0; tick < FlashActionBuildingAnimation.FADE_TICKS; tick++) {
+            animation.tick();
+        }
+        animation.revealAction(GameState.Action.ATTACK);
+        animation.tick();
+        assertEquals(0, animation.getNestedFrameIndex(5277, 30));
+        assertEquals(0, animation.getNestedFrameIndex(3996, 50));
+        animation.revealAction(GameState.Action.PRODUCTION);
+        animation.tick();
+        assertEquals(1, animation.getNestedFrameIndex(5277, 30));
+        assertEquals(1, animation.getNestedFrameIndex(3996, 50));
+    }
+
+    @Test
     public void reusingTheSameBuildingPreservesItsNestedClockAndRestartsOnlyTheFade() {
         GameState.ActionBuildingEvent event = eventFor(GameState.Action.RESOURCES);
         FlashActionBuildingAnimation previous = new FlashActionBuildingAnimation(event);

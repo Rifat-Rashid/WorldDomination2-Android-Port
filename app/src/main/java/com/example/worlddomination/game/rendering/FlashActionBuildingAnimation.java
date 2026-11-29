@@ -96,11 +96,10 @@ public final class FlashActionBuildingAnimation {
 
     /** Source play_AB_selectMC starts factory smoke when Production is announced. */
     public void revealAction(GameState.Action revealedAction) {
-        if (revealedAction == action) {
-            selectionFrame = 0;
-            selectionPlaying = true;
-        }
-        if (revealedAction == action && "factory".equals(frameName)) {
+        if (!SourceActionLabelMapping.selectsBuilding(frameName, revealedAction)) return;
+        selectionFrame = 0;
+        selectionPlaying = true;
+        if ("factory".equals(frameName)) {
             factorySmokePlaying = true;
         }
     }

@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.ui;
 
+import com.example.worlddomination.game.rendering.SourceActionLabelMapping;
 import com.example.worlddomination.game.simulation.GameState;
 import java.util.List;
 
@@ -12,11 +13,16 @@ public final class TurnActionDisplay {
 
     public void reveal(GameState.Action next, List<GameState.ActionBuildingEvent> buildings) {
         if (next == null) return;
-        action = next;
-        participatingPlayers = 0;
+        int players = 0;
         for (GameState.ActionBuildingEvent building : buildings) {
-            if (building.action == next) participatingPlayers |= 1 << building.playerId;
+            if (SourceActionLabelMapping.selectsBuilding(building.frameName, next)) {
+                players |= 1 << building.playerId;
+            }
         }
+        // No source curActionText callback leaves the previous caption alone.
+        if (players == 0) return;
+        action = next;
+        participatingPlayers = players;
         visible = true;
     }
 
