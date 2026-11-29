@@ -255,10 +255,11 @@ public final class OpponentAI {
             if (duplicateSuppressed[0] && scores.size() > 1) {
                 companion = scores.get(1);
             }
-            if (duplicateAttack && !duplicateSuppressed[0]
+            boolean rejectedUnpairedCompanion = duplicateAttack && !duplicateSuppressed[0]
                     && attackPlan.size() == 1
                     && attackPlan.get(0).action == GameState.Action.PREPARED_ATTACK
-                    && scores.size() > 1) {
+                    && !attackPlan.get(0).prepareCarrier;
+            if (rejectedUnpairedCompanion && scores.size() > 1) {
                 // A ready non-ship carrier may choose a random city for the
                 // prepared strike and stage a direct companion. The Flash
                 // rejects that companion when no city fits the combined
@@ -313,9 +314,10 @@ public final class OpponentAI {
                             && "ship".equals(firstOrder.weaponName);
                     Decision secondOrder = planRankedAction(state, player, companion,
                             random, 2, plannedWeaponUse);
-                    // A rejected duplicate resets the second slot. The source's
-                    // rejected reset already uses its initial attempt.
-                    if (secondOrder == null && !rejectedShipCompanion && !duplicateSuppressed[0]) {
+                    // A staged attack or reset rejected before the ranked action
+                    // already spent the second slot's initial attempt.
+                    if (secondOrder == null && !rejectedShipCompanion && !duplicateSuppressed[0]
+                            && !rejectedUnpairedCompanion && !rejectedPreparedCompanion) {
                         secondOrder = planRankedAction(state, player, companion,
                                 random, 2, plannedWeaponUse);
                     }
