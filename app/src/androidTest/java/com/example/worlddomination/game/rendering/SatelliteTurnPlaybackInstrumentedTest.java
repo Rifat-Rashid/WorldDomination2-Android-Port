@@ -35,6 +35,31 @@ import static org.junit.Assert.*;
 public final class SatelliteTurnPlaybackInstrumentedTest {
     private static final int LAST_TICK = 533;
 
+    @Test public void satelliteLaunchKeepsSecondSlotAndReleasesFirstForResources() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = prepareTurn28(true);
+            // Medium seed 0, source turn 27: factory at ab0_1 and space at ab0_2.
+            assertTrue(game.getLastTurnActionBuildings().stream().anyMatch(building ->
+                    building.playerId == 0 && building.slot == 2 && "space".equals(building.frameName)));
+            field("game").set(app, game);
+            ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
+            ((SourceBattleRecordClock) field("battleRecordClock").get(app)).reset();
+
+            invoke(app, "confirmTurnAndPreparePlayback");
+
+            assertEquals(28, game.getTurn());
+            BattlefieldDisplayState display = (BattlefieldDisplayState) field("battlefieldDisplay").get(app);
+            FlashActionBuildingAnimation resources = (FlashActionBuildingAnimation)
+                    display.actionBuilding(0, 1).getValue().owner;
+            FlashActionBuildingAnimation space = (FlashActionBuildingAnimation)
+                    display.actionBuilding(0, 2).getValue().owner;
+            assertNotNull(resources);
+            assertNotNull(space);
+            assertEquals("resources", resources.frameName);
+            assertEquals("space", space.frameName);
+        });
+    }
+
     @Test public void satelliteAndConcurrentChinookKeepSourceOrderThroughCleanup()
             throws Exception {
         Observation[] source = readSource();
@@ -59,7 +84,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
                     while (!assets.update() && System.nanoTime() < deadline) Thread.sleep(5);
                     assertTrue("Authored battle assets ready", assets.isLoaded());
 
-                    GameState game = prepareTurn28();
+                    GameState game = prepareTurn28(false);
                     field("game").set(app, game);
                     ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
                     ((SourceBattleRecordClock) field("battleRecordClock").get(app)).reset();
@@ -234,7 +259,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
         }
     }
 
-    private static GameState prepareTurn28() {
+    private static GameState prepareTurn28(boolean prepareWithFactory) {
         GameSetup setup = new GameSetup(0L);
         assertTrue(setup.toggleOpponent(0));
         assertTrue(setup.toggleOpponent(1));
@@ -262,10 +287,15 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
             game.confirmTurn();
         }
         rejected += rejectPending(game);
+        if (prepareWithFactory) {
+            game.selectAction(GameState.Action.PRODUCTION);
+            assertTrue(game.configureProductionSlider("soldier", 100));
+            assertTrue(game.acceptSelectedAction());
+        }
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedCarrier("space"));
         assertTrue(game.acceptSelectedAction());
-        resources(game);
+        if (!prepareWithFactory) resources(game);
         game.confirmTurn();
         assertEquals(27, game.getTurn());
         rejected += rejectPending(game);
