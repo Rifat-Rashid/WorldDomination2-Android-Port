@@ -1021,6 +1021,7 @@ public final class SourceActionMenusInstrumentedTest {
 
                 tap(app, footer[0]);
                 assertTrue(field("modalOpen").getBoolean(app));
+                capture(app, "source-spy-readiness-warning.png");
                 tap(app, map);
                 assertFalse(field("modalOpen").getBoolean(app));
                 assertTrue(played.isEmpty());
