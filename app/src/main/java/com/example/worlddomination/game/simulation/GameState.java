@@ -1811,6 +1811,12 @@ public final class GameState {
         return action != null && playerById(playerId).bioloadedActions.contains(action);
     }
 
+    /** The source HUD compares the literal hazard name to the button's action name. */
+    public boolean isHumanActionControlBioloaded(Action action) {
+        // The hazard records "technology", but the Technology button is named "research".
+        return action != Action.RESEARCH && isActionBioloaded(0, action);
+    }
+
     public Action getSelectedAction() {
         return selectedAction;
     }
@@ -1880,7 +1886,7 @@ public final class GameState {
             cancelSelection();
             return;
         }
-        if (isActionBioloaded(0, action)) {
+        if (isHumanActionControlBioloaded(action)) {
             selectedAction = null;
             selectedActionTargetConfirmed = false;
             addMessage(action.label + " is unavailable due to biological contamination.");
@@ -2924,7 +2930,7 @@ public final class GameState {
         if (selectedAction == null || queuedActions.size() >= MAX_TURN_ACTIONS) {
             return false;
         }
-        if (isActionBioloaded(0, selectedAction)) {
+        if (isHumanActionControlBioloaded(selectedAction)) {
             addMessage(selectedAction.label + " is unavailable due to biological contamination.");
             return false;
         }

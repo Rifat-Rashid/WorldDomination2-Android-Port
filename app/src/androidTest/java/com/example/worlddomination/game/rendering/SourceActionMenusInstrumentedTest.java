@@ -28,6 +28,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,6 +37,36 @@ import static org.junit.Assert.*;
 /** Runs original menu controls through the real phone viewport and touch dispatcher. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceActionMenusInstrumentedTest {
+    @Test @SuppressWarnings("unchecked")
+    public void technologyControlAcceptsResearchWithCanonicalTechnologyHazard() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            Field lockField = GameState.PlayerState.class.getDeclaredField("bioloadedActions");
+            lockField.setAccessible(true);
+            Set<GameState.Action> hazards = (Set<GameState.Action>) lockField.get(state.getHuman());
+            hazards.add(GameState.Action.RESEARCH);
+            hazards.add(GameState.Action.RESOURCES);
+            int budget = state.getTurnMoneyMillions();
+
+            begin(app, GameState.Action.RESEARCH);
+            assertTrue(field("modalOpen").getBoolean(app));
+            render(app);
+            Rectangle[] cards = (Rectangle[]) field("technologyCards").get(app);
+            String[] choices = (String[]) field("researchChoiceByCard").get(app);
+            int soldierCard = Arrays.asList(choices).indexOf("soldier2");
+            assertTrue("The soldier upgrade is visible", soldierCard >= 0);
+            tap(app, cards[soldierCard]);
+            assertEquals("soldier2", state.getSelectedTechnology());
+            tap(app, (Rectangle) field("technologyAccept").get(app));
+
+            assertEquals(GameState.Action.RESEARCH, state.getQueuedAction(0));
+            assertEquals(budget - 10, state.getTurnMoneyMillions());
+            assertTrue(state.isActionBioloaded(0, GameState.Action.RESEARCH));
+            assertFalse(state.isHumanActionControlBioloaded(GameState.Action.RESEARCH));
+            assertTrue(state.isHumanActionControlBioloaded(GameState.Action.RESOURCES));
+        });
+    }
+
     @Test public void allNinePhoneNavigationRowsOpenTheirSourceViews() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameSetup setup = new GameSetup(0L);

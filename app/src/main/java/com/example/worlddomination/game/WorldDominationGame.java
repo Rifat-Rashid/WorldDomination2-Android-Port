@@ -2682,7 +2682,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             font.setColor(ACTIONS[i].isPorted() ? Color.WHITE : DISABLED_TEXT);
             drawCentered(ACTIONS[i].label.toUpperCase(), row.x + row.width / 2f,
                     row.y + row.height / 2f + 4f, 10f);
-            if (game.isActionBioloaded(0, ACTIONS[i])) {
+            if (game.isHumanActionControlBioloaded(ACTIONS[i])) {
                 float markerY = row.y + row.height / 2f;
                 drawBioloadMarker(row.x + 11f, markerY, 14f, 12f);
                 drawBioloadMarker(row.x + row.width - 11f, markerY, 14f, 12f);
@@ -4729,7 +4729,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 }
             }
             if (game.getQueuedActionCount() == actionSlots.length
-                    || game.isActionBioloaded(0, diplomacy)) {
+                    || game.isHumanActionControlBioloaded(diplomacy)) {
                 return;
             }
             if (helpState.isOpen()) closeHelpSelection();
