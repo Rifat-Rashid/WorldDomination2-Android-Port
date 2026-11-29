@@ -651,9 +651,9 @@ public final class OpponentAI {
         throw new IllegalArgumentException("Action is not scored: " + action);
     }
 
-    /** The reference caps the research time contribution at 60 turns. */
+    /** Model.calcPoints uses the full turn number after computing an unused cap. */
     static double researchTurnRatio(int turn, int technologyCount) {
-        return Math.min(60, turn) / (double) Math.max(1, technologyCount) * 9;
+        return turn / (double) Math.max(1, technologyCount) * 9;
     }
 
     static double baseAttackScore(GameState state, GameState.PlayerState player) {
