@@ -3,6 +3,7 @@ package com.example.worlddomination.game.simulation;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -197,6 +198,41 @@ public final class BiologicalBattleModelTest {
                 city.bioloadInBattle);
         assertFalse(game.getBattlePresentationCity(1, 2).bioloaded);
         assertTrue(game.getBattlePresentationCity(1, 2).bioloadInBattle);
+    }
+
+    @Test
+    public void defeatedNationRetainsItsContaminationOnTheNextTurn() {
+        GameState game = new GameState(1, 207L, false);
+        GameState.PlayerState target = game.getPlayerState(1);
+        prepareRocket(game);
+        for (CityState city : target.getCities()) {
+            city.populationMillions = city.index == 2 ? 1 : 0;
+        }
+        target.populationMillions = 1;
+
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedLaunch(1, 2, "bioload1"));
+        assertTrue(game.acceptSelectedAction());
+        resources(game);
+        game.confirmTurn();
+
+        assertFalse(target.alive);
+        assertTrue(target.isBioloaded());
+        Set<GameState.Action> disabledActions = Set.copyOf(target.getBioloadedActions());
+        assertFalse(disabledActions.isEmpty());
+        GameState.WeaponState disabled = target.getWeapons().values().stream()
+                .filter(weapon -> weapon.bioloaded).findFirst().orElseThrow();
+        assertFalse(disabled.active);
+
+        resources(game);
+        resources(game);
+        game.confirmTurn();
+
+        assertEquals(3, game.getTurn());
+        assertTrue(target.isBioloaded());
+        assertEquals(disabledActions, target.getBioloadedActions());
+        assertTrue(disabled.bioloaded);
+        assertFalse(disabled.active);
     }
 
     @Test

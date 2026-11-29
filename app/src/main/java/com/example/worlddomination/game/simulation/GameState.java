@@ -4882,9 +4882,12 @@ public final class GameState {
         }
     }
 
-    /** The source clears last turn's temporary action/weapon contamination before resolving. */
+    /** Sub_presenter.turnResults clears last turn's contamination on active players. */
     private void clearPreviousBiologicalEffects() {
         for (PlayerState player : players) {
+            if (!player.alive) {
+                continue;
+            }
             player.bioloadedActions.clear();
             player.bioloaded = false;
             for (WeaponState weapon : player.weapons.values()) {
