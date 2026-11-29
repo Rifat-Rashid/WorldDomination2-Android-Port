@@ -1,0 +1,31 @@
+{
+  "referenceSwfSha256": "fe60c4d8793a23e7ddd59ddcb406b5471540e28d64f7552d17308fbb269e6fe1",
+  "callbacks": {
+    "empty-first": [
+      "interface_openactiondevice.wav"
+    ],
+    "empty-while-drafting": [],
+    "accept-skip": [
+      "interface_Accept action bleep.wav"
+    ],
+    "remove-by-tube": [
+      "interface_openactiondevice.wav"
+    ],
+    "remove-by-left-panel": [
+      "interface_Switch Action selection2.wav",
+      "interface_openactiondevice.wav"
+    ]
+  },
+  "closing": {
+    "frame": 9,
+    "sounds": [
+      "interface_closeactiondevice.wav"
+    ]
+  },
+  "opening": {
+    "frame": 2,
+    "sounds": [
+      "interface_openactiondevice.wav"
+    ]
+  }
+}
