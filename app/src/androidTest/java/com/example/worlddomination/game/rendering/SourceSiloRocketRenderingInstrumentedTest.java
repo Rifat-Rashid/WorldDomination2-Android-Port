@@ -314,13 +314,7 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
         float[] xx={ox,ox,ox+r.getRegionWidth(),ox+r.getRegionWidth()};
         float[] yy={oy+r.getRegionHeight(),oy,oy,oy+r.getRegionHeight()};
         if (placePattern && (shape == 792 || shape == 794)) {
-            // Independent SVG image-corner projection in the symbol's local space.
-            // BL/TL/TR/BR of the 24x142 fills at (-22.05, 5.45), after the tint's
-            // own symbol placement, map to BR/BL/TL/TR of the horizontal path.
-            float east = -22.05f + 142f * 0.4583f;
-            float north = 5.45f - 24f * 0.4583f;
-            xx = new float[]{east, -22.05f, -22.05f, east};
-            yy = new float[]{5.45f, 5.45f, north, north};
+            bitmapFillCorners(xx, yy);
             px = py = 0f;
         }
         float[] v=new float[20];
@@ -337,6 +331,17 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
         }
         b.draw(r.getTexture(),v,0,20);
     }
+    /** Independent projection of the source SVG's 24x142 image corners. */
+    static void bitmapFillCorners(float[] x, float[] y) {
+        // The body and nested tint have the same final pattern registration.
+        float east = -22.05f + 142f * 0.4583f;
+        float north = 5.45f - 24f * 0.4583f;
+        x[0] = x[3] = east;
+        x[1] = x[2] = -22.05f;
+        y[0] = y[1] = 5.45f;
+        y[2] = y[3] = north;
+    }
+
     private static byte[] render(FrameBuffer f, SpriteBatch b, int w, int h, Draw draw) throws Exception {
         return render(f, b, w, h, false, draw);
     }
