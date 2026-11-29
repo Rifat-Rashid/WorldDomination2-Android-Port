@@ -64,13 +64,13 @@ public final class GameStateCombatEventTest {
 
         List<GameState.ActionBuildingEvent> buildings = state.getLastTurnActionBuildings();
         assertEquals(2, buildings.size());
-        assertEquals(GameState.Action.ATTACK, buildings.get(0).action);
-        assertEquals(0, buildings.get(0).playerId);
+        assertEquals(GameState.Action.RESOURCES, buildings.get(0).action);
         assertEquals(1, buildings.get(0).slot);
-        assertEquals("tech", buildings.get(0).frameName);
-        assertEquals(state.getHuman().getReligionCode(), buildings.get(0).religionCode);
-        assertEquals(GameState.Action.RESOURCES, buildings.get(1).action);
+        assertEquals(GameState.Action.ATTACK, buildings.get(1).action);
+        assertEquals(0, buildings.get(1).playerId);
         assertEquals(2, buildings.get(1).slot);
+        assertEquals("tech", buildings.get(1).frameName);
+        assertEquals(state.getHuman().getReligionCode(), buildings.get(1).religionCode);
 
         queueResources(state);
         state.selectAction(GameState.Action.MASS_MEDIA);
@@ -100,9 +100,11 @@ public final class GameStateCombatEventTest {
         state.confirmTurn();
 
         List<GameState.ActionBuildingEvent> buildings = state.getLastTurnActionBuildings();
-        assertEquals(GameState.Action.ATTACK, buildings.get(0).action);
+        assertEquals(GameState.Action.RESOURCES, buildings.get(0).action);
         assertEquals(1, buildings.get(0).slot);
-        assertEquals("spyCenter", buildings.get(0).frameName);
+        assertEquals(GameState.Action.ATTACK, buildings.get(1).action);
+        assertEquals(2, buildings.get(1).slot);
+        assertEquals("spyCenter", buildings.get(1).frameName);
     }
 
     @Test
@@ -125,10 +127,11 @@ public final class GameStateCombatEventTest {
 
         List<GameState.ActionBuildingEvent> buildings = state.getLastTurnActionBuildings();
         assertEquals(2, buildings.size());
-        assertEquals(GameState.Action.ATTACK, buildings.get(0).action);
-        assertEquals("spyCenter", buildings.get(0).frameName);
+        assertEquals(GameState.Action.PREPARED_ATTACK, buildings.get(0).action);
+        assertEquals("silo", buildings.get(0).frameName);
         assertEquals(1, buildings.get(0).slot);
-        assertEquals("silo", buildings.get(1).frameName);
+        assertEquals(GameState.Action.ATTACK, buildings.get(1).action);
+        assertEquals("spyCenter", buildings.get(1).frameName);
         assertEquals(2, buildings.get(1).slot);
     }
 
