@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.viewport.Viewport;
@@ -24,6 +25,7 @@ import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Set;
@@ -322,6 +324,101 @@ public final class SourceActionMenusInstrumentedTest {
             assertTrue("Source phone action navigation timed out", done.await(90, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Source phone action navigation", failure.get());
         }
+    }
+
+    @Test public void stockShortcutsRetargetQueuedSoldierAndLastPayload() throws Exception {
+        JsonValue source;
+        try (InputStream fixture = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-stock-shortcut-reselection.json")) {
+            source = new JsonReader().parse(fixture);
+        }
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            retargetFromStock(app, source.get("direct"), GameState.Action.ATTACK, "soldier1");
+            JsonValue prepared = source.get("prepared");
+            retargetFromStock(app, prepared, GameState.Action.PREPARED_ATTACK, prepared.getString("weapon"));
+        });
+    }
+
+    private static void retargetFromStock(WorldDominationGame app, JsonValue trace,
+                                          GameState.Action action, String stockName) throws Exception {
+        GameSetup setup = new GameSetup(trace.getLong("seed"));
+        setup.setDifficulty(trace.getInt("difficulty"));
+        for (JsonValue leader : trace.get("opponents")) assertTrue(setup.toggleOpponent(leader.asInt()));
+        GameState state = new GameState(setup);
+        state.selectAction(GameState.Action.PRODUCTION);
+        boolean prepared = action == GameState.Action.PREPARED_ATTACK;
+        if (prepared) {
+            int allocation = trace.getInt("allocation");
+            assertTrue(state.configureProductionSlider("warhead", allocation));
+            assertTrue(state.configureProductionSlider("rockets", allocation));
+        } else {
+            assertTrue(state.configureProductionSlider("soldier", 100));
+        }
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+        if (prepared) {
+            rejectStockTraceOffers(state, trace.get("priorOffers"));
+            state.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(state.configurePreparedCarrier("rocket1"));
+            assertTrue(state.acceptSelectedAction());
+            state.selectAction(GameState.Action.RESOURCES);
+            assertTrue(state.acceptSelectedAction());
+            state.confirmTurn();
+        }
+        rejectStockTraceOffers(state, trace.get("offers"));
+        Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+        activate.setAccessible(true);
+        activate.invoke(app, state);
+        assertStockTrace(app, state, trace.get("initial"), stockName, null, null);
+
+        int target = trace.getInt("target");
+        int firstCity = trace.get("cities").getInt(0);
+        equipment(app, stockName);
+        cityTap(app, target, firstCity);
+        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+        assertStockTrace(app, state, trace.get("first"), stockName, null, action);
+        assertEquals(target, state.getQueuedTargetPlayer(0));
+        assertEquals(firstCity, state.getQueuedTargetCity(0));
+
+        equipment(app, stockName);
+        assertStockTrace(app, state, trace.get("reselected"), stockName, action, null);
+        assertEquals(stockName, menu(app).getSelectedEquipment());
+        assertEquals(-1, state.getSelectedMapCityIndex());
+        assertFalse(state.hasSelectedActionCityTarget());
+        assertFalse(menu(app).isAcceptVisible());
+        if (prepared) assertEquals("rocket1", state.getPreparedCarrierName(0));
+
+        int newCity = trace.get("cities").getInt(1);
+        cityTap(app, target, newCity);
+        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+        assertStockTrace(app, state, trace.get("replaced"), stockName, null, action);
+        assertEquals(target, state.getQueuedTargetPlayer(0));
+        assertEquals(newCity, state.getQueuedTargetCity(0));
+    }
+
+    private static void rejectStockTraceOffers(GameState state, JsonValue offers) {
+        for (JsonValue offer : offers) {
+            GameState.DiplomacyProposal proposal = state.getPendingHumanDiplomacyProposal();
+            assertNotNull(proposal);
+            assertEquals(offer.getInt("leader"), proposal.proposerId);
+            assertEquals(offer.getInt("option"), proposal.optionIndex);
+            assertTrue(state.respondToDiplomacyProposal(false));
+        }
+        assertNull(state.getPendingHumanDiplomacyProposal());
+    }
+
+    private static void assertStockTrace(WorldDominationGame app, GameState state, JsonValue frame,
+                                         String equipment, GameState.Action draft, GameState.Action firstSlot)
+            throws Exception {
+        assertEquals(frame.name, draft, state.getSelectedAction());
+        assertEquals(frame.name, firstSlot, state.getQueuedAction(0));
+        assertNull(frame.name, state.getQueuedAction(1));
+        assertEquals(frame.name, frame.getInt("funds"), state.getHuman().moneyMillions);
+        assertEquals(frame.name, frame.getInt("inStock"), state.getWeaponStock(0, equipment));
+        assertEquals(frame.name, frame.getInt("displayStock"), menu(app).availableStock(state, equipment));
+        assertEquals(frame.name, frame.getDouble("rng"), state.createPresentationRandomCopy().nextDouble(), 0d);
     }
 
     @Test public void originalMenusSelectTargetsEquipmentAndQueueAllFiveActions() throws Exception {

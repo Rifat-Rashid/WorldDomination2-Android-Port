@@ -73,6 +73,25 @@ public final class SourceEquipmentFlowParityTest {
         begin(GameState.Action.RESOURCES);
         assertNull(SourceActionMenuState.actionForEquipment(game, "soldier1"));
     }
+    @Test public void idlePreparedShortcutCanReopenItsReservedLastPayload() {
+        stock("rocket1", 1);
+        stock("warhead1", 1);
+        begin(GameState.Action.PREPARED_ATTACK);
+        assertTrue(menu.chooseEquipment(game, "rocket1"));
+        assertTrue(menu.accept(game));
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        assertEquals("rocket1", game.getPreparedCarrierName(0));
+
+        begin(GameState.Action.PREPARED_ATTACK);
+        assertTrue(menu.chooseEquipment(game, "warhead1"));
+        assertTrue(menu.chooseCity(game, 1, 0));
+        assertTrue(menu.accept(game));
+        assertEquals(0, game.getAvailableWeaponStock(0, "warhead1"));
+        assertEquals(GameState.Action.PREPARED_ATTACK,
+                SourceActionMenuState.actionForEquipment(game, "warhead1"));
+    }
     @Test public void lastSelectedUnitCannotBeToggledOffAsAnAdditionalAvailableUnit() {
         stock("soldier1", 1); begin(GameState.Action.ATTACK);
         assertTrue(menu.chooseEquipment(game, "soldier1")); assertTrue(menu.chooseCity(game, 1, 0));

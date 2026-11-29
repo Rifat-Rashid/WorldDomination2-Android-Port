@@ -2406,6 +2406,14 @@ public final class GameState {
         return Collections.unmodifiableList(available);
     }
 
+    /** Whether this stock routes to Prepared Attack, before releasing an older order. */
+    public boolean isPreparedAttackEquipmentChoice(String weaponName) {
+        PlayerState human = getHuman();
+        WeaponState weapon = human.weapons.get(weaponName);
+        return human.preparedCarrierName == null ? isCarrier(weapon)
+                : isCompatiblePayload(human.weapons.get(human.preparedCarrierName), weapon);
+    }
+
     /** Human stock selection permits preparing a carrier before acquiring its payload. */
     public List<String> getAvailablePreparedCarrierStock(int playerId) {
         PlayerState player = playerById(playerId);

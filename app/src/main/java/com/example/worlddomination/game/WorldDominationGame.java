@@ -4856,7 +4856,18 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (!isEquipmentHeading(i) && equipmentRows[i].contains(x, y)) {
                 String weapon = EQUIPMENT_WEAPON_NAMES[i];
                 GameState.Action automatic = SourceActionMenuState.actionForEquipment(game, weapon);
+                int repeatedStockCues = 0;
                 if (automatic != null) {
+                    // The source stock callback runs again after opening its action menu.
+                    repeatedStockCues++;
+                    for (int slot = 0; slot < actionSlots.length; slot++) {
+                        if (game.getQueuedAction(slot) == automatic) {
+                            audio.play(OriginalAudio.Cue.ACTION_SWITCH_OFF);
+                            activateActionSlot(slot);
+                            repeatedStockCues++;
+                            break;
+                        }
+                    }
                     game.selectAction(automatic);
                     sourceActionMenu.begin(game);
                     sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
@@ -4872,6 +4883,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         String selected = sourceActionMenu.getSelectedEquipment();
                         selectedEquipment = selected == null ? "" : selected;
                         if (selected != null) audio.play(OriginalAudio.Cue.STOCK_SELECT);
+                    }
+                    for (int cue = 0; cue < repeatedStockCues; cue++) {
+                        audio.play(OriginalAudio.Cue.STOCK_SELECT);
                     }
                     if (!modalOpen && sourceActionMenu.getError() != null) {
                         setActionDetailsOpen(true);
