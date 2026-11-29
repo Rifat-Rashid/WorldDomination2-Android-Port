@@ -93,18 +93,19 @@ public final class SourceActionInstructionsInstrumentedTest {
                     assertEquals("propaganda2", menu(app).getKey());
                     tap(app, cancel);
                     assertNull(state.getSelectedAction());
-                    advance(app, 10);
+                    advance(app, 108);
+                    byte[] cleanOwnCityStrip = readInstructionStrip(app);
                     city(app, 0, 0); // Source citySelect warns even with no action selected.
                     assertNull(state.getSelectedAction());
                     assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 108);
-                    assertIdleWarningPixels(app, "Own-city warning must use the portrait strip", true);
+                    assertIdleWarningPixels(app, cleanOwnCityStrip, "Own-city warning must use the portrait strip");
                     capture(app, "source-idle-own-city-warning.png");
                     advance(app, 107);
                     assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 1);
-                    assertIdleWarningPixels(app, "Warning remains until the last source tick", true);
+                    assertIdleWarningPixels(app, cleanOwnCityStrip, "Warning remains until the last source tick");
                     advance(app, 1);
                     assertNull(instruction.getText());
-                    assertIdleWarningPixels(app, "Warning clears on tick 108", false);
+                    assertArrayEquals("Warning clears on tick 108", cleanOwnCityStrip, readInstructionStrip(app));
 
                     assertTrue("Fixture accepts source cease-fire proposal",
                             state.submitDiplomacyProposal(1, 0, 0));
@@ -117,11 +118,11 @@ public final class SourceActionInstructionsInstrumentedTest {
                     assertTrue(state.acceptSelectedAction());
                     state.confirmTurn();
                     assertTrue(state.getHuman().hasCeasefireWith(1));
-                    render(app);
+                    byte[] cleanCeasefireStrip = readInstructionStrip(app);
                     city(app, 1, 0);
                     assertNull(state.getSelectedAction());
                     assertPrompt(instruction, SourceActionInstruction.CEASEFIRE, 108);
-                    assertIdleWarningPixels(app, "Ceasefire warning must use the portrait strip", true);
+                    assertIdleWarningPixels(app, cleanCeasefireStrip, "Ceasefire warning must use the portrait strip");
                     capture(app, "source-idle-ceasefire-warning.png");
                     navigation(app, GameState.Action.PROPAGANDA);
                     assertPrompt(instruction, SourceActionInstruction.SELECT_CITY, 108);
@@ -204,8 +205,7 @@ public final class SourceActionInstructionsInstrumentedTest {
         }
     }
 
-    private static void assertIdleWarningPixels(WorldDominationGame app, String description,
-                                                boolean expected) throws Exception {
+    private static byte[] readInstructionStrip(WorldDominationGame app) throws Exception {
         render(app);
         Rectangle strip = (Rectangle) field("portraitStrip").get(app);
         Viewport viewport = (Viewport) field("viewport").get(app);
@@ -214,26 +214,32 @@ public final class SourceActionInstructionsInstrumentedTest {
                 strip.y + strip.height - 1f));
         int x = Math.round(start.x);
         int y = Math.round(start.y);
-        byte[] rgba = ScreenUtils.getFrameBufferPixels(x, y, Math.round(end.x) - x,
+        return ScreenUtils.getFrameBufferPixels(x, y, Math.round(end.x) - x,
                 Math.round(end.y) - y, false);
+    }
+
+    private static void assertIdleWarningPixels(WorldDominationGame app, byte[] before,
+                                                String description) throws Exception {
+        byte[] rgba = readInstructionStrip(app);
+        assertEquals(before.length, rgba.length);
         int warningPixels = 0;
-        int closestToSourceTint = Integer.MAX_VALUE;
         for (int offset = 0; offset < rgba.length; offset += 4) {
-            int red = rgba[offset] & 255;
-            int green = rgba[offset + 1] & 255;
-            int blue = rgba[offset + 2] & 255;
-            if (red >= 145 && green >= red / 5 && green <= red / 2 && blue <= red / 5) {
-                warningPixels++;
-                closestToSourceTint = Math.min(closestToSourceTint,
-                        Math.abs(red - 255) + Math.abs(green - 63) + Math.abs(blue - 6));
-            }
+            int previousRed = before[offset] & 255;
+            int redGain = (rgba[offset] & 255) - previousRed;
+            if (redGain < 16) continue;
+            // At the 640 x 320 CI resolution the glyphs are mostly antialiased.
+            // Recover coverage from the red channel, then check the other channels
+            // against the original #ff3f06 blended over the actual clean strip.
+            float coverage = redGain / (255f - previousRed);
+            int previousGreen = before[offset + 1] & 255;
+            int previousBlue = before[offset + 2] & 255;
+            float green = previousGreen + (63 - previousGreen) * coverage;
+            float blue = previousBlue + (6 - previousBlue) * coverage;
+            float deviation = Math.abs((rgba[offset + 1] & 255) - green)
+                    + Math.abs((rgba[offset + 2] & 255) - blue);
+            if (deviation <= 12f) warningPixels++;
         }
-        if (expected) {
-            assertTrue(description + " (" + warningPixels + " pixels)", warningPixels >= 20);
-            assertTrue("The warning uses the original orange tint", closestToSourceTint <= 55);
-        } else {
-            assertEquals(description, 0, warningPixels);
-        }
+        assertTrue(description + " (" + warningPixels + " pixels)", warningPixels >= 20);
     }
 
     private static void assertOriginalStrip(WorldDominationGame app) throws Exception {
@@ -248,7 +254,9 @@ public final class SourceActionInstructionsInstrumentedTest {
         int[][] source = {{84, 106, 104}, {54, 62, 65}, {14, 16, 15}};
         for (int row = 0; row < relativeRows.length; row++) {
             Vector2 at = viewport.project(new Vector2(x, y + (.5f - relativeRows[row]) * height));
-            byte[] color = ScreenUtils.getFrameBufferPixels(Math.round(at.x), Math.round(at.y),
+            // The projected point lies inside a pixel whose center is at index + 0.5.
+            // Rounding the index can step outside this thin strip on small displays.
+            byte[] color = ScreenUtils.getFrameBufferPixels((int) Math.floor(at.x), (int) Math.floor(at.y),
                     1, 1, false);
             int deviation = 0;
             for (int channel = 0; channel < 3; channel++) {
