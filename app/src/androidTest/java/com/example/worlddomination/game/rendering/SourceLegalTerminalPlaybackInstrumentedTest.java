@@ -451,7 +451,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
         field("skipNextFrameDelta").setBoolean(app, true); app.render();
         assertEquals("No GL errors", GL20.GL_NO_ERROR, Gdx.gl.glGetError());
     }
-    private static void cleanFailedDrawing(WorldDominationGame app, Throwable first) {
+    static void cleanFailedDrawing(WorldDominationGame app, Throwable first) {
         try {
             SpriteBatch batch = (SpriteBatch) value(app, "batch");
             if (batch != null && batch.isDrawing()) batch.end();
