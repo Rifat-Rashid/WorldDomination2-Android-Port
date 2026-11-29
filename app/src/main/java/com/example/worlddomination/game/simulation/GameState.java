@@ -1881,9 +1881,7 @@ public final class GameState {
             return;
         }
         if (isActionBioloaded(0, action)) {
-            selectedAction = null;
-            selectedActionTargetConfirmed = false;
-            addMessage(action.label + " is unavailable due to biological contamination.");
+            // The source locks this button without canceling the current action.
             return;
         }
         if (selectedAction == action) {

@@ -25,6 +25,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
+import java.util.Set;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
@@ -36,6 +37,42 @@ import static org.junit.Assert.*;
 /** Runs original menu controls through the real phone viewport and touch dispatcher. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceActionMenusInstrumentedTest {
+    @Test @SuppressWarnings("unchecked")
+    public void disabledResourcesTapKeepsProductionOpenAndAcceptable() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            Field disabled = GameState.PlayerState.class.getDeclaredField("bioloadedActions");
+            disabled.setAccessible(true);
+            ((Set<GameState.Action>) disabled.get(state.getHuman())).add(GameState.Action.RESOURCES);
+            state.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue(state.acceptSelectedAction());
+            int funds = state.getTurnMoneyMillions();
+
+            begin(app, GameState.Action.PRODUCTION);
+            Rectangle[] sliders = (Rectangle[]) field("productionSliderHitTargets").get(app);
+            tap(app, sliders[5]); // Soldier slider.
+            int investment = state.getProductionPercent("soldier");
+            assertTrue("An investment was selected by touch", investment > 0);
+            int reservedBudget = state.getSelectedProductionTotalBudgetMillions();
+
+            Rectangle resources = ((Rectangle[]) field("navRows").get(app))[GameState.Action.RESOURCES.ordinal()];
+            Rectangle navigation = (Rectangle) field("navViewport").get(app);
+            assertTrue(navigation.contains(resources.x + resources.width / 2f,
+                    resources.y + resources.height / 2f));
+            tap(app, resources);
+            assertTrue("Keep the production dialog open", field("modalOpen").getBoolean(app));
+            assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
+            assertEquals(investment, state.getProductionPercent("soldier"));
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
+            assertEquals(funds, state.getTurnMoneyMillions());
+
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            assertEquals(GameState.Action.PRODUCTION, state.getQueuedAction(1));
+            assertFalse(field("modalOpen").getBoolean(app));
+            assertEquals(funds - reservedBudget, state.getTurnMoneyMillions());
+        });
+    }
+
     @Test public void allNinePhoneNavigationRowsOpenTheirSourceViews() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameSetup setup = new GameSetup(0L);
