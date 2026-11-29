@@ -4826,7 +4826,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 game.cancelSelection();
                 selectedEquipment = "";
                 modalOpen = false;
-                audio.play(OriginalAudio.Cue.ACTION_CLOSE);
             } else {
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 game.selectAction(action);
@@ -4846,9 +4845,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     selectedEquipment = "";
                 }
                 modalOpen = ActionScreenLayout.opensCenterDialog(game.getSelectedAction());
-                if (modalOpen) {
-                    audio.play(OriginalAudio.Cue.ACTION_OPEN);
-                }
             }
             return;
         }

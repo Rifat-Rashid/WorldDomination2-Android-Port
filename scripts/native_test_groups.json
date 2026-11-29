@@ -406,6 +406,10 @@
       "authoredCancelPlaysCueInDetailsMapAndPreparedPrompt"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "navigationRowsPlaySourceSwitchCues"
+    ],
+    [
       "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
       "modalAnswersWaitForNextTurnWhileDemandReservesMoney"
     ],
