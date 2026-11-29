@@ -97,7 +97,7 @@ class ReportCheckoutTest(unittest.TestCase):
         tasks = re.findall(r'(?m)^            task: (.+)$', self.matrix)
         self.assertEqual(229, len(tasks))
         filters = [pattern for task in tasks for pattern in selectors(task.strip().strip("'"))]
-        self.assertEqual(483, len(filters))
+        self.assertEqual(484, len(filters))
         information_panel = 'com.example.worlddomination.game.ui.InformationPanelTextTest'
         self.assertEqual(1, filters.count(information_panel))
         task = next(task for task in tasks if information_panel in task)

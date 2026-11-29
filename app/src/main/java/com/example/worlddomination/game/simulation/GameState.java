@@ -4364,17 +4364,18 @@ public final class GameState {
      * spawned-building queues. Keep the corresponding order here so per-player
      * slot assignment does not depend on the order in which the player tapped.
      */
-    private static List<ActionOrder> sourceActionBuildingOrder(List<ActionOrder> turnOrders) {
+    private List<ActionOrder> sourceActionBuildingOrder(List<ActionOrder> turnOrders) {
         List<ActionOrder> ordered = new ArrayList<>(turnOrders);
         Collections.sort(ordered, (left, right) -> Integer.compare(
                 sourceActionBuildingPriority(left), sourceActionBuildingPriority(right)));
         return ordered;
     }
 
-    private static int sourceActionBuildingPriority(ActionOrder order) {
+    private int sourceActionBuildingPriority(ActionOrder order) {
         switch (order.action) {
             case ATTACK:
-                return 0;
+                // Spy previews come from spawned records after Resources and Media.
+                return isSpyWeapon(order) ? 9 : 0;
             case PREPARED_ATTACK:
                 // Battle appends preparation records before the other last
                 // buildings. Presenter previews that queue in reverse order.
