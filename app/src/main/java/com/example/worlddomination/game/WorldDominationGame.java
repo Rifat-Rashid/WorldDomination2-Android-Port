@@ -4765,6 +4765,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             sourceActionMenu.clearEconomyWarning();
             for (int slot = 0; slot < actionSlots.length; slot++) {
                 if (game.getQueuedAction(slot) == action) {
+                    audio.play(OriginalAudio.Cue.ACTION_SWITCH_OFF);
                     activateActionSlot(slot);
                     return;
                 }
@@ -4783,7 +4784,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 game.cancelSelection();
                 selectedEquipment = "";
                 modalOpen = false;
-                audio.play(OriginalAudio.Cue.ACTION_CLOSE);
             } else {
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 game.selectAction(action);
@@ -4801,9 +4801,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     selectedEquipment = "";
                 }
                 modalOpen = ActionScreenLayout.opensCenterDialog(game.getSelectedAction());
-                if (modalOpen) {
-                    audio.play(OriginalAudio.Cue.ACTION_OPEN);
-                }
             }
             return;
         }

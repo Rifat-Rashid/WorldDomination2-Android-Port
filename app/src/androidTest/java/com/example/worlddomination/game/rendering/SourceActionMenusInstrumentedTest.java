@@ -4,6 +4,7 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -16,6 +17,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -26,8 +28,13 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,6 +43,60 @@ import static org.junit.Assert.*;
 /** Runs original menu controls through the real phone viewport and touch dispatcher. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceActionMenusInstrumentedTest {
+    @Test public void navigationRowsPlaySourceSwitchCues() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            Map<OriginalAudio.Cue, Sound> originals = new EnumMap<>(OriginalAudio.Cue.class);
+            List<String> starts = new ArrayList<>();
+            OriginalAudio.Cue[] navigationCues = {OriginalAudio.Cue.ACTION_SWITCH,
+                    OriginalAudio.Cue.ACTION_SWITCH_OFF, OriginalAudio.Cue.ACTION_OPEN,
+                    OriginalAudio.Cue.ACTION_CLOSE};
+            for (OriginalAudio.Cue cue : navigationCues) {
+                Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                        new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                            if (method.getName().equals("play")) {
+                                starts.add(cue.name() + "@" + args[2]);
+                                return 1L;
+                            }
+                            return null;
+                        });
+                originals.put(cue, sounds.put(cue, recorder));
+            }
+            try {
+                for (GameState.Action action : GameState.Action.navigationValues()) {
+                    starts.clear();
+                    begin(app, action);
+                    assertEquals(action.label, Collections.singletonList("ACTION_SWITCH@-0.8"), starts);
+                    if (action == GameState.Action.RESOURCES) {
+                        starts.clear();
+                        tapNavigationRow(app, action);
+                        assertNull(state.getSelectedAction());
+                        assertFalse(field("modalOpen").getBoolean(app));
+                        assertEquals(Collections.singletonList("ACTION_SWITCH_OFF@-0.8"), starts);
+                    }
+                }
+                begin(app, GameState.Action.RESOURCES);
+                tap(app, (Rectangle) field("modalAccept").get(app));
+                assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
+                starts.clear();
+                tapNavigationRow(app, GameState.Action.RESOURCES);
+                assertEquals(Arrays.asList("ACTION_SWITCH_OFF@-0.8", "ACTION_OPEN@0.0"), starts);
+                assertNull(state.getQueuedAction(0));
+                assertNull(state.getSelectedAction());
+            } finally {
+                for (Map.Entry<OriginalAudio.Cue, Sound> original : originals.entrySet()) {
+                    if (original.getValue() == null) sounds.remove(original.getKey());
+                    else sounds.put(original.getKey(), original.getValue());
+                }
+            }
+        });
+    }
+
     @Test public void allNinePhoneNavigationRowsOpenTheirSourceViews() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameSetup setup = new GameSetup(0L);
@@ -495,6 +556,11 @@ public final class SourceActionMenusInstrumentedTest {
         throw new AssertionError("Missing rendered source field " + name);
     }
     private static void begin(WorldDominationGame app, GameState.Action action) throws Exception {
+        tapNavigationRow(app, action);
+        assertEquals(action, ((GameState) field("game").get(app)).getSelectedAction());
+    }
+
+    private static void tapNavigationRow(WorldDominationGame app, GameState.Action action) throws Exception {
         ScrollPaneState scroll = (ScrollPaneState) field("navigationScroll").get(app);
         scroll.moveBy(-scroll.getOffset()); render(app);
         Rectangle viewport = (Rectangle) field("navViewport").get(app);
@@ -502,7 +568,6 @@ public final class SourceActionMenusInstrumentedTest {
         scroll.moveBy(viewport.y + viewport.height / 2 - (row.y + row.height / 2));
         render(app); row = ((Rectangle[]) field("navRows").get(app))[action.ordinal()];
         tap(app, row.x + row.width / 2, row.y + row.height / 2);
-        assertEquals(action, ((GameState) field("game").get(app)).getSelectedAction());
     }
     private static void equipment(WorldDominationGame app, String name) throws Exception {
         String[] names = (String[]) field("EQUIPMENT_WEAPON_NAMES").get(null);
