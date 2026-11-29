@@ -97,7 +97,14 @@ class ReportCheckoutTest(unittest.TestCase):
         tasks = re.findall(r'(?m)^            task: (.+)$', self.matrix)
         self.assertEqual(230, len(tasks))
         filters = [pattern for task in tasks for pattern in selectors(task.strip().strip("'"))]
-        self.assertEqual(489, len(filters))
+        self.assertEqual(490, len(filters))
+        ai_test = 'com.example.worlddomination.game.ai.OpponentAITest.'
+        late_research = ai_test + 'researchTurnBonusUsesFullTurnNumberPastSixty'
+        research_task = next(task for task in tasks if late_research in task)
+        self.assertEqual([
+            late_research,
+            ai_test + 'lateResearchRanksAboveProductionInTheSourceCampaign',
+        ], selectors(research_task.strip().strip("'")))
         for pattern in (
                 'com.example.worlddomination.game.ai.OpponentTurnPlannerTest',
                 'com.example.worlddomination.game.ai.DecisionRequestSerializationTest',
