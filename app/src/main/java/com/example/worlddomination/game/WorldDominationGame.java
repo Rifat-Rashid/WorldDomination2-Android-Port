@@ -388,6 +388,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle[] navRows = new Rectangle[ACTIONS.length];
     private final Rectangle[] equipmentRows = new Rectangle[EQUIPMENT_ROWS.length];
     private final Rectangle[] equipmentCards = new Rectangle[EQUIPMENT_GROUP_STARTS.length];
+    private final Rectangle productionAccept = new Rectangle();
+    private final Rectangle productionCancel = new Rectangle();
     private final Rectangle[] productionSliderHitTargets =
             new Rectangle[ProductionScreenLayout.sliderCount()];
     private final Rectangle[] productionSliderMarkers =
@@ -532,6 +534,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private int productionGestureSlider = -1;
     private int productionGesturePercent;
     private int productionSummaryCount;
+    private boolean productionFooterVisible;
     private String productionSummaryTotal = "total estimated amount: 0.000.000";
     private String selectedEquipment = "";
     private String setupMessage = "SELECT ONE TO FOUR OPPONENTS TO BEGIN";
@@ -732,6 +735,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 modal.y + 6f * modalScaleY, 55f * modalScaleX, 26f * modalScaleY);
         modalAccept.set(modal.x + 272f * modalScaleX,
                 modal.y + 6f * modalScaleY, 56f * modalScaleX, 26f * modalScaleY);
+        ProductionScreenLayout.setFooterButtonBounds(modal, true, productionAccept);
+        ProductionScreenLayout.setFooterButtonBounds(modal, false, productionCancel);
         for (int i = 0; i < productionSliderHitTargets.length; i++) {
             ProductionScreenLayout.setSliderHitBounds(
                     i, modal, productionSliderHitTargets[i]);
@@ -4070,31 +4075,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
         drawProductionSummary();
-        batch.end();
-        if (productionSummaryCount > 0) {
-            drawProductionModalButtons();
+        if (productionFooterVisible) {
+            sourceActionMenuRenderer.drawFooterButtons(batch, productionAccept, productionCancel);
         }
-    }
-
-    private void drawProductionModalButtons() {
-        batch.setProjectionMatrix(camera.combined);
-        batch.begin();
-        drawOriginalButton(modalCancel);
-        drawOriginalButton(modalAccept);
-        batch.end();
-
-        shapes.setProjectionMatrix(camera.combined);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        drawButtonGradient(modalCancel, false);
-        drawButtonGradient(modalAccept, false);
-        shapes.end();
-
-        batch.begin();
-        font.setColor(TITLE_TEXT);
-        drawCentered("CANCEL", modalCancel.x + modalCancel.width / 2f,
-                modalCancel.y + modalCancel.height / 2f + 3f, 8f);
-        drawCentered("ACCEPT", modalAccept.x + modalAccept.width / 2f,
-                modalAccept.y + modalAccept.height / 2f + 3f, 8f);
         batch.end();
     }
 
@@ -4256,6 +4239,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 productionGestureHandleOffsetX, game.getSelectedProductionMaximumPercent());
         if (applyProductionSliderPercent(slider, percent)) {
             productionHandleOverrides[slider] = 0;
+            updateProductionFooterFromDraft();
             if (percent != productionGesturePercent) audio.play(OriginalAudio.Cue.UNIT_SELECT);
             productionGesturePercent = percent;
         }
@@ -4279,6 +4263,18 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (updated) refreshProductionSummary();
         Gdx.graphics.requestRendering();
         return updated;
+    }
+
+    private void updateProductionFooterFromDraft() {
+        // The source button frame changes on rebuilding the panel or sampling a
+        // slider. Releasing a handle may write the draft without moving that frame.
+        productionFooterVisible = game.getSelectedProductionAllocatedPercent() > 0;
+        if (productionFooterVisible) sourceActionMenu.rememberEconomyMapCancel(game);
+    }
+
+    private void dismissEconomyWarning() {
+        sourceActionMenu.dismissError(game);
+        if (game.getSelectedAction() == GameState.Action.PRODUCTION) updateProductionFooterFromDraft();
     }
 
     private void drawSettingsMenu() {
@@ -4841,6 +4837,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     sourceActionMenu.begin(game);
                     resetProductionSliderControls();
                     refreshProductionSummary();
+                    updateProductionFooterFromDraft();
                 }
                 if (SourceActionMenuState.supports(game.getSelectedAction())) {
                     sourceActionMenu.begin(game);
@@ -4885,13 +4882,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return false;
         }
         return true;
-    }
-
-    private void acceptProductionSelection() {
-        if (game.acceptSelectedAction()) {
-            modalOpen = false;
-            audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
-        }
     }
 
     private void activateEquipmentRow(float x, float y) {
@@ -5405,6 +5395,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void cancelActionSelection(boolean pending) {
+        boolean production = !pending && game.getSelectedAction() == GameState.Action.PRODUCTION;
         boolean closed;
         if (pending) {
             closed = game.respondToDiplomacyProposal(false);
@@ -5418,7 +5409,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         modalOpen = !closed;
         if (closed) {
             selectedEquipment = "";
-            audio.play(OriginalAudio.Cue.ACTION_CLOSE);
+            audio.play(production ? OriginalAudio.Cue.ACTION_ACCEPT : OriginalAudio.Cue.ACTION_CLOSE);
         }
     }
 
@@ -5520,7 +5511,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (navViewport.contains(x, y)) activateNavigationRow(x, y);
             else {
                 String control = sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu);
-                if (control != null && control.endsWith("btnOK")) sourceActionMenu.dismissError(game);
+                if (control != null && control.endsWith("btnOK")) dismissEconomyWarning();
             }
             return;
         }
@@ -5574,14 +5565,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 return;
             }
             if (action == GameState.Action.PRODUCTION) {
-                if (productionSummaryCount > 0 && modalAccept.contains(x, y)) {
-                    acceptProductionSelection();
+                if (productionFooterVisible && productionAccept.contains(x, y)) {
+                    acceptActionSelection(false);
                     return;
                 }
-                if (productionSummaryCount > 0 && modalCancel.contains(x, y)) {
-                    game.cancelSelection();
-                    modalOpen = false;
-                    audio.play(OriginalAudio.Cue.ACTION_CLOSE);
+                if (productionFooterVisible && productionCancel.contains(x, y)) {
+                    cancelActionSelection(false);
                     return;
                 }
                 for (int i = 0; i < productionSliderHitTargets.length; i++) {
@@ -6252,7 +6241,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return true;
         }
         if (sourceActionMenu.isEconomyWarning(game)) {
-            sourceActionMenu.dismissError(game);
+            dismissEconomyWarning();
             return true;
         }
         if (SourceActionMenuState.supports(game.getSelectedAction())) {

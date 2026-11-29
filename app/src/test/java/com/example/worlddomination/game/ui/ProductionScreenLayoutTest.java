@@ -113,6 +113,20 @@ public final class ProductionScreenLayoutTest {
     }
 
     @Test
+    public void footerHitTargetsFollowTheAuthoredCropWhenScaled() {
+        Rectangle modal = new Rectangle(12f, 18f, 730f, 550f);
+        Rectangle cancel = ProductionScreenLayout.setFooterButtonBounds(modal, false, new Rectangle());
+        Rectangle accept = ProductionScreenLayout.setFooterButtonBounds(modal, true, new Rectangle());
+        assertEquals(58.4f, cancel.x, .001f);
+        assertEquals(560.4f, accept.x, .001f);
+        assertEquals(25f, cancel.y, .001f);
+        assertEquals(cancel.y, accept.y, .001f);
+        assertEquals(110f, accept.width, .001f);
+        assertEquals(48f, accept.height, .001f);
+        assertFalse(cancel.overlaps(accept));
+    }
+
+    @Test
     public void sourceSliderUsesTenPercentStepsAndSourceMidpointRounding() {
         Rectangle modal = new Rectangle(0f, 0f,
                 ProductionScreenLayout.ART_WIDTH, ProductionScreenLayout.ART_HEIGHT);

@@ -5,6 +5,22 @@ import static org.junit.Assert.*;
 
 /** UI callback captures: Presenter_interface.setSliderValue and Presenter.updatePlayerVars_3. */
 public final class SourceHumanProductionSliderBudgetTest {
+    @Test public void clearedSliderDraftCannotReserveAnEmptyOrder() {
+        GameState game = sourceSetup();
+        game.selectAction(GameState.Action.PRODUCTION);
+        assertTrue(game.configureProductionSlider("soldier", 30));
+        assertTrue(game.configureProductionSlider("soldier", 0));
+        int historySize = game.getMessages().size();
+        double nextRandom = game.createPresentationRandomCopy().nextDouble();
+
+        assertFalse(game.acceptSelectedAction());
+        assertEquals(GameState.Action.PRODUCTION, game.getSelectedAction());
+        assertEquals(0, game.getQueuedActionCount());
+        assertEquals(65, game.getTurnMoneyMillions());
+        assertEquals(historySize, game.getMessages().size());
+        assertEquals(nextRandom, game.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
     @Test public void legalSliderHalfBudgetMatchesSourceFullTurnAndRandomStream() {
         GameState game=sourceSetup();
         assertEquals(65,game.getHuman().moneyMillions);

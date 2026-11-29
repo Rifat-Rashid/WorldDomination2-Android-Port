@@ -52,6 +52,14 @@ public final class ProductionScreenLayout {
                 mapFrame.y + (mapFrame.height - height) / 2f, width, height);
     }
 
+    /** Bounds of the authored off frame and its hit target in the phone crop. */
+    public static Rectangle setFooterButtonBounds(Rectangle modal, boolean accept, Rectangle output) {
+        float sx = modal.width / ART_WIDTH;
+        float sy = modal.height / ART_HEIGHT;
+        return output.set(modal.x + (accept ? 274.2f : 23.2f) * sx,
+                modal.y + 3.5f * sy, 55f * sx, 24f * sy);
+    }
+
     /** Authored txt1 and txt2 fields in the source phone crop. */
     public static Rectangle setSummaryCategoryBounds(Rectangle modal, Rectangle output) {
         float sx = modal.width / ART_WIDTH, sy = modal.height / ART_HEIGHT;

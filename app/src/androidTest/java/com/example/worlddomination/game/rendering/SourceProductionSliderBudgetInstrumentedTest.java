@@ -22,6 +22,9 @@ import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -176,6 +179,117 @@ public final class SourceProductionSliderBudgetInstrumentedTest {
         Viewport viewport = (Viewport) field(WorldDominationGame.class, "viewport").get(app);
         Vector2 p = viewport.project(new Vector2(x, y));
         return new int[]{Math.round(p.x), Gdx.graphics.getHeight() - Math.round(p.y)};
+    }
+
+    @Test public void productionFooterUsesAuthoredBoundsAndCancelCue() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(0L);
+            assertTrue(setup.toggleOpponent(0));
+            assertTrue(setup.toggleOpponent(1));
+            GameState game = new GameState(setup);
+            field(WorldDominationGame.class, "game").set(app, game);
+            field(WorldDominationGame.class, "modalOpen").setBoolean(app, false);
+            ((BattlefieldCityRenderer) field(WorldDominationGame.class, "cityRenderer").get(app)).reset(game);
+            navigation(app, GameState.Action.PRODUCTION);
+            Rectangle modal = (Rectangle) field(WorldDominationGame.class, "modal").get(app);
+            Rectangle accept = sourceFooterButton(modal, 274.2f);
+            Rectangle cancel = sourceFooterButton(modal, 23.2f);
+            int[] initialAccept = footerInk(app, accept);
+            int[] initialCancel = footerInk(app, cancel);
+            tapFooterEdge(app, cancel);
+            assertEquals("The initial empty frame has no Cancel callback", GameState.Action.PRODUCTION,
+                    game.getSelectedAction());
+
+            OriginalAudio audio = (OriginalAudio) field(WorldDominationGame.class, "audio").get(app);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>)
+                    field(OriginalAudio.class, "sounds").get(audio);
+            Map<OriginalAudio.Cue, Sound> originals = new EnumMap<>(OriginalAudio.Cue.class);
+            List<OriginalAudio.Cue> plays = new ArrayList<>();
+            for (OriginalAudio.Cue cue : new OriginalAudio.Cue[]{
+                    OriginalAudio.Cue.ACTION_ACCEPT, OriginalAudio.Cue.ACTION_CLOSE}) {
+                Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                        new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                            if ("play".equals(method.getName())) plays.add(cue);
+                            return method.getReturnType() == long.class ? 1L : null;
+                        });
+                originals.put(cue, sounds.put(cue, recorder));
+            }
+            try {
+                dragSoldierHandle(app, modal);
+                assertEquals(30, game.getProductionPercent("soldier"));
+                assertOriginalFooterInk(footerInk(app, accept));
+                assertOriginalFooterInk(footerInk(app, cancel));
+                evidence(app, game, "footer", "selected");
+
+                int[] settledHandle = handlePoint(app, 5);
+                app.touchDown(settledHandle[0], settledHandle[1], 0, 0);
+                assertEquals("Press with no motion leaves the allocation until release",
+                        30, game.getProductionPercent("soldier"));
+                app.touchUp(settledHandle[0], settledHandle[1], 0, 0);
+                assertEquals(0, game.getProductionPercent("soldier"));
+                assertOriginalFooterInk(footerInk(app, accept));
+                assertOriginalFooterInk(footerInk(app, cancel));
+                evidence(app, game, "footer", "released-zero");
+                tapFooterEdge(app, accept);
+                assertEquals(GameState.Action.PRODUCTION, game.getSelectedAction());
+                assertEquals(0, game.getQueuedActionCount());
+                assertEquals(65, game.getTurnMoneyMillions());
+                assertTrue("Accepting zero is silent", plays.isEmpty());
+                tapFooterEdge(app, cancel);
+                assertNull("The still-visible Cancel closes Production", game.getSelectedAction());
+                assertEquals(Collections.singletonList(OriginalAudio.Cue.ACTION_ACCEPT), plays);
+
+                plays.clear();
+                navigation(app, GameState.Action.PRODUCTION);
+                assertArrayEquals(initialAccept, footerInk(app, accept));
+                assertArrayEquals(initialCancel, footerInk(app, cancel));
+                dragSoldierHandle(app, modal);
+                tapFooterEdge(app, accept);
+                assertEquals(GameState.Action.PRODUCTION, game.getQueuedAction(0));
+                assertEquals(45, game.getTurnMoneyMillions());
+                assertEquals(Collections.singletonList(OriginalAudio.Cue.ACTION_ACCEPT), plays);
+            } finally {
+                for (Map.Entry<OriginalAudio.Cue, Sound> entry : originals.entrySet()) {
+                    if (entry.getValue() == null) sounds.remove(entry.getKey());
+                    else sounds.put(entry.getKey(), entry.getValue());
+                }
+            }
+        });
+    }
+
+    private static Rectangle sourceFooterButton(Rectangle modal, float sourceX) {
+        float sx = modal.width / 365f, sy = modal.height / 275f;
+        return new Rectangle(modal.x + sourceX * sx, modal.y + 3.5f * sy, 55f * sx, 24f * sy);
+    }
+
+    private static void tapFooterEdge(WorldDominationGame app, Rectangle button) throws Exception {
+        tap(app, button.x + button.width / 2f, button.y + button.height * .075f);
+    }
+
+    private static int[] footerInk(WorldDominationGame app, Rectangle button) throws Exception {
+        render(app);
+        Viewport viewport = (Viewport) field(WorldDominationGame.class, "viewport").get(app);
+        Vector2 point = viewport.project(new Vector2(button.x + .08f * button.width,
+                button.y + .46f * button.height));
+        byte[] pixel = ScreenUtils.getFrameBufferPixels((int) point.x, (int) point.y, 1, 1, false);
+        return new int[]{pixel[0] & 255, pixel[1] & 255, pixel[2] & 255};
+    }
+
+    private static void assertOriginalFooterInk(int[] pixel) {
+        // Independently rendered off clip at (16, 50) in the 220 x 96 source crop.
+        assertTrue("Original button fill " + java.util.Arrays.toString(pixel),
+                Math.abs(pixel[0] - 41) + Math.abs(pixel[1] - 73) + Math.abs(pixel[2] - 102) <= 21);
+    }
+
+    private static void dragSoldierHandle(WorldDominationGame app, Rectangle modal) throws Exception {
+        Rectangle start = ProductionScreenLayout.setHandleBounds(5, 0, modal, new Rectangle());
+        float y = start.y + start.height / 2f;
+        int[] from = screen(app, start.x + start.width / 2f, y);
+        int[] to = screen(app, modal.x + 49.5f * modal.width / 365f, y);
+        app.touchDown(from[0], from[1], 0, 0);
+        app.touchDragged(to[0], to[1], 0);
+        app.touchUp(to[0], to[1], 0, 0);
     }
 
     private static void verify(boolean split) throws Exception {

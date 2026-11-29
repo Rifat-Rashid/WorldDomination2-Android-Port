@@ -822,6 +822,10 @@
       "sourceSliderLatchesTrackAndSettlesTheLastMotionValue"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
+      "productionFooterUsesAuthoredBoundsAndCancelCue"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourceProductionFooterInstrumentedTest",
       "selectedTotalFitsSourceFieldAtBothAspectRatios"
     ],
