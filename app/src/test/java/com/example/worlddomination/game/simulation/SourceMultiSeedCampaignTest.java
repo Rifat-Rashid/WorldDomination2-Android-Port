@@ -123,7 +123,11 @@ public final class SourceMultiSeedCampaignTest {
             assertTrue(prefix + "no unexpected source action", humanAction.isNull());
             assertNull(prefix + "selected action", game.getSelectedAction());
         }
-        assertEquals(prefix + "player count", 5, state.get("players").size);
+        int occupiedSeats = capture.get("setup").get("opponents").size + 1;
+        assertEquals(prefix + "occupied player count", occupiedSeats, state.get("players").size);
+        for (int seat = occupiedSeats; seat < game.getPlayers().length; seat++) {
+            assertFalse(prefix + "unused seat is inactive " + seat, game.getPlayerState(seat).alive);
+        }
         for (JsonValue expected : state.get("players")) {
             GameState.PlayerState player = game.getPlayerState(expected.getInt("id"));
             assertPlayer(player, expected, prefix + "player " + player.id + " ");
