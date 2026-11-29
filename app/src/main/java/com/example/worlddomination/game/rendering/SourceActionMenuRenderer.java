@@ -277,6 +277,15 @@ public final class SourceActionMenuRenderer implements Disposable {
         batch.draw(sourceGlass, scratch.x, scratch.y, scratch.width, scratch.height);
     }
 
+    /** Draws the shared source center-screen button artwork on an active batch. */
+    public void drawFooterButtons(SpriteBatch batch, Rectangle acceptBounds, Rectangle cancelBounds) {
+        float previousColor = batch.getPackedColor();
+        batch.setColor(Color.WHITE);
+        batch.draw(accept, acceptBounds.x, acceptBounds.y, acceptBounds.width, acceptBounds.height);
+        batch.draw(cancel, cancelBounds.x, cancelBounds.y, cancelBounds.width, cancelBounds.height);
+        batch.setPackedColor(previousColor);
+    }
+
     private void button(SpriteBatch batch, Texture image, float x, float scale) {
         JsonValue origin = screen.get("origin");
         batch.draw(image, scratch.x + (x + origin.getFloat(0)) * scale,

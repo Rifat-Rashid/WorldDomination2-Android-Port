@@ -285,6 +285,7 @@ public final class FlashBattleRoutes {
         public final float orbitRadiusStep;
         public final float orbitAngleStep;
         public final float xAcceleration;
+        public final float yAcceleration;
 
         private StandalonePlaneStrike(int attackerPlayerId, int targetPlayerId,
                                       int targetCityIndex, int actionBuildingSlot,
@@ -294,7 +295,7 @@ public final class FlashBattleRoutes {
                                       Point bombWaypoint, int orbitStartAngle,
                                       int orbitDirection, float orbitRadius,
                                       float orbitRadiusStep, float orbitAngleStep,
-                                      float xAcceleration) {
+                                      float xAcceleration, float yAcceleration) {
             this.attackerPlayerId = attackerPlayerId;
             this.targetPlayerId = targetPlayerId;
             this.targetCityIndex = targetCityIndex;
@@ -313,6 +314,7 @@ public final class FlashBattleRoutes {
             this.orbitRadiusStep = orbitRadiusStep;
             this.orbitAngleStep = orbitAngleStep;
             this.xAcceleration = xAcceleration;
+            this.yAcceleration = yAcceleration;
         }
     }
 
@@ -403,7 +405,8 @@ public final class FlashBattleRoutes {
     private static final int[] PLANE_ORBIT_DIRECTIONS = {-1, -1, 1, 1, -1};
     private static final float[] PLANE_ORBIT_FLY_TO_X = {-100f, 100f, -100f, 100f, -100f};
     private static final float[] PLANE_ORBIT_CENTER_OFFSET_X = {100f, -100f, 100f, -100f, 100f};
-    private static final float[] PLANE_X_ACCELERATIONS = {2f, 2f, 2f, 1f, 2f};
+    private static final float[] PLANE_X_ACCELERATIONS = {2f, 2f, 0.5f, 1f, 2f};
+    private static final float[] PLANE_Y_ACCELERATIONS = {1f, 1f, 2f, 1f, 1f};
     private static final float[] PLANE_LIFTOFF_X = {327f, 230f, 570f, 200f, 620f};
     private static final float[] PLANE_LIFTOFF_Y = {246f, 230f, 220f, 430f, 450f};
     // Sub_model.ship_plane_start_arr offsets, in the source payload attack order.
@@ -524,7 +527,7 @@ public final class FlashBattleRoutes {
                 start, liftOff, orbitEntry, centerOffset, target, bombWaypoint,
                 PLANE_ORBIT_START_ANGLES[attackerPlayerId],
                 PLANE_ORBIT_DIRECTIONS[attackerPlayerId], 100f, 0.5f, 8f,
-                PLANE_X_ACCELERATIONS[attackerPlayerId]);
+                PLANE_X_ACCELERATIONS[attackerPlayerId], PLANE_Y_ACCELERATIONS[attackerPlayerId]);
     }
 
     /** Returns whether the original Flash resolver launched a satellite unit. */

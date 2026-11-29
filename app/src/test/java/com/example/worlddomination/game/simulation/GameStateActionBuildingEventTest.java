@@ -122,9 +122,8 @@ public final class GameStateActionBuildingEventTest {
 
         List<GameState.ActionBuildingEvent> buildings = state.getLastTurnActionBuildings();
         assertEquals(2, buildings.size());
-        assertEvent(buildings.get(0), GameState.Action.ATTACK, "tech", 1, 0);
-        assertEvent(buildings.get(1), GameState.Action.RESOURCES,
-                "resources", 2, 1);
+        assertEvent(buildings.get(0), GameState.Action.RESOURCES, "resources", 1, 0);
+        assertEvent(buildings.get(1), GameState.Action.ATTACK, "tech", 2, 1);
     }
 
     @Test

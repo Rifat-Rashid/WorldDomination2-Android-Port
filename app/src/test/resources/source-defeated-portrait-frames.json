@@ -1,0 +1,277 @@
+{
+  "symbol": 3148,
+  "width": 70,
+  "height": 75,
+  "frames": [
+    {
+      "frame": 1,
+      "shape": 3111,
+      "sha256": "5d36a123043b6c598a060ec806662f9e71b75ef41396a372ac740aa28dbc9459"
+    },
+    {
+      "frame": 2,
+      "shape": 3113,
+      "sha256": "ba6887f665603ddb87ca64a9fd98e2f26687ba9dd7e87fa7fa05c78aff165212"
+    },
+    {
+      "frame": 3,
+      "shape": 3115,
+      "sha256": "884c4cdc506b2313bc9838afbbed38196fc100dd87547c25b9bffdde850513a2"
+    },
+    {
+      "frame": 4,
+      "shape": 3117,
+      "sha256": "50bf7e85f2cea8d2acdc3c9053857321eb4559220ba7479161a3b9ecb85327e1"
+    },
+    {
+      "frame": 5,
+      "shape": 3119,
+      "sha256": "75db22713abdf17b231f71368ca8e8331a3151f4478144643e16b02e251884c2"
+    },
+    {
+      "frame": 6,
+      "shape": 3121,
+      "sha256": "58daad20eff5242fa549361fddd43a32cfc17b8fab8fe35da7db767692837401"
+    },
+    {
+      "frame": 7,
+      "shape": 3123,
+      "sha256": "9486a63b87524e864525f513ec66d50433133b581ad931c97286ec871165f43d"
+    },
+    {
+      "frame": 8,
+      "shape": 3125,
+      "sha256": "011fe7775b3aa2913fe654a64f31262c16c93249327664a3d28522e12a7ea4c5"
+    },
+    {
+      "frame": 9,
+      "shape": 3127,
+      "sha256": "eb6183cda0c43fc5fdeb6cab1e76fcb05ae598e361447dcddb514386cf893ffd"
+    },
+    {
+      "frame": 10,
+      "shape": 3129,
+      "sha256": "5b89435c5f48e38293e25ec7dd219e8d98e1efbe51805233607a395efecd5617"
+    },
+    {
+      "frame": 11,
+      "shape": 3131,
+      "sha256": "0ab0ea8c0bcb38287eae68adaa900016f777135868900b6705a2ba16defae23e"
+    },
+    {
+      "frame": 12,
+      "shape": 3133,
+      "sha256": "6fbd690cf93c7c87b98f0c5c58be4a9be0d5ac459fa5a6b5c7c2fc665c921356"
+    },
+    {
+      "frame": 13,
+      "shape": 3135,
+      "sha256": "b64e51872fe0476aa88ba6c2b062c5b2f5d0619e9efa522b5e621fc558b63ad4"
+    },
+    {
+      "frame": 14,
+      "shape": 3137,
+      "sha256": "0ebc6d9c941901e643888b331984404eebc4ca24df0f59674e177ca66e9e9b20"
+    },
+    {
+      "frame": 15,
+      "shape": 3139,
+      "sha256": "c670861e080dfa0fcc0eed40e6f4571e615d66491f6567cfb5747b6437f3d6db"
+    },
+    {
+      "frame": 16,
+      "shape": 3141,
+      "sha256": "1ce8dabd99b63eb025928dffeff563feaf348de555c9a5cbedae747e81b60875"
+    },
+    {
+      "frame": 17,
+      "shape": 3143,
+      "sha256": "54cd1a827f2801e9a8f46129303012cabd64353dd4d310eacfdc89d9fcd6d196"
+    },
+    {
+      "frame": 18,
+      "shape": 3145,
+      "sha256": "8ab319463ba0555ee5d9f1abc44cac539ad64bf7e1e394f6563e53d9929c0550"
+    },
+    {
+      "frame": 19,
+      "shape": 3147,
+      "sha256": "509a2536de2b64f366353ff0b72aa83c1e50f5cd43f53a9a781e8effc1385ff1"
+    }
+  ],
+  "seed": 0,
+  "turn": 31,
+  "campaignSha256": "f4f832d6e2950078dd3f2ca111513c3cbbc9c68f9fe60e84bd7f79b18541c6f3",
+  "stages": {
+    "beforeConfirm": {
+      "parentFrame": 60,
+      "visible": true,
+      "aliveMC": {
+        "frame": 1,
+        "visible": true,
+        "symbol": 3191,
+        "leaves": [
+          3150
+        ]
+      },
+      "deadMC": {
+        "frame": 1,
+        "visible": true,
+        "symbol": 3148,
+        "leaves": [
+          3111
+        ]
+      }
+    },
+    "onConfirm": {
+      "parentFrame": 73,
+      "visible": true,
+      "aliveMC": {
+        "frame": 20,
+        "visible": false,
+        "symbol": 3191,
+        "leaves": []
+      },
+      "deadMC": {
+        "frame": 1,
+        "visible": true,
+        "symbol": 3148,
+        "leaves": [
+          3111
+        ]
+      }
+    },
+    "afterBattle": {
+      "parentFrame": 73,
+      "visible": true,
+      "aliveMC": {
+        "frame": 20,
+        "visible": false,
+        "symbol": 3191,
+        "leaves": []
+      },
+      "deadMC": {
+        "frame": 1,
+        "visible": true,
+        "symbol": 3148,
+        "leaves": [
+          3111
+        ]
+      }
+    }
+  },
+  "samples": [
+    {
+      "x": 49,
+      "y": 27,
+      "defeated": [
+        197,
+        196,
+        176
+      ],
+      "alive": [
+        116,
+        90,
+        63
+      ]
+    },
+    {
+      "x": 46,
+      "y": 18,
+      "defeated": [
+        231,
+        225,
+        203
+      ],
+      "alive": [
+        175,
+        147,
+        108
+      ]
+    },
+    {
+      "x": 22,
+      "y": 27,
+      "defeated": [
+        213,
+        198,
+        169
+      ],
+      "alive": [
+        123,
+        107,
+        81
+      ]
+    },
+    {
+      "x": 41,
+      "y": 58,
+      "defeated": [
+        159,
+        168,
+        147
+      ],
+      "alive": [
+        93,
+        86,
+        60
+      ]
+    },
+    {
+      "x": 40,
+      "y": 14,
+      "defeated": [
+        243,
+        238,
+        219
+      ],
+      "alive": [
+        199,
+        181,
+        157
+      ]
+    },
+    {
+      "x": 32,
+      "y": 16,
+      "defeated": [
+        234,
+        229,
+        207
+      ],
+      "alive": [
+        201,
+        185,
+        152
+      ]
+    },
+    {
+      "x": 44,
+      "y": 43,
+      "defeated": [
+        158,
+        162,
+        147
+      ],
+      "alive": [
+        145,
+        111,
+        76
+      ]
+    },
+    {
+      "x": 39,
+      "y": 26,
+      "defeated": [
+        224,
+        218,
+        196
+      ],
+      "alive": [
+        194,
+        180,
+        141
+      ]
+    }
+  ]
+}
