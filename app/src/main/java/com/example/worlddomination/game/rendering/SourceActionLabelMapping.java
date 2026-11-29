@@ -6,6 +6,11 @@ import com.example.worlddomination.game.simulation.GameState;
 public final class SourceActionLabelMapping {
     private SourceActionLabelMapping() { }
 
+    /** Ships contribute a label interval but get_playerAB_mc skips their clip. */
+    public static boolean selectsBuilding(String frameName, GameState.Action label) {
+        return label != null && label == actionForFrame(frameName) && !"ship".equals(frameName);
+    }
+
     /** Returns null when the source building has no matching action-name entry. */
     public static GameState.Action actionForFrame(String frameName) {
         if (frameName == null) return null;

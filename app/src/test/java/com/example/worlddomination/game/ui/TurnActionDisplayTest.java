@@ -25,9 +25,55 @@ public final class TurnActionDisplayTest {
         TurnActionDisplay display = new TurnActionDisplay();
         display.reveal(GameState.Action.RESOURCES, game.getLastTurnActionBuildings());
         assertTrue(display.includesPlayer(0));
-        display.reveal(GameState.Action.ATTACK, game.getLastTurnActionBuildings());
+        display.reveal(GameState.Action.PRODUCTION, game.getLastTurnActionBuildings());
+        assertEquals(GameState.Action.PRODUCTION, display.getAction());
         assertFalse(display.includesPlayer(0));
         display.reveal(GameState.Action.RESOURCES, game.getLastTurnActionBuildings());
+        assertTrue(display.includesPlayer(0));
+    }
+
+    @Test public void technologySpyFrameHighlightsItsNationForResearch() {
+        GameState game = new GameState(0, 151L);
+        GameState.WeaponState spy = game.getHuman().getWeapons().get("spy1");
+        spy.active = true;
+        spy.inStock = 1;
+        game.selectAction(GameState.Action.ATTACK);
+        assertTrue(game.configureAttack(1, 0, "spy1"));
+        assertTrue(game.selectSpyBuilding("tech"));
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.PROPAGANDA);
+        assertTrue(game.configurePropaganda(2, 0));
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+
+        TurnActionDisplay display = new TurnActionDisplay();
+        // Original seed 151 turn 26 selects the tech spy's participant under
+        // Research, even though the settled game order is an Attack.
+        display.reveal(GameState.Action.RESEARCH, game.getLastTurnActionBuildings());
+        assertEquals(GameState.Action.RESEARCH, display.getAction());
+        assertTrue(display.includesPlayer(0));
+    }
+
+    @Test public void shipOnlyPreparedRevealKeepsThePreviousCaptionAndParticipants() {
+        GameState game = new GameState(0, 151L);
+        GameState.WeaponState ship = game.getHuman().getWeapons().get("ship");
+        ship.active = true;
+        ship.inStock = 1;
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedCarrier("ship"));
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+
+        TurnActionDisplay display = new TurnActionDisplay();
+        display.reveal(GameState.Action.RESOURCES, game.getLastTurnActionBuildings());
+        assertEquals(GameState.Action.RESOURCES, display.getAction());
+        assertTrue(display.includesPlayer(0));
+        // The reference timer visits the ship's category, but no selectable
+        // ship clip calls curActionText at that interval.
+        display.reveal(GameState.Action.PREPARED_ATTACK, game.getLastTurnActionBuildings());
+        assertEquals(GameState.Action.RESOURCES, display.getAction());
         assertTrue(display.includesPlayer(0));
     }
 
