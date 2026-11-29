@@ -9,6 +9,7 @@ import org.junit.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.lang.reflect.Constructor;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -34,6 +35,56 @@ public final class SourceActionLabelMappingTest {
                     SourceActionLabelMapping.actionForFrame(row.asString()));
         }
         assertNull(SourceActionLabelMapping.actionForFrame(null));
+    }
+
+    @Test
+    public void attackRevealUsesTheLogicalHatchPositionEvenWhenShipOwnsIt() throws Exception {
+        GameState.ActionBuildingEvent ship = sourceRow(0, 2, "ship");
+        for (int hatchSlot : new int[]{1, 2}) {
+            // Seed 101, turn 13: attack-first selects ab0_1 at tick 192.
+            // Ship-first selects ab0_2 at that tick, where the ship is visible.
+            List<GameState.ActionBuildingEvent> rows = List.of(ship,
+                    sourceRow(0, hatchSlot, "hatch"), sourceRow(4, 1, "silo"));
+            assertEquals(hatchSlot,
+                    SourceActionLabelMapping.selectionSlot(rows, 0, GameState.Action.ATTACK));
+            assertEquals(0, SourceActionLabelMapping.selectionSlot(rows, 0,
+                    GameState.Action.PREPARED_ATTACK));
+            assertEquals(1, SourceActionLabelMapping.selectionSlot(rows, 4,
+                    GameState.Action.PREPARED_ATTACK));
+        }
+
+        FlashActionBuildingAnimation visibleShip = new FlashActionBuildingAnimation(ship);
+        visibleShip.playSelection(GameState.Action.ATTACK);
+        visibleShip.tick();
+        assertEquals(1, visibleShip.getNestedFrameIndex(
+                FlashActionBuildingAnimation.ACTION_SELECTION_SYMBOL_ID, 30));
+    }
+
+    @Test
+    public void ordinaryRevealUsesLastMatchingRowAndPreparedRevealUsesSourceFramePriority()
+            throws Exception {
+        List<GameState.ActionBuildingEvent> rows = List.of(sourceRow(1, 1, "hatch"),
+                sourceRow(1, 2, "helipad"), sourceRow(1, 1, "silo"),
+                sourceRow(1, 2, "airfield"), sourceRow(1, 2, "space"),
+                sourceRow(1, 1, "sub"), sourceRow(4, 2, "hatch"));
+        assertEquals(2, SourceActionLabelMapping.selectionSlot(rows, 1, GameState.Action.ATTACK));
+        assertEquals(1, SourceActionLabelMapping.selectionSlot(rows, 1,
+                GameState.Action.PREPARED_ATTACK));
+        assertEquals(2, SourceActionLabelMapping.selectionSlot(rows.subList(3, 6), 1,
+                GameState.Action.PREPARED_ATTACK));
+        assertEquals(1, SourceActionLabelMapping.selectionSlot(rows.subList(4, 6), 1,
+                GameState.Action.PREPARED_ATTACK));
+        assertEquals(0, SourceActionLabelMapping.selectionSlot(rows, 4, null));
+    }
+
+    private static GameState.ActionBuildingEvent sourceRow(int nation, int slot, String frame)
+            throws Exception {
+        Constructor<GameState.ActionBuildingEvent> constructor =
+                GameState.ActionBuildingEvent.class.getDeclaredConstructor(int.class,
+                        GameState.Action.class, int.class, String.class, String.class, int.class);
+        constructor.setAccessible(true);
+        return constructor.newInstance(nation, SourceActionLabelMapping.actionForFrame(frame),
+                slot, frame, "christian", 0);
     }
 
     @Test

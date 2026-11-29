@@ -39,17 +39,18 @@ public final class FlashActionBuildingAnimationTest {
 
     @Test
     public void factorySmokeWaitsForItsActionLabelThenStopsAtSourceFrameFortyOne() {
-        FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(
-                eventFor(GameState.Action.PRODUCTION));
+        GameState.ActionBuildingEvent event = eventFor(GameState.Action.PRODUCTION);
+        FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(event);
         // Isolated source playback: tick 76 is stopped at frame 1; the Production
         // label at tick 77 calls play(); ticks 78/116/117 show frames 2/40/41.
         for (int tick = 1; tick <= 77; tick++) {
             animation.tick();
         }
-        animation.revealAction(GameState.Action.RESOURCES);
+        assertEquals(0, SourceActionLabelMapping.selectionSlot(List.of(event), event.playerId,
+                GameState.Action.RESOURCES));
         assertEquals(0, animation.getNestedFrameIndex(3996, 50));
         assertFalse(animation.isAnimating());
-        animation.revealAction(GameState.Action.PRODUCTION);
+        animation.playSelection(GameState.Action.PRODUCTION);
         assertTrue(animation.isAnimating());
         assertFrameTrace(animation, 3996, 50,
                 new int[]{0, 1, 39, 40, 83}, new int[]{1, 2, 40, 41, 41});
@@ -77,12 +78,12 @@ public final class FlashActionBuildingAnimationTest {
     public void replayingStoppedFactorySmokeContinuesFromFortyOneAndStopsOnWrap() {
         GameState.ActionBuildingEvent event = eventFor(GameState.Action.PRODUCTION);
         FlashActionBuildingAnimation previous = new FlashActionBuildingAnimation(event);
-        previous.revealAction(GameState.Action.PRODUCTION);
+        previous.playSelection(GameState.Action.PRODUCTION);
         for (int tick = 0; tick < 40; tick++) {
             previous.tick();
         }
         FlashActionBuildingAnimation reused = new FlashActionBuildingAnimation(event, previous);
-        reused.revealAction(GameState.Action.PRODUCTION);
+        reused.playSelection(GameState.Action.PRODUCTION);
         assertFrameTrace(reused, 3996, 50,
                 new int[]{0, 1, 9, 10, 25}, new int[]{41, 42, 50, 1, 1});
         assertTrue("The selection highlight is still playing after factory smoke stops", reused.isAnimating());
@@ -92,12 +93,13 @@ public final class FlashActionBuildingAnimationTest {
 
     @Test
     public void eachNationsSelectionRingPlaysThirtyFramesOnlyForItsAnnouncedAction() {
-        FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(
-                eventFor(GameState.Action.MASS_MEDIA));
+        GameState.ActionBuildingEvent event = eventFor(GameState.Action.MASS_MEDIA);
+        FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(event);
         for (int i = 0; i < 30; i++) animation.tick();
-        animation.revealAction(GameState.Action.RESOURCES);
+        assertEquals(0, SourceActionLabelMapping.selectionSlot(List.of(event), event.playerId,
+                GameState.Action.RESOURCES));
         assertEquals(0, animation.getNestedFrameIndex(5277, 30));
-        animation.revealAction(GameState.Action.MASS_MEDIA);
+        animation.playSelection(GameState.Action.MASS_MEDIA);
         assertTrue(animation.isAnimating());
         for (int expected = 1; expected < 30; expected++) {
             animation.tick();
