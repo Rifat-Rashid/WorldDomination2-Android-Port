@@ -818,6 +818,10 @@
       "defenseSliderUsesOriginalCandidatesAndRoundedUnusedAmounts"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
+      "sourceSliderLatchesTrackAndSettlesTheLastMotionValue"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourceProductionFooterInstrumentedTest",
       "selectedTotalFitsSourceFieldAtBothAspectRatios"
     ],

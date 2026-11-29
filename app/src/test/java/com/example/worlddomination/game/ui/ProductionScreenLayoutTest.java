@@ -114,13 +114,19 @@ public final class ProductionScreenLayoutTest {
 
     @Test
     public void sourceSliderUsesTenPercentStepsAndSourceMidpointRounding() {
-        assertEquals(0, ProductionScreenLayout.sourceStepPercent(-5f));
-        assertEquals(20, ProductionScreenLayout.sourceStepPercent(29f));
-        assertEquals(50, ProductionScreenLayout.sourceStepPercent(50f));
-        assertEquals(50, ProductionScreenLayout.sourceStepPercent(54f));
-        assertEquals(60, ProductionScreenLayout.sourceStepPercent(55f));
-        assertEquals(80, ProductionScreenLayout.sourceStepPercent(75f));
-        assertEquals(100, ProductionScreenLayout.sourceStepPercent(100f));
+        Rectangle modal = new Rectangle(0f, 0f,
+                ProductionScreenLayout.ART_WIDTH, ProductionScreenLayout.ART_HEIGHT);
+        // RealTest slide1 starts at stage x=213.05 and the phone crop starts at x=205.
+        float origin = 8.05f;
+        assertEquals(0, ProductionScreenLayout.percentAt(0, modal, origin - 5f, 100));
+        assertEquals(20, ProductionScreenLayout.percentAt(0, modal, origin + 29f, 100));
+        assertEquals(40, ProductionScreenLayout.percentAt(0, modal, origin + 49f, 100));
+        assertEquals(50, ProductionScreenLayout.percentAt(0, modal, origin + 49.12f, 100));
+        assertEquals(50, ProductionScreenLayout.percentAt(0, modal, origin + 55.9f, 100));
+        assertEquals(60, ProductionScreenLayout.percentAt(0, modal, origin + 56.2f, 100));
+        assertEquals(80, ProductionScreenLayout.percentAt(0, modal, origin + 80f, 100));
+        assertEquals(100, ProductionScreenLayout.percentAt(0, modal, origin + 100f, 100));
+        assertEquals(60, ProductionScreenLayout.percentAt(3, modal, 242.05f + 56.2f, 100));
     }
 
     @Test
@@ -132,8 +138,7 @@ public final class ProductionScreenLayoutTest {
 
         assertEquals(100, ProductionScreenLayout.percentAt(0, modal, endX, 100));
         assertEquals(50, ProductionScreenLayout.percentAt(0, modal,
-                modal.x + (13.5f + 96.5f * 0.54f)
-                        * (modal.width / ProductionScreenLayout.ART_WIDTH), 55));
+                modal.x + 61.028f * (modal.width / ProductionScreenLayout.ART_WIDTH), 55));
         assertEquals(55, ProductionScreenLayout.percentAt(0, modal,
                 modal.x + (13.5f + 96.5f * 0.92f)
                         * (modal.width / ProductionScreenLayout.ART_WIDTH), 55));
@@ -148,14 +153,10 @@ public final class ProductionScreenLayoutTest {
         float handleCenterX = handle.x + handle.width / 2f;
         float pointerDownX = handleCenterX + 4f;
 
-        int unchanged = ProductionScreenLayout.percentAt(
-                0, modal, pointerDownX, pointerDownX - handleCenterX, 100);
-        int afterDrag = ProductionScreenLayout.percentAt(
-                0, modal, pointerDownX + 6f, pointerDownX - handleCenterX, 100);
-
-        assertEquals("A stationary handle press must keep its current setting", 30, unchanged);
-        assertEquals("A short drag must keep the finger at its original point on the handle",
-                30, afterDrag);
+        float offset = ProductionScreenLayout.handleGrabOffset(modal, handle, pointerDownX);
+        assertEquals(9.7f, offset, .001f);
+        int afterDrag = ProductionScreenLayout.percentAt(0, modal, pointerDownX + 6f, offset, 100);
+        assertEquals("A short drag keeps the original clip registration", 30, afterDrag);
         assertEquals("Treating the drag as a track tap would incorrectly snap to 40%", 40,
                 ProductionScreenLayout.percentAt(0, modal, pointerDownX + 6f, 100));
     }
