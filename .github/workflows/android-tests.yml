@@ -302,7 +302,7 @@ jobs:
             task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.simulation.GameStateTest"'
           - id: bioload-control-state-tests
             check: Bioload control state and expiry
-            task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.simulation.GameStateTest.weaponBioloadStatusIsAvailableForInterfaceRendering" --tests "com.example.worlddomination.game.ai.OpponentAITest.biologicalStrikeBlocksHumanActionsAndRestoresTemporaryWeaponLocks" --tests "com.example.worlddomination.game.simulation.SourceDisabledActionSelectionTest"'
+            task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.simulation.GameStateTest.weaponBioloadStatusIsAvailableForInterfaceRendering" --tests "com.example.worlddomination.game.ai.OpponentAITest.biologicalStrikeBlocksHumanActionsAndRestoresTemporaryWeaponLocks" --tests "com.example.worlddomination.game.simulation.SourceDisabledActionSelectionTest" --tests "com.example.worlddomination.game.simulation.SourceTechnologyControlLockTest"'
           - id: prepared-ship-map-tap-tests
             check: Prepared ship city-tap selection
             task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.ui.PreparedShipStrikeSelectionTest"'

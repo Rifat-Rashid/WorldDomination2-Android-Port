@@ -381,6 +381,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "technologyControlAcceptsResearchWithCanonicalTechnologyHazard"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "originalMenusSelectTargetsEquipmentAndQueueAllFiveActions"
     ],
     [
