@@ -111,6 +111,7 @@ import com.example.worlddomination.game.rendering.SourceBattleUnitPlayback;
 import com.example.worlddomination.game.rendering.SourceBattleTicker;
 import com.example.worlddomination.game.rendering.SourceEndgameRenderer;
 import com.example.worlddomination.game.rendering.SourceRivalCeasefireRenderer;
+import com.example.worlddomination.game.rendering.SourcePortraitInstructionStrip;
 import com.example.worlddomination.game.assets.OriginalEndgameAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
@@ -341,6 +342,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle portraitStrip = new Rectangle();
     private final SourceRivalCeasefireRenderer rivalCeasefireRenderer =
             new SourceRivalCeasefireRenderer();
+    private final SourcePortraitInstructionStrip portraitStripRenderer =
+            new SourcePortraitInstructionStrip();
     private final Rectangle[] portraitCards = new Rectangle[4];
     private final int[] portraitPlayerIds = {-1, -1, -1, -1};
     private final Rectangle toolbarPanel = new Rectangle();
@@ -704,7 +707,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         actionSlots[1].set(actionSlots[0].x + firstWidth + 4f, tubeY,
                 firstWidth, 33f);
         confirmButton.set(actionPanel.x + actionPanel.width - 35f, tubeY, 27f, 33f);
-        portraitStrip.set(centerHeader.x + 6f, centerHeader.y + 2f, centerHeader.width - 12f, 10f);
+        SourcePortraitInstructionStrip.layout(centerHeader, portraitStrip);
         for (int i = 0; i < actionFooterButtons.length; i++) {
             ActionFooterLayout.setButtonBounds(messagePanel, i, actionFooterButtons[i]);
         }
@@ -2349,9 +2352,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         drawPanelFill(leftPanel);
         drawPanelFill(rightPanel);
         drawPanelFill(mapFrame);
-        shapes.setColor(0.015f, 0.035f, 0.048f, 1f);
-        shapes.rect(portraitStrip.x, portraitStrip.y,
-                portraitStrip.width, portraitStrip.height);
         shapes.end();
 
         batch.setProjectionMatrix(camera.combined);
@@ -2380,10 +2380,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         batch.draw(actionTubeAssets.getFrame(actionSlotAnimation.getFrame(1)), actionSlots[1].x, actionSlots[1].y,
                 actionSlots[1].width, actionSlots[1].height);
         turnControlRenderer.drawConfirm(batch, confirmButton, confirmTurnAnimation.getFrame());
-        batch.setColor(0.56f, 0.70f, 0.75f, 0.90f);
-        batch.draw(uiAssets.metalTile, portraitStrip.x, portraitStrip.y,
-                portraitStrip.width, portraitStrip.height);
-        batch.setColor(Color.WHITE);
+        portraitStripRenderer.draw(batch, flashAnimationAssets, portraitStrip);
         drawPortraitMeters();
         batch.end();
 
