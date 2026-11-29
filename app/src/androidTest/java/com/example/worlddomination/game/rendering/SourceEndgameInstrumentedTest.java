@@ -619,7 +619,12 @@ public final class SourceEndgameInstrumentedTest {
 
     private static void render(WorldDominationGame app) throws Exception {
         field(WorldDominationGame.class, "skipNextFrameDelta").setBoolean(app, true);
-        app.render();
+        try {
+            app.render();
+        } catch (RuntimeException | Error failure) {
+            SourceLegalTerminalPlaybackInstrumentedTest.cleanFailedDrawing(app, failure);
+            throw failure;
+        }
         assertEquals("Endgame drawing must not leave an OpenGL error", GL20.GL_NO_ERROR,
                 Gdx.gl.glGetError());
     }

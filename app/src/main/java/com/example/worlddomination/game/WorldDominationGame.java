@@ -2554,14 +2554,16 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         batch.setColor(Color.WHITE);
     }
 
-    private void drawPortraits() {
-        int visiblePlayers = 0;
+    private int visibleRivalCount() {
+        int count = 0;
         for (int playerId = 1; playerId < 5; playerId++) {
-            GameState.PlayerState player = game.getPlayerState(playerId);
-            if (player.getPlayerColor() != 0) {
-                visiblePlayers++;
-            }
+            if (game.getPlayerState(playerId).getPlayerColor() != 0) count++;
         }
+        return count;
+    }
+
+    private void drawPortraits() {
+        int visiblePlayers = visibleRivalCount();
         for (int slot = 0; slot < portraitCards.length; slot++) {
             portraitPlayerIds[slot] = -1;
             portraitCards[slot].set(0f, 0f, 0f, 0f);
@@ -4459,11 +4461,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         preparePhonePanel(stockPanel);
         preparePhonePanel(messagePanel);
         preparePhonePanel(actionPanel);
-        int visiblePlayers = 0;
-        for (int id = 1; id < 5; id++) {
-            GameState.PlayerState player = game.getPlayerState(id);
-            if (player.alive || player.getLeaderId() >= 0) visiblePlayers++;
-        }
+        int visiblePlayers = visibleRivalCount();
         if (visiblePlayers > 0) {
             phonePanelRenderer.prepare(Math.round(Math.min(84f,
                     (centerHeader.width - 16f) / visiblePlayers) - 3f),
