@@ -31,9 +31,11 @@ val copyGdxAndroidNatives = tasks.register<Copy>("copyGdxAndroidNatives") {
     into(generatedNativesDirectory)
 }
 
-// Set these outside the repository (environment or user-level Gradle properties).
-val betaApplicationId = providers.gradleProperty("wd2ApplicationId")
+val playApplicationId = "com.rashid.worlddomination2"
+val debugApplicationId = providers.gradleProperty("wd2ApplicationId")
     .getOrElse("com.example.worlddomination")
+
+// Set upload signing outside the repository (environment or user-level Gradle properties).
 fun uploadSetting(property: String, environment: String) =
     providers.gradleProperty(property).orElse(providers.environmentVariable(environment)).orNull
 val uploadStoreFile = uploadSetting("wd2UploadStoreFile", "WD2_UPLOAD_STORE_FILE")
@@ -95,10 +97,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = betaApplicationId
+        applicationId = debugApplicationId
         minSdk = 24
         targetSdk = 37
-        versionCode = 13
+        versionCode = 14
         versionName = "0.1.0-beta.11"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -174,6 +176,9 @@ androidComponents {
     beforeVariants(selector().withBuildType("release")) {
         it.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
     }
+    onVariants(selector().withBuildType("release")) {
+        it.applicationId.set(playApplicationId)
+    }
 }
 
 tasks.named("preBuild").configure {
@@ -191,14 +196,9 @@ dependencies {
 
 val verifyPlayUploadConfiguration = tasks.register("verifyPlayUploadConfiguration") {
     group = "verification"
-    description = "Rejects placeholder application IDs and missing upload signing before a Play build."
-    val applicationIdForUpload = betaApplicationId
+    description = "Checks upload signing before a Play build."
     val signingAvailable = hasUploadSigning && uploadKeyExists
     doLast {
-        check(!applicationIdForUpload.startsWith("com.example.") &&
-                applicationIdForUpload.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+"))) {
-            "Set -Pwd2ApplicationId to the permanent Play application ID before preparing an upload."
-        }
         check(signingAvailable) {
             "Configure a real upload keystore using the external wd2Upload properties or WD2_UPLOAD variables."
         }
@@ -207,7 +207,7 @@ val verifyPlayUploadConfiguration = tasks.register("verifyPlayUploadConfiguratio
 
 tasks.register("preparePlayBeta") {
     group = "build"
-    description = "Builds the release AAB only after validating the permanent ID and upload signing."
+    description = "Builds the release AAB after validating upload signing."
     dependsOn(verifyPlayUploadConfiguration, "bundleRelease")
 }
 

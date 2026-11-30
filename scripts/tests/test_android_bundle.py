@@ -52,21 +52,26 @@ class NativeReleaseTests(unittest.TestCase):
 
 class ReleaseManifestTests(unittest.TestCase):
     source = ('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
-              'package="org.example.game" android:versionCode="2" android:versionName="0.1.0-beta.1">'
+              'package="com.rashid.worlddomination2" android:versionCode="2" android:versionName="0.1.0-beta.1">'
               '<application android:debuggable="false" /></manifest>')
 
     def test_accepts_non_debuggable_release(self):
-        check.verify_manifest(self.source, True)
+        check.verify_manifest(self.source)
 
     def test_rejects_debuggable_release(self):
         with self.assertRaisesRegex(ValueError, "debuggable"):
             check.verify_manifest(self.source.replace('debuggable="false"', 'debuggable="true"'))
 
-    def test_placeholder_id_is_allowed_for_ci_but_never_for_upload(self):
-        text = self.source.replace("org.example.game", "com.example.worlddomination")
-        check.verify_manifest(text)
-        with self.assertRaisesRegex(ValueError, "permanent"):
-            check.verify_manifest(text, True)
+    def test_rejects_an_unregistered_release_package(self):
+        for wrong in ("com.example.worlddomination", "com.rashid.worlddomination2.qa"):
+            text = self.source.replace("com.rashid.worlddomination2", wrong)
+            with self.subTest(package=wrong), self.assertRaisesRegex(ValueError, "Release package must be"):
+                check.verify_manifest(text)
+
+    def test_rejects_a_missing_release_package(self):
+        text = self.source.replace('package="com.rashid.worlddomination2" ', '')
+        with self.assertRaisesRegex(ValueError, "found none"):
+            check.verify_manifest(text)
 
     def test_release_internet_requires_cleartext_traffic_disabled(self):
         text = self.source.replace("<application", '<uses-permission android:name="android.permission.INTERNET" /><application')

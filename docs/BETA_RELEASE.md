@@ -2,7 +2,7 @@
 
 The beta uses the native Android `:app` module, Java 11 source compatibility,
 JDK 17, and the Gradle wrapper. It runs offline. The current beta version is
-`0.1.0-beta.11`, version code `13`.
+`0.1.0-beta.11`, version code `14`.
 
 ## Build and verify
 
@@ -22,9 +22,9 @@ checks also remain enabled.
 
 ## Prepare a Play upload
 
-Choose the permanent application ID and the upload key for the Play Console
-app before the first upload. `com.example.worlddomination` is the existing
-development ID; `preparePlayBeta` rejects it for uploads.
+The release variant uses the registered Play application ID
+`com.rashid.worlddomination2`. Debug builds use `com.example.worlddomination`
+by default. Use `wd2ApplicationId` to change the debug app ID for QA.
 
 Keep the following settings in user-level Gradle properties outside the
 repository, or use the corresponding environment variables. Do not put
@@ -37,10 +37,10 @@ keystores, passwords, or signing configuration in project files or commits.
 | `wd2UploadKeyAlias` | `WD2_UPLOAD_KEY_ALIAS` |
 | `wd2UploadKeyPassword` | `WD2_UPLOAD_KEY_PASSWORD` |
 
-With all four configured, use the confirmed ID:
+With all four configured, prepare the release bundle:
 
 ```powershell
-.\gradlew.bat --no-configuration-cache :app:preparePlayBeta -Pwd2ApplicationId=your.permanent.id
+.\gradlew.bat --no-configuration-cache :app:preparePlayBeta
 ```
 
 Back up the upload keystore securely. Android Studio's normal **Generate Signed
@@ -53,7 +53,7 @@ its manifest, then run:
 python scripts/verify_android_bundle.py app/build/outputs/bundle/release/app-release.aab --manifest manifest.xml --require-upload
 ```
 
-This gate rejects an unsigned bundle, a placeholder application ID, a
+This gate rejects an unsigned bundle, an incorrect Play application ID, a
 debuggable manifest, missing current UI/audio, and incompatible 64-bit native
 libraries. Signature authenticity should also be checked with JDK `jarsigner`.
 Increase the version code for each subsequent Play upload.
