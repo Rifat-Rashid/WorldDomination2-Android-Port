@@ -134,6 +134,7 @@
     "com.example.worlddomination.game.rendering.SourceHiddenHelpContextRecoveryInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceHiddenOutcomeInstrumentedTest",
     "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
     "com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest",
     "com.example.worlddomination.game.rendering.ManualSaveProcessRestartInstrumentedTest"
   ],
@@ -207,6 +208,7 @@
         "com.example.worlddomination.game.rendering.SourceHiddenHelpContextRecoveryInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceHiddenOutcomeInstrumentedTest",
         "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
         "com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest",
         "com.example.worlddomination.game.rendering.ManualSaveProcessRestartInstrumentedTest"
       ],
@@ -1238,6 +1240,14 @@
     [
       "com.example.worlddomination.game.rendering.SourceHiddenOutcomeInstrumentedTest",
       "cheatedVictoryShowsAuthoredScoreWithoutSavingPersonalBest"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
+      "livingHumanCityTouchAndHoverMatchOriginalPopup"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
+      "rivalRuinsAndBattleDoNotShowPopulation"
     ],
     [
       "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest",
