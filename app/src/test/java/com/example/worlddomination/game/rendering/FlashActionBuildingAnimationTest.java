@@ -75,9 +75,6 @@ public final class FlashActionBuildingAnimationTest {
                 .findFirst().orElseThrow(AssertionError::new);
         assertEquals("factory", event.frameName);
         FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(event);
-        for (int tick = 0; tick < FlashActionBuildingAnimation.FADE_TICKS; tick++) {
-            animation.tick();
-        }
         assertEquals(0, SourceActionLabelMapping.selectionSlot(
                 game.getLastTurnActionBuildings(), 0, GameState.Action.ATTACK));
         animation.tick();
