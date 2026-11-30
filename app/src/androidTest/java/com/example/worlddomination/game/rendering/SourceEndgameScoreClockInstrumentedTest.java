@@ -2,22 +2,34 @@ package com.example.worlddomination.game.rendering;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.persistence.GameSaveStore;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.ui.EndgameScreenLayout;
 import com.example.worlddomination.game.ui.MatchOutcomeSequence;
+import com.example.worlddomination.game.ui.SplashScreenState;
+import com.example.worlddomination.game.ui.TitleMenuLayout;
+import com.example.worlddomination.platform.persistence.AndroidGameSaveStore;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import static com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest.createStoreDirectory;
+import static com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest.removeStoreDirectory;
+import static com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest.render;
+import static com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest.tap;
 import static org.junit.Assert.*;
 
 /** The legal source victory's isolated score clock, exercised through the real World. */
@@ -115,10 +127,68 @@ public final class SourceEndgameScoreClockInstrumentedTest {
                         assertFalse(context + "score visibility", sequence.isScoreVisible());
                     }
                 }
+                assertRestartReturnsToTitleWithSavedSlot(app, game);
             } finally {
                 field(WorldDominationGame.class, "personalBestStore").set(app, store);
             }
         });
+    }
+
+    private static void assertRestartReturnsToTitleWithSavedSlot(WorldDominationGame app,
+                                                               GameState finishedGame) throws Exception {
+        File directory = createStoreDirectory();
+        GameSaveStore priorStore = (GameSaveStore) field(WorldDominationGame.class, "gameSaveStore").get(app);
+        try {
+            GameSaveStore store = AndroidGameSaveStore.create(directory);
+            GameState checkpoint = SettingsSaveLoadInstrumentedTest.newMatch();
+            SettingsSaveLoadInstrumentedTest.queue(checkpoint, GameState.Action.RESOURCES);
+            store.save(2, checkpoint);
+            app.setGameSaveStore(store);
+
+            SourceEndgameRenderer renderer = (SourceEndgameRenderer)
+                    field(WorldDominationGame.class, "endgameRenderer").get(app);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+            while (!renderer.update() && System.nanoTime() < deadline) {
+                Thread.sleep(10L);
+            }
+            assertTrue("Score artwork is ready", renderer.isReady());
+            render(app);
+            assertNull("Title graphics were released during the match",
+                    field(WorldDominationGame.class, "titleRenderer").get(app));
+            EndgameScreenLayout endgame = renderer.layout();
+            tap(app, new Rectangle(endgame.x(549f) - 1f, endgame.y(468f) - 1f, 2f, 2f));
+
+            SplashScreenState splash = (SplashScreenState)
+                    field(WorldDominationGame.class, "splashState").get(app);
+            assertTrue("Endgame New Game returns to the title", splash.isVisible());
+            assertNull(SettingsSaveLoadInstrumentedTest.game(app));
+            assertFalse(field(WorldDominationGame.class, "titlePickingSlots").getBoolean(app));
+            assertNull(field(WorldDominationGame.class, "endgameRenderer").get(app));
+            GameSetup nextSetup = (GameSetup) field(WorldDominationGame.class, "setup").get(app);
+            assertEquals(5, nextSetup.getPlayerColor());
+            assertEquals(3, nextSetup.getStartingBuilding());
+            assertEquals(1, nextSetup.getDifficulty());
+            assertFalse(nextSetup.canStart());
+            assertEquals(0.9766334965740477, finishedGame.createPresentationRandomCopy().nextDouble(), 0d);
+
+            render(app);
+            assertNotNull("Returning to the title recreates its graphics",
+                    field(WorldDominationGame.class, "titleRenderer").get(app));
+            TitleMenuLayout title = (TitleMenuLayout) field(WorldDominationGame.class, "titleMenu").get(app);
+            tap(app, title.continueGame);
+            assertTrue(field(WorldDominationGame.class, "titlePickingSlots").getBoolean(app));
+            tap(app, title.slots[1]);
+            GameState loaded = SettingsSaveLoadInstrumentedTest.game(app);
+            assertNotNull("A saved slot is still loadable through Continue", loaded);
+            assertFalse(splash.isVisible());
+            assertEquals(GameState.MatchStatus.ONGOING, loaded.getMatchStatus());
+            assertEquals(GameState.Action.RESOURCES, loaded.getQueuedAction(0));
+            assertEquals(checkpoint.createPresentationRandomCopy().nextDouble(),
+                    loaded.createPresentationRandomCopy().nextDouble(), 0d);
+        } finally {
+            app.setGameSaveStore(priorStore);
+            removeStoreDirectory(directory);
+        }
     }
 
     private static JsonValue readJson(String name, String expectedSha) throws Exception {

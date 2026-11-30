@@ -27,6 +27,8 @@ import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.MatchOutcomePresentation;
 import com.example.worlddomination.game.ui.MatchOutcomeSequence;
+import com.example.worlddomination.game.ui.SplashScreenState;
+import com.example.worlddomination.game.ui.TitleMenuLayout;
 import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -312,10 +314,20 @@ public final class SourceEndgameInstrumentedTest {
                         assertScoreGlyphColor(app);
                     }
                     tapSource(app, 553f, 465f);
-                    assertNull("Authored New Game returns to setup",
+                    assertNull("Authored New Game releases the finished match",
                             field(WorldDominationGame.class, "game").get(app));
                     assertNull("New setup disposes the finished match atlas",
                             field(WorldDominationGame.class, "endgameAssets").get(app));
+                    render(app);
+                    assertTrue(((SplashScreenState) splash).isVisible());
+                    capture(prefix + "-restart-title.png");
+                    TitleMenuLayout title = (TitleMenuLayout) field(WorldDominationGame.class,
+                            "titleMenu").get(app);
+                    SettingsSaveLoadInstrumentedTest.tap(app, title.newGame);
+                    render(app);
+                    assertFalse("New Game on the title opens character selection",
+                            ((SplashScreenState) splash).isVisible());
+                    assertFalse(((GameSetup) field(WorldDominationGame.class, "setup").get(app)).canStart());
                 } catch (Throwable error) {
                     failure.set(error);
                 } finally {

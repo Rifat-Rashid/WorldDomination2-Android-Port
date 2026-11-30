@@ -8,6 +8,10 @@ public final class SplashScreenState {
         return visible;
     }
 
+    public void show() {
+        visible = true;
+    }
+
     /** @return true only when this call dismissed the splash screen. */
     public boolean dismiss() {
         if (!visible) {

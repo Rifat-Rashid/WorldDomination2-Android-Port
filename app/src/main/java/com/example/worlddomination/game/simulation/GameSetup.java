@@ -222,11 +222,4 @@ public final class GameSetup {
         return gameplayRandom.copy();
     }
 
-    /**
-     * Restarts the setup menu from its own source RNG stream. The match receives
-     * a copy of this stream, so gameplay draws must not affect the next menu.
-     */
-    public GameSetup createNextSetup() {
-        return new GameSetup(copyGameplayRandom());
-    }
 }

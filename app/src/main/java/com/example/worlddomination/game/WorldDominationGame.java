@@ -642,8 +642,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         battlefieldFrameRenderer = new OriginalBattlefieldFrame(uiAssets.battlefieldFrame);
         setupPanelRenderer = new SourceSetupPanelRenderer();
         splashAssets = new OriginalSplashAssets();
-        titleGlobe = new MenuGlobeRenderer();
-        titleRenderer = new TitleMenuRenderer();
         cityAssets = new OriginalCityAssets(true);
         audio.initialize();
         setup = new GameSetup(System.nanoTime());
@@ -2052,6 +2050,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawTitleMenu() {
+        if (titleGlobe == null) titleGlobe = new MenuGlobeRenderer();
+        if (titleRenderer == null) titleRenderer = new TitleMenuRenderer();
         if (titleSavesDirty) refreshTitleSaves();
         titleGlobe.draw(camera.combined, titleMenu.globeX, titleMenu.globeY, titleMenu.globeRadius, titleRotationTurns);
         batch.setProjectionMatrix(camera.combined);
@@ -4452,12 +4452,21 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void beginNewGameSetup() {
+        setup = game.createRestartSetup();
         resetMatchPresentation();
-        setup = setup == null ? new GameSetup(System.nanoTime()) : setup.createNextSetup();
         setupLeaderListStart = 0;
         setupLeaderName = "";
         setupMessage = "SELECT ONE TO FOUR OPPONENTS TO BEGIN";
         showSetupMessage = false;
+        splashState.show();
+        splashContinuePending = false;
+        splashPointerDown = false;
+        titlePickingSlots = false;
+        titlePressed = TitleMenuLayout.Action.NONE;
+        titleRotationTurns = 0f;
+        titleSavesDirty = true;
+        skipNextFrameDelta = true;
+        Gdx.graphics.requestRendering();
     }
 
     private void resetMatchPresentation() {
