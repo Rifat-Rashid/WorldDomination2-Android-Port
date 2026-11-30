@@ -53,6 +53,8 @@ public final class BattlefieldCityRenderer {
     private static final int CITY_COUNT = BattlefieldCityLayout.PLAYER_COUNT
             * BattlefieldCityLayout.CITIES_PER_PLAYER;
     private static final FlashColorTransform[] PLAYER_TINTS = createPlayerTints();
+    private static final int BULLET_HOLES_LAST_FRAME = 16;
+    private static final int CITY_REMOVES_BULLET_HOLES_FRAME = 20;
     private static final int LAST_DUST_FRAME = 49; // explosion_dust stops at frame 50.
 
     private final OriginalCityAssets cityAssets;
@@ -100,6 +102,8 @@ public final class BattlefieldCityRenderer {
         final CityShrinkSequence[] citySequences = new CityShrinkSequence[CITY_COUNT];
         final CityPropagandaBeamSequence[] propagandaSequences =
                 new CityPropagandaBeamSequence[CITY_COUNT];
+        // Zero is stopped. One is the empty first frame after play() and before host advance.
+        final int[] bulletHolesFrames = new int[CITY_COUNT];
         final int[] trackedTargets = new int[CITY_COUNT];
         final SourceCityImpactState[] sourceImpacts = new SourceCityImpactState[CITY_COUNT];
         final List<List<CityDust>> sourceDust = new ArrayList<>(CITY_COUNT);
@@ -451,10 +455,17 @@ public final class BattlefieldCityRenderer {
             if (hiddenExplosionFrames[address] >= 0 && hiddenExplosionFrames[address] < 90)
                 hiddenExplosionFrames[address]++;
         }
+        int holes = activeState.bulletHolesFrames[address];
+        if (holes > 0) {
+            activeState.bulletHolesFrames[address] = holes == BULLET_HOLES_LAST_FRAME
+                    || citySequences[address].getFrameNumber() >= CITY_REMOVES_BULLET_HOLES_FRAME
+                    ? 0 : holes + 1;
+        }
         bioloadCloudRenderer.tickSourceCity(address);
     }
 
     private void detachSourceCityChildren(int address) {
+        activeState.bulletHolesFrames[address] = 0;
         // Backward seeks rebuild the display list. An unattached callback belongs to the city.
         sourceDust.get(address).removeIf(child -> child.depth >= 0);
         bioloadCloudRenderer.detachSourceCloud(address);
@@ -477,6 +488,7 @@ public final class BattlefieldCityRenderer {
     private void clearSourceImpacts() {
         clearCapturedCityFrame();
         dustCleanupQueue.clear();
+        Arrays.fill(activeState.bulletHolesFrames, 0);
         for (int address = 0; address < CITY_COUNT; address++) {
             sourceImpacts[address] = null;
             sourceDust.get(address).clear();
@@ -485,6 +497,19 @@ public final class BattlefieldCityRenderer {
             hiddenExplosionFrames[address] = -1;
             hiddenExplosionDepths[address] = -1;
         }
+    }
+
+    /** Unit.moveUnit calls play on each shooting visit. An already playing clip keeps its frame. */
+    public void playSourceCityGunfire(int address) {
+        int parent = citySequences[address].getFrameNumber();
+        if (isBattleActive() && parent > 0 && parent < CITY_REMOVES_BULLET_HOLES_FRAME
+                && activeState.bulletHolesFrames[address] == 0) {
+            activeState.bulletHolesFrames[address] = 1;
+        }
+    }
+
+    public int getSourceCityBulletHolesFrame(int address) {
+        return Math.max(1, activeState.bulletHolesFrames[address]);
     }
 
     public int getSourceCityFrame(int address) { return citySequences[address].getFrameNumber(); }
@@ -621,6 +646,8 @@ public final class BattlefieldCityRenderer {
                 if (alpha < 1f) batch.setColor(red, green, blue, previousAlpha);
             }
         }
+        drawCityGunfire(batch, mapBounds, owner.getReligionCode(), playerId, cityIndex,
+                cityAddress, sequence);
         drawPropagandaBeams(batch, mapBounds, owner, playerId, cityIndex,
                 cityAddress, sequence.getAlpha());
         int cloudDepth = bioloadCloudRenderer.isSourceAttached(cityAddress)
@@ -698,6 +725,34 @@ public final class BattlefieldCityRenderer {
                                int address) {
         if (address < 0 || address >= CITY_COUNT) return;
         orderMarkerRenderer.drawCity(batch, mapBounds, game, address);
+    }
+
+    private void drawCityGunfire(SpriteBatch batch, Rectangle bounds, String religionCode,
+                                 int playerId, int cityIndex, int address, CityShrinkSequence city) {
+        int frameIndex = activeState.bulletHolesFrames[address] - 1;
+        if (frameIndex < 1 || city.getAlpha() <= 0) return;
+        FlashAnimationTimeline style = flashAssetsCityTimeline(religionCode);
+        FlashAnimationTimeline.Frame parent = style == null ? null : style.getFrame(city.getFrameNumber() - 1);
+        if (parent == null) return;
+        for (FlashAnimationTimeline.Layer layer : parent.layers) {
+            if (!"bulletHoles".equals(layer.name)) continue;
+            FlashAnimationTimeline hits = flashAssetsTimeline(layer.shapeId);
+            if (hits == null) return;
+            float color = batch.getPackedColor();
+            ShaderProgram shader = batch.getShader();
+            try {
+                batch.setShader(null);
+                beamTransforms[0].setIdentity();
+                beamTransforms[1].setProduct(beamTransforms[0], layer.a, layer.b, layer.c,
+                        layer.d, layer.tx, layer.ty);
+                drawBeamFrame(batch, bounds, hits.getFrame(frameIndex), playerId, cityIndex,
+                        frameIndex, layer.alpha, city.getAlpha() / 100f, null, 1);
+            } finally {
+                batch.setShader(shader);
+                batch.setPackedColor(color);
+            }
+            return;
+        }
     }
 
     private void drawPropagandaBeams(SpriteBatch batch, Rectangle mapBounds,

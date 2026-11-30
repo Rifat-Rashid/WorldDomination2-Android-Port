@@ -40,6 +40,7 @@
     "com.example.worlddomination.game.rendering.SourceBattleDepthsInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBattleDepthRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceInfantryDepthsInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceInfantryCityHitInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceInfantryDepthRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceChinookDepthsInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceChinookDepthRenderingInstrumentedTest",
@@ -232,6 +233,7 @@
         "com.example.worlddomination.game.rendering.SatelliteAudioInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattleDepthRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceInfantryDepthsInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceInfantryCityHitInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceInfantryDepthRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceChinookDepthRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceSuicideDepthRenderingInstrumentedTest",
@@ -1254,6 +1256,14 @@
     [
       "com.example.worlddomination.game.rendering.SourceInfantryAudioInstrumentedTest",
       "legalApacheAndMarinesFollowSourceAudioVisits"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceInfantryCityHitInstrumentedTest",
+      "legalSoldierHitsMatchTheIndependentCityInk"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceInfantryCityHitInstrumentedTest",
+      "legalMarinesHitOnlyTheTargetCityAndClear"
     ]
   ]
 }

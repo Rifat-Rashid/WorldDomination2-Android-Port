@@ -16,6 +16,7 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -222,8 +223,11 @@ public final class FlashApacheMarineAnimationTest {
         SourceCityImpactState privateCity = new SourceCityImpactState(
                 city.populationMillions, city.artworkFrame);
         List<Double> reportedCasualties = new ArrayList<>();
+        List<String> cityCallbacks = new ArrayList<>(3);
+        animation.setCityGunfireCallback(() -> cityCallbacks.add("gunfire"));
         double casualtyShare = event.casualtiesMillions / 3d;
         animation.setCityImpactCallback(() -> {
+            cityCallbacks.add("impact");
             assertNull("source city stays on frame six", privateCity.apply(casualtyShare,
                     presentationRandom));
             reportedCasualties.add(privateCity.getCumulativeCasualties());
@@ -262,8 +266,10 @@ public final class FlashApacheMarineAnimationTest {
         ActionBuildingFlameClock flame = new ActionBuildingFlameClock(presentationRandom);
         compareDouble(mismatches, "post-host-initialization RNG", 0.4740046511372964,
                 presentationRandom.copy().nextDouble());
+        int gunfireTotal = 0;
         for (int tick = 0; tick < 526; tick++) {
             sound.atTick(tick);
+            cityCallbacks.clear();
             int priorReports = reportedCasualties.size();
             boolean earlyReturn = false;
             if (tick > 0) {
@@ -301,6 +307,20 @@ public final class FlashApacheMarineAnimationTest {
             int expectedReports = tick == 414 || tick == 424 || tick == 431 ? 1 : 0;
             assertEquals("source marine city callback at tick " + tick,
                     expectedReports, reportedCasualties.size() - priorReports);
+            // The third marine starts earliest. Removing the first visited
+            // marine on tick 425 skips the next marine's gunfire callback.
+            int gunfire = (tick >= 354 && tick <= 413 ? 1 : 0)
+                    + (tick >= 364 && tick <= 423 ? 1 : 0)
+                    + (tick >= 370 && tick <= 430 && tick != 425 ? 1 : 0);
+            List<String> expected = Collections.nCopies(gunfire, "gunfire");
+            if (tick == 414) expected = List.of("gunfire", "gunfire", "impact");
+            if (tick == 424) expected = List.of("impact", "gunfire");
+            if (tick == 431) {
+                expected = List.of("impact");
+                assertEquals(0.48861880442715255, presentationRandom.copy().nextDouble(), 0d);
+            }
+            assertEquals("source shot and impact order at tick " + tick, expected, cityCallbacks);
+            gunfireTotal += gunfire;
             boolean marineRemovedThisTick = false;
             if (tick == 290) compareDouble(mismatches,
                     "RNG before first marine activation", 0.8943997782145745,
@@ -392,6 +412,7 @@ public final class FlashApacheMarineAnimationTest {
             }
         }
         sound.assertMatches("source-soldier2-audio-callbacks.tsv");
+        assertEquals(180, gunfireTotal);
         assertEquals(List.of(8d / 3d, 16d / 3d, 8d), reportedCasualties);
         assertEquals(82, game.getPlayerState(1).getCity(0).populationMillions);
         assertTrue("Native replay differs from source on " + mismatches.size()

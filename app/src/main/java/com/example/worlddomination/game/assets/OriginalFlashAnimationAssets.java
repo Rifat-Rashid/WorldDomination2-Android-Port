@@ -399,8 +399,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             Map<Integer, FlashAnimationTimeline> loadedNestedTimelines = new LinkedHashMap<>();
             Map<Integer, FlashAnimationTimeline> loadedCityTimelines =
                     loadCityTimelines(scene);
-            Map<Integer, FlashAnimationTimeline> cityPropagandaOverlays =
-                    loadCityPropagandaOverlayTimelines(scene, loadedCityTimelines);
+            Map<Integer, FlashAnimationTimeline> cityOverlays =
+                    loadCityOverlayTimelines(scene, loadedCityTimelines);
             FlashAnimationTimeline loadedCenterUi = loadTimelineBySymbolId(
                     scene, CENTER_UI_SYMBOL_ID);
             int researchFrame = loadedCenterUi.getFrameNumberForLabel("research") - 1;
@@ -490,7 +490,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                     loadedTimelines.get(ACTION_BUILDINGS_TIMELINE)));
             loadedNestedTimelines.putAll(loadNestedTimelines(scene,
                     loadedTimelines.get("interface_center_slider_1")));
-            loadedNestedTimelines.putAll(cityPropagandaOverlays);
+            loadedNestedTimelines.putAll(cityOverlays);
             synchronized (loadLock) {
                 if (disposed) {
                     return;
@@ -889,7 +889,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
         return result;
     }
 
-    static Map<Integer, FlashAnimationTimeline> loadCityPropagandaOverlayTimelines(
+    static Map<Integer, FlashAnimationTimeline> loadCityOverlayTimelines(
             JsonValue scene, Map<Integer, FlashAnimationTimeline> cityTimelines) {
         Map<Integer, FlashAnimationTimeline> result = new LinkedHashMap<>();
         for (FlashAnimationTimeline city : cityTimelines.values()) {
@@ -898,7 +898,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                 continue;
             }
             for (FlashAnimationTimeline.Layer layer : firstFrame.layers) {
-                if (!"propagandaBeams".equals(layer.name)
+                if (!"bulletHoles".equals(layer.name)
+                        && !"propagandaBeams".equals(layer.name)
                         && !"propagandaBeams2".equals(layer.name)) {
                     continue;
                 }

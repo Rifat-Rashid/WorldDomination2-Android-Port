@@ -269,6 +269,12 @@ CONTROL_HAZARDS_EVIDENCE = {"source-control-hazard-phone.png"} | {
 
 ENDGAME_FAILURE = "com.example.worlddomination.game.rendering.SourceEndgameInstrumentedTest"
 ENDGAME_FAILURE_EVIDENCE = {"source-endgame-unsaved-score.png"}
+INFANTRY_CITY_HITS = "com.example.worlddomination.game.rendering.SourceInfantryCityHitInstrumentedTest"
+INFANTRY_CITY_HIT_EVIDENCE = {
+    f"source-city-hit-{scene}-{variant}.png"
+    for scene in ("soldier1-t291", "soldier2-t357")
+    for variant in ("actual", "oracle", "without", "battlefield")
+}
 RIVAL_CEASEFIRE = "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest"
 RIVAL_CEASEFIRE_EVIDENCE = {"source-rival-ceasefire-peers.png"} | {
     f"source-rival-ceasefire-turn-{turn}.png" for turn in (2, 7, 8)
@@ -456,6 +462,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (BIOLOGICAL_PLAYBACK, CONTAMINATION_REPORT_EVIDENCE, "contamination report"),
                     (CONTROL_HAZARDS, CONTROL_HAZARDS_EVIDENCE, "control hazard"),
                     (ENDGAME_FAILURE, ENDGAME_FAILURE_EVIDENCE, "unsaved score"),
+                    (INFANTRY_CITY_HITS, INFANTRY_CITY_HIT_EVIDENCE, "infantry city hit"),
                     (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire")):
                 if selected_class in group["classes"]:
                     missing = required - names

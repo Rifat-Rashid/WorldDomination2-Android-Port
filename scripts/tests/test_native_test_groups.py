@@ -131,13 +131,14 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.CONTROL_HAZARDS, groups.CONTROL_HAZARDS_EVIDENCE),
                             (groups.ENDGAME_FAILURE, groups.ENDGAME_FAILURE_EVIDENCE),
                             (groups.PROPAGANDA_CITIES, groups.PROPAGANDA_CITY_EVIDENCE),
+                            (groups.INFANTRY_CITY_HITS, groups.INFANTRY_CITY_HIT_EVIDENCE),
                             (groups.RIVAL_CEASEFIRE, groups.RIVAL_CEASEFIRE_EVIDENCE)):
                         if selected in group["classes"]:
                             for name in required:
                                 (folder / name).write_bytes(PNG)
 
     def test_manifest_is_exact_closed_inventory_and_both_groups_make_beta(self):
-        self.assertEqual(128, len(self.manifest["requiredClasses"]))
+        self.assertEqual(129, len(self.manifest["requiredClasses"]))
         java_root = Path(__file__).resolve().parents[2] / "app/src/androidTest/java"
         test_declaration = re.compile(
             r"@Test\b(?:\s*\([^)]*\))?\s*(?:@\w+(?:\([^)]*\))?\s*)*"
@@ -390,10 +391,19 @@ class NativeGroupTests(unittest.TestCase):
     def test_downloaded_groups_require_exact_junit_sets_and_valid_png_headers(self):
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(128, sum(row["classes"] for row in result.values()))
+        self.assertEqual(129, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(267, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(275, sum(row["requiredPngs"] for row in result.values()))
+
+    def test_infantry_hit_requires_the_missing_overlay_control(self):
+        self.fixture()
+        group = next(g for g in self.manifest["groups"] if groups.INFANTRY_CITY_HITS in g["classes"])
+        folder = (self.root / ("android-native-" + group["id"] + "-results")
+                  / "reports/androidTests/beta-ui-evidence")
+        (folder / "source-city-hit-soldier1-t291-without.png").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing required infantry city hit screenshots"):
+            groups.verify_artifacts(self.manifest, self.root)
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
         self.fixture()
@@ -589,7 +599,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(267, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(275, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD
