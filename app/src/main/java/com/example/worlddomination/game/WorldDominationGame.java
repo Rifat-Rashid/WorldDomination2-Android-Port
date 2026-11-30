@@ -1789,6 +1789,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     /** The phone adapter releases playback at the endBattle handoff. */
     private void finishBattlePresentation() {
+        // Terminal handoff applies the result controls immediately. The next
+        // canonical tick owns the shutter return only for an ongoing match.
+        if (MatchOutcomePresentation.isFinished(game.getMatchStatus())) {
+            retainedPlaybackTurnControls = false;
+        }
         hiddenBattleEffects.finish();
         audio.finishBattleAmbient();
         audio.finishBattleActionSounds();
