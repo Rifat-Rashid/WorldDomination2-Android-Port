@@ -612,6 +612,10 @@
       "legalSubmarineIdleAndNextConfirmKeepCanonicalCloudsAbsent"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+      "incomingContaminationKeepsTheLockAndOriginalFooter"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourceBiologicalCarriersInstrumentedTest",
       "planeOneBiologicalPayloadMatchesAllSourceTicks"
     ],

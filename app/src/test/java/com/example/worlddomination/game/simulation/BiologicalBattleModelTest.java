@@ -57,6 +57,7 @@ public final class BiologicalBattleModelTest {
         assertFalse(canonical.bioloaded);
         assertTrue(canonical.bioloadInBattle);
         assertTrue(game.getPlayerState(1).isBioloaded());
+        assertFalse(game.getMessages(1).stream().anyMatch(line -> line.contains("contaminated nation")));
         assertEquals(0.9551472373193942,
                 game.createPresentationRandomCopy().nextDouble(), 0d);
     }
