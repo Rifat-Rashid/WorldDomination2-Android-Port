@@ -18,6 +18,7 @@ import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
+import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
@@ -203,6 +204,46 @@ public final class SourceActionInstructionsInstrumentedTest {
             assertTrue("Source action instruction integration timed out", done.await(90, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Source action instructions", failure.get());
         }
+    }
+
+    @Test public void spyMoneyOnlyReportUsesSourceLinesBeforeResearch() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(129L);
+            setup.setDifficulty(0);
+            for (int leader = 0; leader < 4; leader++) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState game = new GameState(setup);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            game.selectAction(GameState.Action.ATTACK);
+            assertTrue(game.configureAttack(1, 4, "spy1"));
+            assertTrue(game.selectSpyBuilding("factory"));
+            assertTrue(game.acceptSelectedAction());
+            game.selectAction(GameState.Action.RESEARCH);
+            assertTrue(game.selectResearchTechnology("spy3"));
+            assertTrue(game.acceptSelectedAction());
+
+            invoke(app, "synchronizeTurnControls");
+            advance(app, 11);
+            tap(app, (Rectangle) field("confirmButton").get(app));
+            for (int tick = 0; tick < 40 && game.getTurn() == 0; tick++) advance(app, 1);
+            assertEquals(1, game.getTurn());
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
+            assertFalse("Battle must hand off to its settled results", cities.isBattleActive());
+
+            capture(app, "source-spy-money-only-result.png");
+            String history = (String) field("cachedMessageText").get(app);
+            String spyReport = "YOUR SPY STOLE \n $8.000.000,\n ";
+            assertTrue(history, history.startsWith(spyReport));
+            assertTrue(history, history.indexOf("invented") >= spyReport.length());
+            assertFalse(history, history.contains("Spy operation completed"));
+            assertEquals(73, game.getHuman().moneyMillions);
+
+            MessageHistoryScrollState scroll = (MessageHistoryScrollState) field("messageHistoryScroll").get(app);
+            assertTrue("The remaining result lines can be revealed", scroll.scrollTo(scroll.getMaxScroll()));
+            capture(app, "source-spy-money-only-research.png");
+        });
     }
 
     private static byte[] readInstructionStrip(WorldDominationGame app) throws Exception {

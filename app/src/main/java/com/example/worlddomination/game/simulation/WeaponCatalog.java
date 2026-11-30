@@ -33,6 +33,16 @@ public final class WeaponCatalog {
             this.initialStock = initialStock;
             this.maxKillsMillions = maxKillsMillions;
         }
+
+        /** The original WeaponSlot caption, including names that differ from the technology. */
+        String sourceDisplayName() {
+            switch (name) {
+                case "plane1": return "FIGHTER JET";
+                case "soldier2": return "SEAL";
+                case "soldier4": return "SPECIAL UNIT";
+                default: return TechnologyCatalog.byName(technology).prettyName;
+            }
+        }
     }
 
     private static final Map<String, Definition> BY_NAME = new LinkedHashMap<>();
