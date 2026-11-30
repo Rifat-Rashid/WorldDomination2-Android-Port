@@ -1159,6 +1159,10 @@
     ],
     [
       "com.example.worlddomination.platform.audio.SourceAndroidAudioInstrumentedTest",
+      "closingEffectsRetiresHandlesBeforeDeferredPoolRelease"
+    ],
+    [
+      "com.example.worlddomination.platform.audio.SourceAndroidAudioInstrumentedTest",
       "finiteRepeatsUseRealAndroidSoundPoolAndKeepOpaqueStreamStable"
     ],
     [

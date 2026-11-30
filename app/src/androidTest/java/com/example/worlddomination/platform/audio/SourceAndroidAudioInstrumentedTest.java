@@ -5,10 +5,16 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
 
+import android.content.Context;
+
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
+import com.badlogic.gdx.files.FileHandle;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.audio.OriginalAudio;
@@ -17,11 +23,16 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.GZIPInputStream;
 
 /** Real SoundPool load/stream integration; SoundPool exposes no decoded completion callback. */
 @RunWith(AndroidJUnit4.class)
@@ -96,6 +107,46 @@ public final class SourceAndroidAudioInstrumentedTest {
                 SourceAndroidSound sound = soundRef.get();
                 if (sound != null) onGl(scenario, sound::dispose);
             }
+        }
+    }
+
+    @Test public void closingEffectsRetiresHandlesBeforeDeferredPoolRelease() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        ArrayDeque<Runnable> pendingReleases = new ArrayDeque<>();
+        SourceAndroidAudio audio = new SourceAndroidAudio(context,
+                new AndroidApplicationConfiguration(), pendingReleases::add);
+        File sample = File.createTempFile("audio-shutdown-", ".mp3", context.getCacheDir());
+        try {
+            try (InputStream encoded = context.getAssets().open(
+                    "original/runtime/audio/58_interface_startup.wav.mp3.gz");
+                 GZIPInputStream decoded = new GZIPInputStream(encoded);
+                 FileOutputStream file = new FileOutputStream(sample)) {
+                byte[] bytes = new byte[8192];
+                int read;
+                while ((read = decoded.read(bytes)) != -1) file.write(bytes, 0, read);
+            }
+            FileHandle file = new FileHandle(sample);
+            SourceAndroidSound sound = (SourceAndroidSound) audio.newSound(file);
+            long handle = sound.playFinite(.15f, 1f, 0f, 2);
+            assertTrue(handle > 0L);
+
+            // Keep the native release pending while Java disposal completes.
+            audio.dispose();
+            audio.dispose();
+            assertEquals("Only one release owns the retired pool", 1, pendingReleases.size());
+            assertTrue(samples(audio).isEmpty());
+            assertFalse(sound.isVoiceRetained(handle));
+            sound.loaded(); // callback already in flight when the listener was detached
+            assertEquals(-1L, sound.play());
+            assertEquals(0, audio.play(1, 1f, 1f, 0, 1f));
+            assertFalse(audio.resume(1));
+            audio.pause();
+            audio.resume();
+            assertThrows(IllegalStateException.class, () -> audio.newSound(file));
+        } finally {
+            audio.dispose();
+            while (!pendingReleases.isEmpty()) pendingReleases.removeFirst().run();
+            sample.delete();
         }
     }
 
