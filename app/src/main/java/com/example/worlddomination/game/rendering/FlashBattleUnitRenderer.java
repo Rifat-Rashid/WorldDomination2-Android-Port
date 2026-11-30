@@ -125,8 +125,7 @@ public final class FlashBattleUnitRenderer {
         ShaderProgram previousShader = batch.getShader();
         float previousColor = batch.getPackedColor();
         try {
-            float offsetX = BattlefieldCityLayout.rootClipX(bounds, 0f, depth)
-                    - BattlefieldCityLayout.sourceX(bounds, 0f, 0);
+            float offsetX = rootOffsetX(bounds, 0f, 0, depth);
             drawApacheClip(batch, bounds, targetDotActor, "redDot", tint, offsetX);
         } finally {
             batch.setShader(previousShader);
@@ -153,13 +152,14 @@ public final class FlashBattleUnitRenderer {
                 for (int index = 0; index < animation.getActorCount(); index++) {
                     FlashSoldierOneAnimation.Actor actor = animation.getActor(index);
                     if (!actor.visible) continue;
-                    drawInfantryClip(batch, mapBounds, actor, actor.linkage, null);
+                    drawInfantryClip(batch, mapBounds, actor, actor.linkage, null, actor.sourceX, actor.sourceY, 0f);
                     String tintLinkage = index == 0
                             ? ("boat001_still".equals(actor.linkage)
                             ? "boat001_still_tint" : "boat001_tint")
                             : ("soldier001_shoot".equals(actor.linkage)
                             ? "soldier001_shoot_tint" : "soldier001_tint");
-                    drawInfantryClip(batch, mapBounds, actor, tintLinkage, animation.getTint());
+                    drawInfantryClip(batch, mapBounds, actor, tintLinkage, animation.getTint(),
+                            animation.clipX(index, true), animation.clipY(index, true), 0f);
                 }
             }
         } finally {
@@ -170,7 +170,7 @@ public final class FlashBattleUnitRenderer {
 
     private void drawInfantryClip(SpriteBatch batch, Rectangle bounds,
                                    FlashSoldierOneAnimation.Actor actor, String linkage,
-                                   FlashColorTransform tint) {
+                                   FlashColorTransform tint, float clipX, float clipY, float offsetX) {
         FlashAnimationTimeline timeline = assets.getTimeline(linkage);
         if (timeline == null || timeline.getFrameCount() == 0) return;
         deploymentTransformScratch[0].setIdentity();
@@ -180,13 +180,13 @@ public final class FlashBattleUnitRenderer {
         }
         drawTintedTree(batch, bounds, timeline.getFrame(
                 Math.min(actor.sourceFrame, timeline.getFrameCount() - 1)),
-                actor.sourceX, actor.sourceY, actor.islandPlayerId, 0);
+                clipX, clipY, actor.islandPlayerId, offsetX, 0);
     }
 
     /** Draws one body or tint at its independently occupied source parent depth. */
     public void drawInfantryActor(SpriteBatch batch, Rectangle bounds,
                                   FlashSoldierOneAnimation animation, int actorIndex,
-                                  boolean tint) {
+                                  boolean tint, int occupiedDepth) {
         FlashSoldierOneAnimation.Actor actor = animation.getActor(actorIndex);
         if (!assets.isLoaded() || !actor.visible) return;
         String linkage = actor.linkage;
@@ -200,7 +200,10 @@ public final class FlashBattleUnitRenderer {
         ShaderProgram previousShader = batch.getShader();
         float previousColor = batch.getPackedColor();
         try {
-            drawInfantryClip(batch, bounds, actor, linkage, tint ? animation.getTint() : null);
+            float clipX = animation.clipX(actorIndex, tint);
+            drawInfantryClip(batch, bounds, actor, linkage, tint ? animation.getTint() : null,
+                    clipX, animation.clipY(actorIndex, tint),
+                    rootOffsetX(bounds, clipX, actor.islandPlayerId, occupiedDepth));
         } finally {
             batch.setShader(previousShader);
             batch.setPackedColor(previousColor);
@@ -209,7 +212,7 @@ public final class FlashBattleUnitRenderer {
 
     private void drawTintedTree(SpriteBatch batch, Rectangle bounds,
                                 FlashAnimationTimeline.Frame frame,
-                                float sourceX, float sourceY, int playerId, int depth) {
+                                float sourceX, float sourceY, int playerId, float offsetX, int depth) {
         if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
         FlashAffineTransform parent = deploymentTransformScratch[depth];
         FlashAffineTransform transform = deploymentTransformScratch[depth + 1];
@@ -221,12 +224,12 @@ public final class FlashBattleUnitRenderer {
             TextureRegion region = assets.getShape(layer.shapeId);
             if (region != null) {
                 drawTransformedLeaf(batch, bounds, region, layer.shapeId, transform, color,
-                        sourceX, sourceY, playerId, 0f);
+                        sourceX, sourceY, playerId, offsetX);
             } else {
                 FlashAnimationTimeline child = assets.getTimelineBySymbolId(layer.shapeId);
                 if (child != null && child.getFrameCount() > 0) {
                     drawTintedTree(batch, bounds, child.getFrame(0),
-                            sourceX, sourceY, playerId, depth + 1);
+                            sourceX, sourceY, playerId, offsetX, depth + 1);
                 }
             }
         }
@@ -361,7 +364,7 @@ public final class FlashBattleUnitRenderer {
         color.alphaMultiplier = parentAlpha;
         color.setProduct(color, tint);
         try {
-            drawTintedTree(batch, bounds, frame, sourceX, sourceY, animation.playerId, 0);
+            drawTintedTree(batch, bounds, frame, sourceX, sourceY, animation.playerId, 0f, 0);
         } finally {
             batch.setShader(previousShader);
         }
@@ -421,7 +424,7 @@ public final class FlashBattleUnitRenderer {
     /** Draws a separate body or tint peer, without grouping it with other actors. */
     public void drawApacheActor(SpriteBatch batch, Rectangle bounds,
                                  FlashApacheMarineAnimation animation, int actorIndex,
-                                 boolean tint) {
+                                 boolean tint, int occupiedDepth) {
         FlashApacheMarineAnimation.Actor actor = animation.getActor(actorIndex);
         if (!assets.isLoaded() || !actor.visible) return;
         String linkage = actor.linkage;
@@ -434,7 +437,8 @@ public final class FlashBattleUnitRenderer {
         float previousColor = batch.getPackedColor();
         try {
             drawApacheClip(batch, bounds, actor, linkage,
-                    tint ? apacheTint(animation.getColorName()) : null);
+                    tint ? apacheTint(animation.getColorName()) : null,
+                    rootOffsetX(bounds, actor.sourceX, actor.islandPlayerId, occupiedDepth));
         } finally {
             batch.setShader(previousShader);
             batch.setPackedColor(previousColor);
@@ -442,12 +446,14 @@ public final class FlashBattleUnitRenderer {
     }
 
     public void drawApacheShadow(SpriteBatch batch, Rectangle bounds,
-                                  FlashApacheMarineAnimation animation) {
+                                  FlashApacheMarineAnimation animation, int occupiedDepth) {
         if (!assets.isLoaded() || !animation.getApacheShadow().visible) return;
         ShaderProgram previousShader = batch.getShader();
         float previousColor = batch.getPackedColor();
         try {
-            drawApacheClip(batch, bounds, animation.getApacheShadow(), "apache_shadow", null);
+            FlashApacheMarineAnimation.Actor shadow = animation.getApacheShadow();
+            drawApacheClip(batch, bounds, shadow, "apache_shadow", null,
+                    rootOffsetX(bounds, shadow.sourceX, shadow.islandPlayerId, occupiedDepth));
         } finally {
             batch.setShader(previousShader);
             batch.setPackedColor(previousColor);
@@ -516,7 +522,7 @@ public final class FlashBattleUnitRenderer {
     /** Draws a suicide body, tint, or retained explosion at its own parent depth. */
     public void drawSuicideActor(SpriteBatch batch, Rectangle bounds,
                                   FlashSuicideBomberAnimation.Actor actor,
-                                  String colorName) {
+                                  String colorName, int occupiedDepth) {
         if (!assets.isLoaded() || !actor.visible || actor.alpha <= 0f) return;
         FlashAnimationTimeline timeline = assets.getTimeline(actor.linkage);
         if (timeline == null || timeline.getFrameCount() == 0) return;
@@ -526,7 +532,8 @@ public final class FlashBattleUnitRenderer {
             deploymentTransformScratch[0].setIdentity();
             setSuicideColor(deploymentColorScratch[0], actor.linkage, colorName, actor.alpha);
             drawSuicideFrame(batch, bounds, timeline.getFrame(Math.min(actor.sourceFrame,
-                    timeline.getFrameCount() - 1)), actor, 0);
+                    timeline.getFrameCount() - 1)), actor,
+                    rootOffsetX(bounds, actor.renderX, actor.islandPlayerId, occupiedDepth), 0);
         } finally {
             batch.setShader(previousShader);
             batch.setPackedColor(previousColor);
@@ -547,7 +554,7 @@ public final class FlashBattleUnitRenderer {
 
     private void drawSuicideFrame(SpriteBatch batch, Rectangle bounds,
                                    FlashAnimationTimeline.Frame frame,
-                                   FlashSuicideBomberAnimation.Actor actor, int depth) {
+                                   FlashSuicideBomberAnimation.Actor actor, float offsetX, int depth) {
         if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
         FlashAffineTransform parent = deploymentTransformScratch[depth];
         FlashAffineTransform transform = deploymentTransformScratch[depth + 1];
@@ -559,12 +566,12 @@ public final class FlashBattleUnitRenderer {
             TextureRegion region = assets.getShape(layer.shapeId);
             if (region != null) {
                 drawTransformedLeaf(batch, bounds, region, layer.shapeId, transform, color,
-                        actor.renderX, actor.renderY, actor.islandPlayerId, 0f);
+                        actor.renderX, actor.renderY, actor.islandPlayerId, offsetX);
             } else {
                 FlashAnimationTimeline nested = assets.getTimelineBySymbolId(layer.shapeId);
                 if (nested != null && nested.getFrameCount() > 0) {
                     drawSuicideFrame(batch, bounds, nested.getFrame(Math.min(actor.sourceFrame,
-                            nested.getFrameCount() - 1)), actor, depth + 1);
+                            nested.getFrameCount() - 1)), actor, offsetX, depth + 1);
                 }
             }
         }
@@ -650,8 +657,12 @@ public final class FlashBattleUnitRenderer {
     // IslandCamera.tree leaves low-depth, ungrouped root clips in the centered stage.
     static float deploymentCropOffset(Rectangle mapBounds, FlashChinookTankAnimation.Actor actor,
                                       int occupiedDepth) {
-        float screenX = BattlefieldCityLayout.rootClipX(mapBounds, actor.renderX, occupiedDepth);
-        return screenX - BattlefieldCityLayout.sourceX(mapBounds, actor.renderX, actor.islandPlayerId);
+        return rootOffsetX(mapBounds, actor.renderX, actor.islandPlayerId, occupiedDepth);
+    }
+
+    private static float rootOffsetX(Rectangle bounds, float x, int island, int occupiedDepth) {
+        return BattlefieldCityLayout.rootClipX(bounds, x, occupiedDepth)
+                - BattlefieldCityLayout.sourceX(bounds, x, island);
     }
 
     // Standalone artwork previews have no retained display tree or occupied depth.

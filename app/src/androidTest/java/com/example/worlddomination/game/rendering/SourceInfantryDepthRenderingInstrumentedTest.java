@@ -58,7 +58,20 @@ public final class SourceInfantryDepthRenderingInstrumentedTest {
         cities.reset(game);
         ((SourceBattleRecordClock) field("battleRecordClock").get(app)).reset();
         invoke(app, "confirmTurnAndPreparePlayback");
-        for (int tick = 1; tick <= TICK; tick++) invoke(app, "fixedUpdate", float.class, 1f / 24f);
+        FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer) field("battleUnitRenderer").get(app);
+        for (int tick = 1; tick <= TICK; tick++) {
+            invoke(app, "fixedUpdate", float.class, 1f / 24f);
+            if (tick == 177) {
+                BattlefieldDisplayState display = (BattlefieldDisplayState) field("battlefieldDisplay").get(app);
+                SourceInfantryDisplayDepths.Binding boat = (SourceInfantryDisplayDepths.Binding)
+                        display.clips().atDepth(23640).getValue().owner;
+                assertEquals(302f, boat.animation.getActor(0).sourceX, 0f);
+                GroundUnitCameraPixels.compare("moving boat, source tick 177", 102f, (b, m) ->
+                        renderer.drawInfantryActor(b, m, boat.animation, 0, false, boat.body().getDepth()));
+                GroundUnitCameraPixels.compare("moving boat tint", 102f, (b, m) ->
+                        renderer.drawInfantryActor(b, m, boat.animation, 0, true, boat.tint().getDepth()));
+            }
+        }
 
         BattlefieldDisplayState state = (BattlefieldDisplayState)
                 field("battlefieldDisplay").get(app);
@@ -84,6 +97,11 @@ public final class SourceInfantryDepthRenderingInstrumentedTest {
                 bindings[0].tint().getDepth());
         assertEquals("painted source city6 depth", 13510,
                 state.city(6).getDepth());
+        // The body reaches the beach before the retained tint follows.
+        assertEquals(176f, bindings[0].animation.clipX(0, false), 0f);
+        assertEquals(242f, bindings[0].animation.clipY(0, false), 0f);
+        assertEquals(182f, bindings[0].animation.clipX(0, true), 0f);
+        assertEquals(238f, bindings[0].animation.clipY(0, true), 0f);
         Collections.sort(expectedCommands, Comparator.comparingInt(command -> command.depth));
         for (int index = 1; index < expectedCommands.size(); index++) {
             assertTrue("distinct source direct depths", expectedCommands.get(index - 1).depth
@@ -231,11 +249,11 @@ public final class SourceInfantryDepthRenderingInstrumentedTest {
                     break;
                 case UNIT_BODY:
                     units.drawInfantryActor(batch, bounds, command.binding.animation,
-                            command.binding.actorIndex, false);
+                            command.binding.actorIndex, false, command.depth);
                     break;
                 case UNIT_TINT:
                     units.drawInfantryActor(batch, bounds, command.binding.animation,
-                            command.binding.actorIndex, true);
+                            command.binding.actorIndex, true, command.depth);
                     break;
                 case UNIT_DOT:
                     units.drawTargetDot(batch, bounds,

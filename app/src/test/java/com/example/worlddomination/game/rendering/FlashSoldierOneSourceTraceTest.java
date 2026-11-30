@@ -54,6 +54,18 @@ public final class FlashSoldierOneSourceTraceTest {
                 "/source/infantry-seed0-4op-target4-city1.csv");
     }
 
+    @Test public void landingBoatTintFollowsTheBodyAfterClipReplacement() throws Exception {
+        Harness harness = new Harness();
+        harness.runUntil(214);
+        for (int tick = 215; tick <= 217; tick++) {
+            harness.tick();
+            assertEquals(176f, harness.animation.clipX(0, false), 0f);
+            assertEquals(242f, harness.animation.clipY(0, false), 0f);
+            assertEquals(tick < 217 ? 182f : 176f, harness.animation.clipX(0, true), 0f);
+            assertEquals(tick < 217 ? 238f : 242f, harness.animation.clipY(0, true), 0f);
+        }
+    }
+
     private static void verifySourceCase(int target, int city, int opponentCount,
                                          int finalTick, String resource) throws Exception {
         Harness harness = new Harness(target, city, opponentCount);

@@ -113,6 +113,12 @@ public final class SourceInfantryDepthsInstrumentedTest {
                 if (source.attached) {
                     assertEquals(label + "occupied depth", source.sourceDepth, entry.getDepth());
                 }
+                if (role == 1 && source.attached && source.visible) {
+                    assertEquals(label + "painted tint X", source.clipX,
+                            binding.animation.clipX(actorIndex, true), .03f);
+                    assertEquals(label + "painted tint Y", source.clipY,
+                            binding.animation.clipY(actorIndex, true), .03f);
+                }
                 if (role == 0 && source.attached) {
                     assertEquals(label + "body visibility", source.visible, actor.visible);
                     assertEquals(label + "body linkage", source.linkage, actor.linkage);
