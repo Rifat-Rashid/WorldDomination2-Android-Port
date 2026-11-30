@@ -1,13 +1,18 @@
 package com.example.worlddomination.game.simulation;
 
 import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.rendering.FlashBattleRoutes;
 import org.junit.Test;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public final class GameStateCombatEventTest {
@@ -16,6 +21,71 @@ public final class GameStateCombatEventTest {
         assertEquals("antiAir_fire", GameState.sourceDefenseBuildingFrame("antiAir"));
         assertEquals("antiRocket_fire",
                 GameState.sourceDefenseBuildingFrame("antiRocket"));
+    }
+
+    @Test
+    public void eliminatedNationKeepsItsFinalBattleReportOnLaterTurns() throws IOException {
+        GameState state = new GameState(1, 120L, false);
+        GameState.PlayerState target = state.getPlayerState(1);
+        for (int city = 0; city < 5; city++) {
+            target.getCity(city).populationMillions = city == 0 ? 1 : 0;
+        }
+        target.populationMillions = 1;
+        activateWeapon(state, "soldier4", 1);
+
+        queueAttack(state, 1, 0, "soldier4");
+        queueResources(state);
+        state.confirmTurn();
+
+        assertFalse(target.alive);
+        assertEquals(GameState.MatchStatus.ONGOING, state.getMatchStatus());
+        List<String> finalReport = List.of("You LOST 1.000.000 citizens in battle.");
+        assertEquals(finalReport, state.getMessages(1));
+        assertTrue(state.getMessages().contains("You KILLED 1.000.000 citizens in battle."));
+
+        state = GameSaveCodec.decode(GameSaveCodec.encode(state));
+        for (int turn = 2; turn <= 3; turn++) {
+            queueResources(state);
+            state.selectAction(GameState.Action.SKIP);
+            assertTrue(state.acceptSelectedAction());
+            state.confirmTurn();
+
+            assertEquals(turn, state.getTurn());
+            assertEquals(finalReport, state.getMessages(1));
+            assertFalse(state.getMessages().contains("You KILLED 1.000.000 citizens in battle."));
+        }
+    }
+
+    @Test
+    public void eliminatedNationKeepsItsFinalProductionRefund() {
+        GameState state = new GameState(1, 120L);
+        GameState.PlayerState target = state.getPlayerState(1);
+        for (int city = 0; city < 5; city++) {
+            target.getCity(city).populationMillions = city == 0 ? 1 : 0;
+        }
+        target.populationMillions = 1;
+        activateWeapon(state, "soldier4", 1);
+        queueAttack(state, 1, 0, "soldier4");
+        queueResources(state);
+        state.beginOpponentPlanning();
+        TurnPlan.Order skip = TurnPlan.Order.simple(GameState.Action.SKIP);
+        TurnPlan.Order production = TurnPlan.Order.production("defense", 1, 1);
+        assertEquals(Set.of(1, 2, 3, 4), state.finishOpponentPlanning(Map.of(
+                1, new TurnPlan(state, 1, production, skip),
+                2, new TurnPlan(state, 2, skip, skip),
+                3, new TurnPlan(state, 3, skip, skip),
+                4, new TurnPlan(state, 4, skip, skip))));
+
+        assertFalse(target.alive);
+        List<String> expected = List.of("Money returned from production: 1.000.000",
+                "You LOST 1.000.000 citizens in battle.");
+        assertEquals(expected, state.getMessages(1));
+
+        queueResources(state);
+        state.selectAction(GameState.Action.SKIP);
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+        assertEquals(expected, state.getMessages(1));
     }
 
     @Test

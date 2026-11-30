@@ -752,6 +752,7 @@ public final class GameState {
     private static final int[] ENEMY_RESOURCE_DIVISOR = {9, 10, 12};
     private static final int[] PLAYER_RELIGION_ADDITION = {30, 30, 25};
     private static final int[] ENEMY_RELIGION_ADDITION = {45, 35, 25};
+    private static final String PRODUCTION_REFUND_PREFIX = "Money returned from production: ";
     private static final String[] STARTING_TECHNOLOGIES = {
             "rocket1", "warhead1", "bioload1", "soldier1", "spy1", "plane1",
             "antiAir", "antiRocket"
@@ -3430,8 +3431,11 @@ public final class GameState {
             }
             pendingPreviousCombat = new ArrayList<>(lastTurnCombatEvents);
         }
-        // The Flash clears every player's shortMSG_arr before presenting results.
+        // Sub_presenter.turnResults resets reports and counters for active nations.
         for (PlayerState player : players) {
+            if (!player.alive) {
+                continue;
+            }
             player.shortMessages.clear();
             player.turnBattleCasualties = 0;
             player.turnBattleKills = 0;
@@ -3658,9 +3662,24 @@ public final class GameState {
         // Presenter.updatePlayerVars_2. If the human is eliminated, that
         // result phase is skipped, including research and production.
         applyPopulationChanges(populationChanges);
+        String[] retainedProductionRefunds = new String[players.length];
         for (PlayerState player : players) {
-            if (player.alive && player.populationMillions <= 0) {
-                eliminatePlayer(player);
+            if (player.populationMillions <= 0) {
+                if (player.alive) {
+                    eliminatePlayer(player);
+                } else {
+                    // Keep the saved refund line for the production phase. Like
+                    // the final battle counters, the source never resets it for
+                    // a defeated nation.
+                    for (String message : player.shortMessages) {
+                        if (message.startsWith(PRODUCTION_REFUND_PREFIX)) {
+                            retainedProductionRefunds[player.id] = message;
+                            break;
+                        }
+                    }
+                    // Player.kill clears earlier messages again before summaries.
+                    player.shortMessages.clear();
+                }
             }
         }
         boolean humanSurvivedBattle = getHuman().alive;
@@ -3751,6 +3770,8 @@ public final class GameState {
             }
             if (production != null) {
                 appendProductionMessages(actor, production);
+            } else if (retainedProductionRefunds[playerIndex] != null) {
+                addMessage(actor, retainedProductionRefunds[playerIndex]);
             }
         }
         // Sub_presenter.turnResults clears both answered arrays even when the
@@ -5394,7 +5415,7 @@ public final class GameState {
             addMessage(producer, summary.toString());
         }
         if (result.refundMillions > 0) {
-            addMessage(producer, "Money returned from production: " + result.refundMillions + ".000.000");
+            addMessage(producer, PRODUCTION_REFUND_PREFIX + result.refundMillions + ".000.000");
         }
     }
 
