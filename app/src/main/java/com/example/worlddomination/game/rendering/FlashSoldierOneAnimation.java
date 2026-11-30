@@ -59,6 +59,7 @@ public final class FlashSoldierOneAnimation {
     private ActorFrameListener actorFrameListener;
     private InfantrySoundListener audioListener;
     private boolean boatSoundAttached;
+    private Runnable cityGunfireCallback;
     private Runnable cityImpactCallback;
 
     public void setAudioListener(InfantrySoundListener listener) {
@@ -67,6 +68,11 @@ public final class FlashSoldierOneAnimation {
 
     public void setActorFrameListener(ActorFrameListener listener) {
         actorFrameListener = listener;
+    }
+
+    /** Plays the target city's hit timeline on each source shooting visit. */
+    public void setCityGunfireCallback(Runnable callback) {
+        cityGunfireCallback = callback;
     }
 
     /** Runs once per shooter on the source visit that completes its shots. */
@@ -469,6 +475,7 @@ public final class FlashSoldierOneAnimation {
                         invalidStep = false;
                     }
                     actor.linkage = "soldier001_shoot";
+                    if (cityGunfireCallback != null) cityGunfireCallback.run();
                     // Unit.as:748-776 fires; View.as:1516-1528 then sets the
                     // clip frame from the carried walking frameOffset.
                     actor.sourceFrame = Math.min(SOLDIER_SHOOT_FRAME_COUNT - 1,

@@ -574,13 +574,47 @@ public final class OriginalFlashAnimationAssetsTest {
     }
 
     @Test
+    public void allFiveCityStylesRetainTheirAuthoredGunfireLayerThroughFrameNineteen()
+            throws IOException {
+        JsonValue scene = loadScene();
+        Map<Integer, FlashAnimationTimeline> cities = OriginalFlashAnimationAssets.loadCityTimelines(scene);
+        Map<Integer, FlashAnimationTimeline> overlays = OriginalFlashAnimationAssets.loadCityOverlayTimelines(scene, cities);
+        FlashAnimationTimeline hits = overlays.get(1304);
+        assertNotNull(hits);
+        assertNull(hits.getFrame(0));
+        assertEquals(16, hits.getFrameCount());
+        for (int frame = 2; frame <= 16; frame++) {
+            int shape = 1279 + 2 * (Math.min(frame, 14) - 2);
+            assertEquals(shape, hits.getFrame(frame - 1).shapeId);
+            assertTrue("Packaged original " + shape, Files.isRegularFile(shapeAsset(shape)));
+        }
+        for (Map.Entry<Integer, FlashAnimationTimeline> entry : cities.entrySet()) {
+            FlashAnimationTimeline timeline = entry.getValue();
+            for (int frame = 1; frame <= 20; frame++) {
+                FlashAnimationTimeline.Frame parent = timeline.getFrame(frame - 1);
+                boolean found = false;
+                if (parent != null) {
+                    for (FlashAnimationTimeline.Layer layer : parent.layers) {
+                        if ("bulletHoles".equals(layer.name)) {
+                            found = true;
+                            assertEquals(entry.getKey() == 1337 ? 4 : 5, layer.depth);
+                            assertEquals(1304, layer.shapeId);
+                        }
+                    }
+                }
+                assertEquals("City style " + entry.getKey() + " frame " + frame, frame < 20, found);
+            }
+        }
+    }
+
+    @Test
     public void cityTimelinesExposeOriginalTwoPropagandaBeamLayersAndFrames()
             throws IOException {
         JsonValue scene = loadScene();
         Map<Integer, FlashAnimationTimeline> cities =
                 OriginalFlashAnimationAssets.loadCityTimelines(scene);
         Map<Integer, FlashAnimationTimeline> overlays =
-                OriginalFlashAnimationAssets.loadCityPropagandaOverlayTimelines(scene, cities);
+                OriginalFlashAnimationAssets.loadCityOverlayTimelines(scene, cities);
 
         assertEquals(5, cities.size());
         FlashAnimationTimeline city = cities.get(1363);

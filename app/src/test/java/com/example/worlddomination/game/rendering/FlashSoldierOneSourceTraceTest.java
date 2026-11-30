@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -84,6 +85,36 @@ public final class FlashSoldierOneSourceTraceTest {
             assertEquals(tick < 217 ? 182f : 176f, harness.animation.clipX(0, true), 0f);
             assertEquals(tick < 217 ? 238f : 242f, harness.animation.clipY(0, true), 0f);
         }
+    }
+
+    @Test public void infantryGunfireMatchesEveryLegalSourceVisit() throws Exception {
+        Harness harness = new Harness();
+        Harness control = new Harness();
+        List<String> callbacks = new ArrayList<>(3);
+        harness.animation.setCityGunfireCallback(() -> callbacks.add("gunfire"));
+        harness.animation.setCityImpactCallback(() -> callbacks.add("impact"));
+        int gunfireTotal = 0;
+        for (int tick = 1; tick <= FINAL_SOURCE_TICK; tick++) {
+            callbacks.clear();
+            harness.tick();
+            control.tick();
+
+            // The recovered seed-zero Normal city0 replay visits unit3, unit2,
+            // then unit1. Unit2 misses a visit when stopped unit3 is removed.
+            int gunfire = (tick >= 288 && tick <= 362 ? 1 : 0)
+                    + (tick >= 291 && tick <= 365 ? 1 : 0)
+                    + (tick >= 303 && tick <= 378 && tick != 367 ? 1 : 0);
+            List<String> expected = Collections.nCopies(gunfire, "gunfire");
+            if (tick == 363) expected = List.of("gunfire", "gunfire", "impact");
+            if (tick == 366) expected = List.of("impact", "gunfire");
+            if (tick == 379) expected = List.of("impact");
+            assertEquals("source shot and impact order at tick " + tick, expected, callbacks);
+            gunfireTotal += gunfire;
+            assertEquals("shot playback leaves the private RNG unchanged at tick " + tick,
+                    control.presentationRandom.copy().nextDouble(),
+                    harness.presentationRandom.copy().nextDouble(), 0d);
+        }
+        assertEquals(225, gunfireTotal);
     }
 
     @Test public void completedInfantryShotsResizeThePrivateCityAfterThreeShares() throws Exception {

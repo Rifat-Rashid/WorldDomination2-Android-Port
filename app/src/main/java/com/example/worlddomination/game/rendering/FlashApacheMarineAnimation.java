@@ -76,6 +76,7 @@ public final class FlashApacheMarineAnimation {
     private final boolean[] marineQueued = new boolean[MARINE_COUNT];
     private ApachePhase apachePhase = ApachePhase.HELIPAD;
     private MarineFrameListener marineFrameListener;
+    private Runnable cityGunfireCallback;
     private Runnable cityImpactCallback;
     private InfantrySoundListener audioListener;
     private boolean apacheSoundAttached;
@@ -88,6 +89,11 @@ public final class FlashApacheMarineAnimation {
 
     public void setMarineFrameListener(MarineFrameListener listener) {
         marineFrameListener = listener;
+    }
+
+    /** Plays the target city's hit timeline on each source shooting visit. */
+    public void setCityGunfireCallback(Runnable callback) {
+        cityGunfireCallback = callback;
     }
 
     /** Runs once per shooter on the source visit that completes its shots. */
@@ -172,7 +178,7 @@ public final class FlashApacheMarineAnimation {
             MarineTrack marine = marines[index];
             if (marine.started && !marine.finished) {
                 String oldLinkage = marine.actor.linkage;
-                if (marine.tick(cityImpactCallback, audioListener, index + 1)) pendingAudioCues++;
+                if (marine.tick(cityImpactCallback, cityGunfireCallback, audioListener, index + 1)) pendingAudioCues++;
                 if (marineFrameListener != null && !marine.removedThisTick) {
                     boolean firstShoot = "marine".equals(oldLinkage)
                             && "soldier001_shoot".equals(marine.actor.linkage);
@@ -562,7 +568,8 @@ public final class FlashApacheMarineAnimation {
             range = 5 + random.nextInt(6);
         }
 
-        boolean tick(Runnable cityImpactCallback, InfantrySoundListener audio, int actorIndex) {
+        boolean tick(Runnable cityImpactCallback, Runnable cityGunfireCallback,
+                     InfantrySoundListener audio, int actorIndex) {
             removedThisTick = false;
             if (startedThisTick) {
                 startedThisTick = false;
@@ -599,6 +606,7 @@ public final class FlashApacheMarineAnimation {
                 // The first shot calls setStep before replacing the walking clip.
                 if (shotCount == 0 && soundAttached && audio != null) panSound(audio, actorIndex, x);
                 actor.linkage = "soldier001_shoot";
+                if (cityGunfireCallback != null) cityGunfireCallback.run();
                 actor.sourceFrame = (direction - 1) * SHOOT_FRAMES_PER_DIRECTION
                         + frameOffset;
                 actor.sourceFrame = Math.max(0, actor.sourceFrame);

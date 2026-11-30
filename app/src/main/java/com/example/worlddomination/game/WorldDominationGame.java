@@ -1616,10 +1616,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return false;
     }
 
-    private Runnable bindInfantryCityImpact(GameState.CombatEvent event,
+    private Runnable bindInfantryCityImpact(int address, GameState.CombatEvent event,
                                             ReferenceRandom presentationRandom) {
-        int address = event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER
-                + event.cityIndex;
         cityRenderer.beginSourceTankCity(game, address);
         double casualtyShare = event.casualtiesMillions / 3d;
         return () -> cityRenderer.applySourceTankImpact(address, casualtyShare, presentationRandom);
@@ -6125,7 +6123,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         presentationRandom, cue, recordDelay,
                         game.getPlayerState(event.attackerPlayerId).getPlayerColor());
                 animation.setAudioListener(audio.createInfantryAudio());
-                animation.setCityImpactCallback(bindInfantryCityImpact(event, presentationRandom));
+                int city = event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER + event.cityIndex;
+                animation.setCityGunfireCallback(() -> cityRenderer.playSourceCityGunfire(city));
+                animation.setCityImpactCallback(bindInfantryCityImpact(city, event, presentationRandom));
                 soldierBattleAnimations.add(animation);
                 new SourceInfantryDisplayDepths(battlefieldDisplay, animation,
                         precedingUnitParameter);
@@ -6139,7 +6139,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         presentationRandom, cue, recordDelay, GameSetup.colorName(
                                 game.getPlayerState(event.attackerPlayerId).getPlayerColor()));
                 animation.setAudioListener(audio.createInfantryAudio());
-                animation.setCityImpactCallback(bindInfantryCityImpact(event, presentationRandom));
+                int city = event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER + event.cityIndex;
+                animation.setCityGunfireCallback(() -> cityRenderer.playSourceCityGunfire(city));
+                animation.setCityImpactCallback(bindInfantryCityImpact(city, event, presentationRandom));
                 apacheMarineAnimations.add(animation);
                 new SourceApacheDisplayDepths(battlefieldDisplay, animation,
                         precedingUnitParameter);
