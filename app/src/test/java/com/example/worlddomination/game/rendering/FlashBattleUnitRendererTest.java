@@ -8,20 +8,22 @@ import static org.junit.Assert.assertThrows;
 public final class FlashBattleUnitRendererTest {
     @Test
     public void satelliteLaserColorsMatchTheSourceColorAndBrightnessSteps() {
-        assertEquals(0x222FF2,
-                FlashBattleUnitRenderer.sourceSatelliteLaserColor(1, 0));
-        assertEquals(0x444FF4,
-                FlashBattleUnitRenderer.sourceSatelliteLaserColor(1, 2));
-        assertEquals(0x777FF7,
-                FlashBattleUnitRenderer.sourceSatelliteLaserColor(1, 3));
-        assertEquals(0xF77777,
-                FlashBattleUnitRenderer.sourceSatelliteLaserColor(2, 4));
-        assertEquals(0xFFF777,
-                FlashBattleUnitRenderer.sourceSatelliteLaserColor(3, 4));
-        assertEquals(0x7FF777,
-                FlashBattleUnitRenderer.sourceSatelliteLaserColor(5, 3));
-        assertEquals(0xFFFFFF,
-                FlashBattleUnitRenderer.sourceSatelliteLaserColor(1, 6));
+        // RGB values from the original battle Presenter's 2-, 2- and 3-step calls.
+        int[][] source = {
+                {0x011101, 0x111111, 0x111111},
+                {0x011101, 0x111111, 0x111111},
+                {0x011101, 0x011111, 0x011111},
+                {0x011101, 0x111111, 0x111111},
+                {0x11FF01, 0x111111, 0x111111}
+        };
+        for (int player = 1; player <= source.length; player++) {
+            int[] rgb = source[player - 1];
+            int[] palette = {rgb[0], rgb[0], rgb[1], rgb[2], rgb[2], 0xFFFFFF, 0xFFFFFF, 0xFFFFFF};
+            for (int index = 0; index < palette.length; index++) {
+                assertEquals("player " + player + " palette " + index, palette[index],
+                        FlashBattleUnitRenderer.sourceSatelliteLaserColor(player, index));
+            }
+        }
     }
 
     @Test

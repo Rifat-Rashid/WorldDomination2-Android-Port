@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
@@ -18,11 +19,15 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 
+import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.GameSetup;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.lang.reflect.Field;
 import java.io.File;
+import java.util.Arrays;
 import java.util.Collections;
 
 import static org.junit.Assert.*;
@@ -45,6 +50,70 @@ public final class SatelliteRenderingInstrumentedTest {
 
     @Test public void satelliteFramesMatchExportedAffineLeavesAtBothMapWidths() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(SatelliteRenderingInstrumentedTest::verify);
+    }
+
+    @Test public void firingSatelliteCarriesBothLaserEndpointsThroughThePhoneCamera() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(game -> {
+            FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer)
+                    SourceBattleCleanupInstrumentedTest.field(WorldDominationGame.class,
+                            "battleUnitRenderer").get(game);
+            GameSetup setup = new GameSetup(0L);
+            assertTrue(setup.toggleOpponent(0));
+            assertTrue(setup.toggleOpponent(1));
+            GameState.PlayerState human = new GameState(setup).getHuman();
+            FlashBattleRoutes.SatelliteStrike route = FlashBattleRoutes.createSatelliteStrike(
+                    0, 1, 0, human.getPlayerColor(), human.getReligionCode());
+            FlashSatelliteAnimation satellite = new FlashSatelliteAnimation(route, 0);
+            for (int tick = 0; tick < 240 && satellite.getLaserAlpha() < 1; tick++) satellite.tick();
+            assertTrue(satellite.isFiring());
+            assertEquals(369f, satellite.getDisplaySourceX(), 0f);
+            assertEquals(14, satellite.getSourceClipFrameNumber());
+            Rectangle bounds = new Rectangle(0, 0, 1194, 600);
+            FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 1194, 600, false);
+            ShapeRenderer shapes = new ShapeRenderer();
+            try {
+                shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, 1194, 600));
+                byte[] actual = laserPixels(buffer, shapes, () -> renderer.drawSatelliteBeams(
+                        shapes, bounds, Collections.singletonList(satellite)));
+                byte[] expected = laserPixels(buffer, shapes, () -> {
+                    // Eight strokes on the projected child mc, captured on turn 28 at tick 405.
+                    for (int offset = 0; offset < 4; offset++) {
+                        float channel = offset < 2 ? 1f : 17f / 255f;
+                        shapes.setColor(channel, channel, channel, 1f);
+                        shapes.line(512.415f, 600f - (310.8f - offset),
+                                195.465f + offset, 600f - (262f - offset));
+                        shapes.line(512.415f, 600f - (310.8f + offset),
+                                195.465f, 600f - (262f + offset));
+                    }
+                });
+                save(actual, 1194, "source-satellite-wide-laser-t405.png");
+                int white = 0;
+                int gray = 0;
+                for (int pixel = 0; pixel < expected.length; pixel += 4) {
+                    if ((expected[pixel] & 255) == 255) white++;
+                    if ((expected[pixel] & 255) == 17) gray++;
+                }
+                assertTrue("source white and gray strokes are both visible", white > 100 && gray > 100);
+                assertTrue("eight satellite strokes must match source endpoints and colors",
+                        Arrays.equals(expected, actual));
+            } finally {
+                shapes.dispose();
+                buffer.dispose();
+            }
+        });
+    }
+
+    private static byte[] laserPixels(FrameBuffer buffer, ShapeRenderer shapes, Runnable draw) {
+        buffer.begin();
+        try {
+            Gdx.gl.glClearColor(.1f, .2f, .3f, 1f);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+            shapes.begin(ShapeRenderer.ShapeType.Line);
+            try { draw.run(); } finally { shapes.end(); }
+            return ScreenUtils.getFrameBufferPixels(0, 0, buffer.getWidth(), 600, false);
+        } finally {
+            buffer.end();
+        }
     }
 
     private static void verify(WorldDominationGame game) throws Exception {
@@ -73,11 +142,11 @@ public final class SatelliteRenderingInstrumentedTest {
                             0, 1, 0, 1, religion);
                     FlashSatelliteAnimation animation = new FlashSatelliteAnimation(route, 0);
                     assertFalse("Source clips exist visibly before activation", animation.isStarted());
-                    // Synthetic visible pose isolates exported frame composition from route timing.
-                    set(animation, "sourceX", 350f);
-                    set(animation, "sourceY", 300f);
-                    set(animation, "displaySourceX", 350f);
-                    set(animation, "displaySourceY", 300f);
+                    // Display pose of the legal seed-0 satellite at source tick 389.
+                    set(animation, "sourceX", 351f);
+                    set(animation, "sourceY", 315f);
+                    set(animation, "displaySourceX", 351f);
+                    set(animation, "displaySourceY", 315f);
                     FlashAnimationTimeline.Frame body = outer.getFrameByLabel(religion);
                     assertNotNull(religion, body);
                     for (int nestedFrame : NESTED_FRAMES) {
@@ -101,7 +170,7 @@ public final class SatelliteRenderingInstrumentedTest {
 
                         clear(buffer); bound = true;
                         batch.begin();
-                        drawOracle(batch, oracleShader, assets, body, bounds, route,
+                        drawOracle(batch, oracleShader, assets, body, bounds,
                                 nestedFrame - 1, identity(), identityColor(), callerTransform, 0);
                         batch.setTransformMatrix(callerTransform);
                         batch.end();
@@ -187,7 +256,7 @@ public final class SatelliteRenderingInstrumentedTest {
     private static void drawOracle(SpriteBatch batch, ShaderProgram shader,
                                    OriginalFlashAnimationAssets assets,
                                    FlashAnimationTimeline.Frame frame, Rectangle bounds,
-                                   FlashBattleRoutes.SatelliteStrike route, int nestedFrame,
+                                   int nestedFrame,
                                    float[] parent, float[] color, Matrix4 caller, int depth) {
         assertTrue(depth < 8);
         for (FlashAnimationTimeline.Layer layer : frame.layers) {
@@ -199,8 +268,7 @@ public final class SatelliteRenderingInstrumentedTest {
                 assertNotNull(nested);
                 drawOracle(batch, shader, assets,
                         nested.getFrame(Math.min(nestedFrame, nested.getFrameCount() - 1)),
-                        bounds, route,
-                        nestedFrame, child, childColor, caller, depth + 1);
+                        bounds, nestedFrame, child, childColor, caller, depth + 1);
                 continue;
             }
             float scale = BattlefieldCityLayout.sourceScale(bounds);
@@ -209,10 +277,11 @@ public final class SatelliteRenderingInstrumentedTest {
             matrix.val[Matrix4.M01] = -scale * child[2];
             matrix.val[Matrix4.M10] = -scale * child[1];
             matrix.val[Matrix4.M11] = scale * child[3];
-            matrix.val[Matrix4.M03] = BattlefieldCityLayout.sourceX(bounds,
-                    350f + child[4], route.attackerPlayerId);
+            // Python IslandCamera.tree projects the same root to these two positions.
+            float projectedX = bounds.width == 800 ? 351f : 499.735f;
+            matrix.val[Matrix4.M03] = projectedX + child[4] * scale;
             matrix.val[Matrix4.M13] = BattlefieldCityLayout.sourceY(bounds,
-                    300f + child[5]);
+                    315f + child[5]);
             batch.setTransformMatrix(new Matrix4(caller).mul(matrix));
             batch.flush();
             batch.setShader(shader);

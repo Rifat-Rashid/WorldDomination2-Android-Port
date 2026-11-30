@@ -1418,12 +1418,15 @@ public final class FlashBattleUnitRenderer {
                 FlashSatelliteAnimation animation = animations.get(index);
                 if (!animation.isClipVisible()) continue;
                 FlashBattleRoutes.SatelliteStrike route = animation.getRoute();
+                float x = animation.getDisplaySourceX();
+                float crop = BattlefieldCityLayout.movingClipX(mapBounds, x)
+                        - BattlefieldCityLayout.sourceX(mapBounds, x, route.attackerPlayerId);
                 deploymentTransformScratch[0].setIdentity();
                 deploymentColorScratch[0].identity();
                 drawSatelliteTimelineFrame(batch, mapBounds,
                         timeline.getFrameByLabel(route.religionCode),
-                        animation.getDisplaySourceX(), animation.getDisplaySourceY(),
-                        route.attackerPlayerId, animation.getSourceClipFrameNumber() - 1, 0);
+                        x, animation.getDisplaySourceY(),
+                        route.attackerPlayerId, crop, animation.getSourceClipFrameNumber() - 1, 0);
             }
         } finally {
             batch.setShader(previousShader);
@@ -1446,12 +1449,15 @@ public final class FlashBattleUnitRenderer {
             if (!findSatelliteLaserOrigin(animation, satelliteLaserOriginScratch)) {
                 continue;
             }
-            float sourceX = animation.getSourceX() + satelliteLaserOriginScratch[0]
-                    + satelliteLaserOriginScratch[2];
-            float sourceY = animation.getSourceY() + satelliteLaserOriginScratch[1]
+            // The source paints both ends into the satellite's nested mc.
+            float x = animation.getDisplaySourceX();
+            float rootX = BattlefieldCityLayout.movingClipX(mapBounds, x);
+            float scale = BattlefieldCityLayout.sourceScale(mapBounds);
+            float startX = rootX + (satelliteLaserOriginScratch[0]
+                    + satelliteLaserOriginScratch[2]) * scale;
+            float endX = rootX + (route.targetCity.x - x) * scale;
+            float sourceY = animation.getDisplaySourceY() + satelliteLaserOriginScratch[1]
                     + satelliteLaserOriginScratch[3];
-            float startX = BattlefieldCityLayout.sourceX(mapBounds, sourceX,
-                    route.attackerPlayerId);
             int[] colors = SATELLITE_LASER_COLORS[route.attackerColor];
             for (int offset = 0; offset < 4; offset++) {
                 int color = colors[6 - offset];
@@ -1459,19 +1465,16 @@ public final class FlashBattleUnitRenderer {
                         ((color >>> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, alpha);
                 float firstStartY = BattlefieldCityLayout.sourceY(mapBounds,
                         sourceY - offset);
-                float firstEndX = BattlefieldCityLayout.sourceX(mapBounds,
-                        route.targetCity.x + offset, route.targetPlayerId);
+                float firstEndX = endX + offset * scale;
                 float firstEndY = BattlefieldCityLayout.sourceY(mapBounds,
                         route.targetCity.y - offset);
                 renderer.line(startX, firstStartY, firstEndX, firstEndY);
 
                 float secondStartY = BattlefieldCityLayout.sourceY(mapBounds,
                         sourceY + offset);
-                float secondEndX = BattlefieldCityLayout.sourceX(mapBounds,
-                        route.targetCity.x, route.targetPlayerId);
                 float secondEndY = BattlefieldCityLayout.sourceY(mapBounds,
                         route.targetCity.y + offset);
-                renderer.line(startX, secondStartY, secondEndX, secondEndY);
+                renderer.line(startX, secondStartY, endX, secondEndY);
             }
         }
         renderer.setColor(com.badlogic.gdx.graphics.Color.WHITE);
@@ -1480,7 +1483,7 @@ public final class FlashBattleUnitRenderer {
     private void drawSatelliteTimelineFrame(SpriteBatch batch, Rectangle mapBounds,
                                             FlashAnimationTimeline.Frame frame,
                                             float sourceX, float sourceY,
-                                            int islandPlayerId, int clipFrameIndex,
+                                            int islandPlayerId, float crop, int clipFrameIndex,
                                             int depth) {
         if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
         FlashAffineTransform parent = deploymentTransformScratch[depth];
@@ -1493,7 +1496,7 @@ public final class FlashBattleUnitRenderer {
             TextureRegion region = assets.getShape(layer.shapeId);
             if (region != null) {
                 drawTransformedLeaf(batch, mapBounds, region, layer.shapeId, transform, color,
-                        sourceX, sourceY, islandPlayerId, 0f);
+                        sourceX, sourceY, islandPlayerId, crop);
                 continue;
             }
 
@@ -1503,7 +1506,7 @@ public final class FlashBattleUnitRenderer {
             }
             int nestedFrameIndex = Math.min(clipFrameIndex, nested.getFrameCount() - 1);
             drawSatelliteTimelineFrame(batch, mapBounds, nested.getFrame(nestedFrameIndex),
-                    sourceX, sourceY, islandPlayerId, clipFrameIndex, depth + 1);
+                    sourceX, sourceY, islandPlayerId, crop, clipFrameIndex, depth + 1);
         }
     }
 
@@ -1667,7 +1670,8 @@ public final class FlashBattleUnitRenderer {
                     // ActionScript Number("") is zero; the source appends "1" here.
                     brighter.append('1');
                 } else if (digit >= '0' && digit < '9') {
-                    brighter.append((char) (digit + 1));
+                    // Presenter adds 1 to charAt's string, so "0" becomes "01".
+                    brighter.append(digit).append('1');
                 } else if (digit == '9') {
                     brighter.append('A');
                 } else if (digit >= 'A' && digit < 'F') {
