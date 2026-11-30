@@ -3771,7 +3771,6 @@ public final class GameState {
         }
         collectActionBuildingEvents(turnOrders);
         turn++;
-        addMessage(getHuman(), "Turn " + turn + " complete.");
         for (PlayerMessage message : spyResultMessages) {
             addMessage(message.playerId, message.text);
         }
