@@ -97,6 +97,33 @@ public final class PhoneToolbarAudioTest {
         assertEquals(3, f.sound.stops);
     }
 
+    @Test public void infantryOwnersKeepSeparateHandlesAndRestoreCurrentFadeAfterMute() throws Exception {
+        Fixture f = new Fixture();
+        InfantrySoundListener first = f.audio.createInfantryAudio();
+        InfantrySoundListener second = f.audio.createInfantryAudio();
+        first.start(0, OriginalAudio.Cue.SEAL_CHOPPER, 999);
+        second.start(0, OriginalAudio.Cue.SEAL_CHOPPER, 2);
+        assertEquals(2, f.sound.finitePlays);
+        first.stop(0);
+        assertFalse(f.sound.voices.containsKey(1L));
+        f.sound.assertVoice(2L, 0f, 1f);
+        second.pan(0, -.49f);
+        f.audio.toggleOutputMuted();
+        second.volume(0, .98f);
+        second.pan(0, -.5f);
+        f.audio.pause();
+        f.audio.resume();
+        f.sound.assertVoice(2L, -.5f, 0f);
+        f.audio.toggleOutputMuted();
+        f.sound.assertVoice(2L, -.5f, .98f);
+        f.audio.finishInfantryAudio();
+        f.audio.finishInfantryAudio();
+        second.start(0, OriginalAudio.Cue.SEAL_CHOPPER, 2);
+        assertEquals(2, f.sound.starts);
+        assertEquals(2, f.sound.stops);
+        assertTrue(f.sound.voices.isEmpty());
+    }
+
     @Test public void musicOptionAndLifecycleKeepOutputMuteAndSoundOptionIndependent() throws Exception {
         Fixture f = new Fixture();
         long id = f.audio.playInstance(OriginalAudio.Cue.WARROCKET, .6f);
@@ -223,6 +250,7 @@ public final class PhoneToolbarAudioTest {
             Map<OriginalAudio.Cue, Sound> sounds =
                     (Map<OriginalAudio.Cue, Sound>) field(audio, "sounds");
             sounds.put(OriginalAudio.Cue.WARROCKET, sound);
+            sounds.put(OriginalAudio.Cue.SEAL_CHOPPER, sound);
             sounds.put(OriginalAudio.Cue.GAME_AMBIENT, sound);
             sounds.put(OriginalAudio.Cue.RESOURCES_AMBIENT, sound);
             Field f = OriginalAudio.class.getDeclaredField("theme");
@@ -262,7 +290,7 @@ public final class PhoneToolbarAudioTest {
         public long loop(float volume) { return loop(volume, 1f, 0f); }
         public long loop(float volume, float pitch, float pan) { return play(volume, pitch, pan); }
         public void stop() { stops++; }
-        public void stop(long id) { stops++; }
+        public void stop(long id) { stops++; voices.remove(id); }
         public void pause() { pauses++; }
         public void pause(long id) { pauses++; }
         public void resume() { resumes++; }

@@ -111,6 +111,16 @@ public final class FlashApacheMarineAnimationTest {
     }
 
     @Test
+    public void mutedApacheAndMarinesIssueNoSoundCallbacks() throws Exception {
+        FlashApacheMarineAnimation animation = createAnimation(0);
+        SourceInfantrySoundTrace sound = new SourceInfantrySoundTrace(false);
+        animation.setAudioListener(sound);
+        for (int tick = 0; tick < 1000 && !animation.isFinished(); tick++) animation.tick();
+        assertTrue(animation.isFinished());
+        sound.assertSilent();
+    }
+
+    @Test
     public void marineActivationUsesSourceSeededXFrameYRangeOrder() throws Exception {
         Path asset = projectAsset("original/runtime/battle_anchors.json");
         String json = new String(Files.readAllBytes(asset), StandardCharsets.UTF_8);
@@ -205,6 +215,8 @@ public final class FlashApacheMarineAnimationTest {
                 presentationRandom);
         FlashApacheMarineAnimation animation = new FlashApacheMarineAnimation(route,
                 presentationRandom, OriginalAudio.Cue.SEAL_GUN, recordDelay);
+        SourceInfantrySoundTrace sound = new SourceInfantrySoundTrace(true);
+        animation.setAudioListener(sound);
         assertEquals(8, event.casualtiesMillions);
         GameState.BattleCitySnapshot city = game.getBattlePresentationCity(1, 0);
         SourceCityImpactState privateCity = new SourceCityImpactState(
@@ -251,6 +263,7 @@ public final class FlashApacheMarineAnimationTest {
         compareDouble(mismatches, "post-host-initialization RNG", 0.4740046511372964,
                 presentationRandom.copy().nextDouble());
         for (int tick = 0; tick < 526; tick++) {
+            sound.atTick(tick);
             int priorReports = reportedCasualties.size();
             boolean earlyReturn = false;
             if (tick > 0) {
@@ -378,6 +391,7 @@ public final class FlashApacheMarineAnimationTest {
                         animation.getActor(queueNativeOrder[index]), actualQueued.get(index));
             }
         }
+        sound.assertMatches("source-soldier2-audio-callbacks.tsv");
         assertEquals(List.of(8d / 3d, 16d / 3d, 8d), reportedCasualties);
         assertEquals(82, game.getPlayerState(1).getCity(0).populationMillions);
         assertTrue("Native replay differs from source on " + mismatches.size()

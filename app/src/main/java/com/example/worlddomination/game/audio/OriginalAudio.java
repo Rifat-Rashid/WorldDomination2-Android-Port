@@ -9,6 +9,7 @@ import com.badlogic.gdx.files.FileHandle;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +36,12 @@ public final class OriginalAudio {
         SATELLITE_LASER("19_unit_Sattelite Lasershot.wav.mp3.gz"),
         SATELLITE_ATTACK("32_Sattelite attack.wav.mp3.gz"),
         FLAG_BONUS("75_Country domination bonus.Mp3.mp3.gz"),
+        SOLDIER_RUNNING("12_unit_Soldier running.wav.mp3.gz"),
+        SOLDIER_MOTORBOAT("13_unit_Soldier Motorboat loop.wav.mp3.gz"),
         SOLDIER_GUN("14_unit_Soldier gun.wav.mp3.gz"),
+        SEAL_RUNNING("15_unit_seal running.wav.mp3.gz"),
         SEAL_GUN("16_unit_seal gun.wav.mp3.gz"),
+        SEAL_CHOPPER("17_unit_seal chopper.wav.mp3.gz"),
         WARROCKET("3_unit_Warrocket.wav.mp3.gz"),
         TANK_DRIVE("4_unit_Tank.wav.mp3.gz"),
         TANK_GUN("5_unit_Tank gun.wav.mp3.gz"),
@@ -96,6 +101,7 @@ public final class OriginalAudio {
     private final Map<Cue, Sound> sounds = new EnumMap<>(Cue.class);
     private final Map<Cue, Long> soundLifetimes = new EnumMap<>(Cue.class);
     private final SoundVoiceRegistry soundVoices = new SoundVoiceRegistry();
+    private final List<InfantryBattleAudioPlayback> infantryFormations = new ArrayList<>();
     private final ActionRevealSounds.CueSink actionRevealSink = this::playBattleActionCue;
     private Sound[] battleActionSamples = new Sound[16];
     private long[] battleActionIds = new long[16];
@@ -106,7 +112,7 @@ public final class OriginalAudio {
             this::loadAntiDefenseMusic, EFFECT_VOLUME, OriginalAudio::dispatchAircraftResume);
     private Music theme;
     private Supplier<Music> themeFactory = () -> loadMusic(Cue.THEME);
-    private final BattleAmbientPlayback battleAmbient = new BattleAmbientPlayback(this::loadAmbientSound);
+    private final BattleAmbientPlayback battleAmbient = new BattleAmbientPlayback(this::loadFiniteSound);
     private boolean soundEnabled = true;
     private boolean musicEnabled = true;
     private boolean outputMuted;
@@ -167,8 +173,12 @@ public final class OriginalAudio {
         preload(Cue.SATELLITE_MULTIPLIER);
         preload(Cue.SATELLITE_FLIGHT);
         preload(Cue.FLAG_BONUS);
+        preload(Cue.SOLDIER_RUNNING);
+        preload(Cue.SOLDIER_MOTORBOAT);
         preload(Cue.SOLDIER_GUN);
+        preload(Cue.SEAL_RUNNING);
         preload(Cue.SEAL_GUN);
+        preload(Cue.SEAL_CHOPPER);
         preload(Cue.WARROCKET);
         preload(Cue.TANK_DRIVE);
         preload(Cue.TANK_GUN);
@@ -502,6 +512,7 @@ public final class OriginalAudio {
         invalidateThemeCompletion();
         lifecyclePaused = false;
         finishBattleActionSounds();
+        finishInfantryAudio();
         satellitePlayback.dispose();
         aircraftPlayback.dispose();
         antiDefensePlayback.dispose();
@@ -543,6 +554,31 @@ public final class OriginalAudio {
 
     /** BattlePlayback.finish closes every surviving Unit's sound and pending callback. */
     public void finishAircraftAudio() { aircraftPlayback.finish(); }
+
+    public InfantrySoundListener createInfantryAudio() {
+        InfantryBattleAudioPlayback formation = new InfantryBattleAudioPlayback(this);
+        infantryFormations.add(formation);
+        return formation;
+    }
+
+    public void finishInfantryAudio() {
+        for (int i = 0; i < infantryFormations.size(); i++) infantryFormations.get(i).close();
+        infantryFormations.clear();
+    }
+
+    long startInfantryVoice(Cue cue, int plays) {
+        FiniteRepeatSound sound = loadFiniteSound(cue);
+        if (sound == null) return -1L;
+        long id = sound.playFinite(outputMuted ? 0f : 1f, 1f, 0f, plays);
+        // SourceAndroidSound tracks the duration of all repeats, including deferred starts.
+        // The formation also releases each handle at replacement or battle handoff.
+        soundVoices.register(sound, id, 1f, 0f, false, Long.MAX_VALUE);
+        return id;
+    }
+
+    void setInfantryVolume(Cue cue, long handle, float volume) {
+        soundVoices.volume(sounds.get(cue), handle, volume);
+    }
 
     /** Each source Unit owns separate rotation and finite firing sound groups. */
     public AntiDefenseAudioPlayback.Owner createAntiDefenseOwner(AntiDefenseAudioPlayback.Type type) {
@@ -662,11 +698,11 @@ public final class OriginalAudio {
         loadSound(cue);
     }
 
-    private FiniteRepeatSound loadAmbientSound(Cue cue) {
+    private FiniteRepeatSound loadFiniteSound(Cue cue) {
         Sound sound = sounds.get(cue);
         if (sound == null) sound = loadSound(cue);
         // MainActivity supplies the native finite-repeat backend. Never approximate
-        // the source's 9999 plays with an infinite loop or a gameplay timer.
+        // finite source playback with an infinite loop or a gameplay timer.
         return sound instanceof FiniteRepeatSound ? (FiniteRepeatSound) sound : null;
     }
 

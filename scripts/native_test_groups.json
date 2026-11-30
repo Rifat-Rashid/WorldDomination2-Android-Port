@@ -54,6 +54,7 @@
     "com.example.worlddomination.game.rendering.SourceBiologicalCarriersInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceInterceptedAircraftInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceAircraftAudioInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceInfantryAudioInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBomberPlaybackInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBomberRolesRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceCarrierAntiAirInstrumentedTest",
@@ -240,6 +241,7 @@
         "com.example.worlddomination.game.rendering.SourceBiologicalCarriersInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceInterceptedAircraftInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceAircraftAudioInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceInfantryAudioInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBomberPlaybackInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceCarrierAntiAirInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceCarrierRolesRenderingInstrumentedTest",
@@ -1244,6 +1246,14 @@
     [
       "com.example.worlddomination.game.rendering.ManualSaveProcessRestartInstrumentedTest",
       "manualSaveRestoresAfterProcessDeath"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceInfantryAudioInstrumentedTest",
+      "legalSoldierBoatAndRifleFollowSourceAudioVisits"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceInfantryAudioInstrumentedTest",
+      "legalApacheAndMarinesFollowSourceAudioVisits"
     ]
   ]
 }

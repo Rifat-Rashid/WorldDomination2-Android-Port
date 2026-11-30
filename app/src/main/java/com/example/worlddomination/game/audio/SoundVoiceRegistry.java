@@ -33,15 +33,28 @@ final class SoundVoiceRegistry {
     }
 
     void pan(Sound sound, long id, float pan) {
+        Voice voice = find(sound, id);
+        if (voice != null) {
+            voice.pan = pan;
+            apply(voice);
+        }
+    }
+
+    void volume(Sound sound, long id, float volume) {
+        Voice voice = find(sound, id);
+        if (voice != null) {
+            voice.volume = volume;
+            apply(voice);
+        }
+    }
+
+    private Voice find(Sound sound, long id) {
         prune();
         for (int i = 0; i < voices.size(); i++) {
             Voice voice = voices.get(i);
-            if (voice.sound == sound && voice.id == id) {
-                voice.pan = pan;
-                apply(voice);
-                return;
-            }
+            if (voice.sound == sound && voice.id == id) return voice;
         }
+        return null;
     }
 
     void forget(Sound sound, long id) {
@@ -97,7 +110,7 @@ final class SoundVoiceRegistry {
     private static final class Voice {
         final Sound sound;
         final long id, started, lifetime;
-        final float volume;
+        float volume;
         final boolean loop;
         float pan;
         Voice(Sound sound, long id, float volume, float pan, boolean loop,

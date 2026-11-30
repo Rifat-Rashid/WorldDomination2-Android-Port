@@ -35,20 +35,20 @@ public final class FlashSoldierOneStepTest {
         field(track, "started").setBoolean(track, true);
         field(track, "frameOffset").setInt(track, 5);
         field(track, "range").setInt(track, 5);
-        Method tick = track.getClass().getDeclaredMethod("tick");
+        Method tick = track.getClass().getDeclaredMethod("tick", int.class);
         tick.setAccessible(true);
         // Source probe: frame123 at (160,201); the zero step makes curX/Y NaN,
         // while the display retains that frame/position and the waypoint advances.
-        tick.invoke(track);
+        tick.invoke(track, 1);
         assertEquals(160f, actor.sourceX, 0f);
         assertEquals(201f, actor.sourceY, 0f);
         assertEquals(122, actor.sourceFrame);
         assertEquals(1, field(track, "waypointIndex").getInt(track));
-        tick.invoke(track);
+        tick.invoke(track, 1);
         assertEquals(156f, actor.sourceX, 0f);
         assertEquals(201f, actor.sourceY, 0f);
         assertEquals(210, actor.sourceFrame);
-        tick.invoke(track);
+        tick.invoke(track, 1);
         assertEquals(154f, actor.sourceX, 0f);
         assertEquals(202f, actor.sourceY, 0f);
         assertEquals(7, actor.sourceFrame);

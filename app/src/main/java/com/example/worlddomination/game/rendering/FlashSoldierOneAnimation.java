@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.audio.InfantrySoundListener;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
@@ -56,7 +57,13 @@ public final class FlashSoldierOneAnimation {
     private boolean boatFinished;
     private int pendingAudioCues;
     private ActorFrameListener actorFrameListener;
+    private InfantrySoundListener audioListener;
+    private boolean boatSoundAttached;
     private Runnable cityImpactCallback;
+
+    public void setAudioListener(InfantrySoundListener listener) {
+        audioListener = listener;
+    }
 
     public void setActorFrameListener(ActorFrameListener listener) {
         actorFrameListener = listener;
@@ -118,8 +125,14 @@ public final class FlashSoldierOneAnimation {
             delayTicks--;
             return false;
         }
-        if (!boatStarted) setWaitingBoatPose();
-        boatStarted = true;
+        if (!boatStarted) {
+            setWaitingBoatPose();
+            if (soundEnabled()) {
+                audioListener.start(BOAT_ACTOR, OriginalAudio.Cue.SOLDIER_MOTORBOAT, 999);
+                boatSoundAttached = true;
+            }
+            boatStarted = true;
+        }
         // Flash for-in visits the active array in reverse: boat, then
         // tail32, tail31, tail30 (our stable actor1..3 order).
         if (!boatFinished) {
@@ -131,8 +144,13 @@ public final class FlashSoldierOneAnimation {
         for (int i = 0; i < SOLDIER_COUNT; i++) {
             SoldierTrack soldier = soldiers[i];
             if (!soldier.started && unloading && unloadNumber == i) {
+                int actorIndex = FIRST_SOLDIER_ACTOR + i;
                 soldier.start(presentationRandom);
-                notifyActorFrame(FIRST_SOLDIER_ACTOR + i, soldier.actor.sourceY, false);
+                if (soundEnabled()) {
+                    audioListener.start(actorIndex, OriginalAudio.Cue.SOLDIER_RUNNING, 999);
+                    soldier.soundAttached = true;
+                }
+                notifyActorFrame(actorIndex, soldier.actor.sourceY, false);
                 continue; // Activation paints a pose but does not move yet.
             }
             if (soldier.started && !soldier.finished) {
@@ -141,7 +159,7 @@ public final class FlashSoldierOneAnimation {
                     return true; // View returns after moving infantry to deletion.
                 }
                 String previousLinkage = soldier.actor.linkage;
-                if (soldier.tick()) pendingAudioCues++;
+                if (soldier.tick(FIRST_SOLDIER_ACTOR + i)) pendingAudioCues++;
                 notifyActorFrame(FIRST_SOLDIER_ACTOR + i, soldier.actor.sourceY,
                         !previousLinkage.equals(soldier.actor.linkage));
             }
@@ -252,6 +270,16 @@ public final class FlashSoldierOneAnimation {
         return true;
     }
 
+    private boolean soundEnabled() {
+        return audioListener != null && audioListener.isSoundEnabled();
+    }
+
+    private void panSound(int actorIndex, double sourceX) {
+        // Unit.setStep reads the pre-move clip position and Sound clamps its pan.
+        long pan = Math.round((sourceX / 8d - 50d) * 2d);
+        audioListener.pan(actorIndex, Math.max(-100, Math.min(100, pan)) / 100f);
+    }
+
     private void tickBoat() {
         Actor boat = actors[BOAT_ACTOR];
         if (boatStopped) {
@@ -262,6 +290,10 @@ public final class FlashSoldierOneAnimation {
             return;
         }
         if (unloading) {
+            if (boatSoundAttached && soundEnabled()) {
+                audioListener.stop(BOAT_ACTOR);
+                boatSoundAttached = false;
+            }
             boat.visible = true;
             // Replacing the tint clip preserves its old position for the first unload visit.
             if ("boat001_still".equals(boat.linkage)) {
@@ -292,6 +324,7 @@ public final class FlashSoldierOneAnimation {
         float previousX = boat.sourceX;
         float previousY = boat.sourceY;
         int previousFrame = boat.sourceFrame;
+        if (boatSoundAttached && audioListener != null) panSound(BOAT_ACTOR, previousX);
         if (!moveToward(boat, route.boatWaypoints, 7f, 2f, 2f, 15f, false)) {
             boatFinished = true;
             return;
@@ -396,6 +429,8 @@ public final class FlashSoldierOneAnimation {
         private boolean invalidStep;
         private boolean stopped;
         private boolean finished;
+        private boolean soundAttached;
+        private boolean gunSoundStarted;
 
         SoldierTrack(FlashBattleRoutes.SoldierPath path, Actor actor) {
             this.path = path;
@@ -417,9 +452,18 @@ public final class FlashSoldierOneAnimation {
             frameOffset = frameOffset < SOLDIER_WALK_FRAMES_PER_DIRECTION ? frameOffset + 1 : 1;
         }
 
-        boolean tick() {
+        boolean tick(int actorIndex) {
             if (shooting) {
+                if (!gunSoundStarted && soundEnabled()) {
+                    if (soundAttached) audioListener.stop(actorIndex);
+                    audioListener.start(actorIndex, OriginalAudio.Cue.SOLDIER_GUN, 11);
+                    soundAttached = true;
+                    gunSoundStarted = true;
+                }
                 if (shotCount < SOLDIER_SHOT_COUNT) {
+                    // The first shot calls setStep before replacing the walking clip.
+                    if (shotCount == 0 && soundAttached && audioListener != null)
+                        panSound(actorIndex, actor.sourceX);
                     if (shotCount == 0 && invalidStep) {
                         direction = directionFrame(actor.sourceX - previousX, actor.sourceY - previousY);
                         invalidStep = false;
@@ -449,6 +493,7 @@ public final class FlashSoldierOneAnimation {
 
             FlashBattleRoutes.Point target = path.waypoints[waypointIndex];
             boolean reachedTarget = insideRange(target, range);
+            if (soundAttached && audioListener != null) panSound(actorIndex, actor.sourceX);
             moveSoldierStep(target);
             float dx = actor.sourceX - previousX;
             float dy = actor.sourceY - previousY;
