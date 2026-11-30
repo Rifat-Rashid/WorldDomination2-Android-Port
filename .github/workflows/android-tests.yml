@@ -470,7 +470,7 @@ jobs:
             task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.simulation.SourcePlannedDiplomacyTest"'
           - id: human-diplomacy-response-timing
             check: Human diplomacy answers settle after source AI planning
-            task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.simulation.HumanDiplomacyResponseTimingTest"'
+            task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.simulation.HumanDiplomacyResponseTimingTest" --tests "com.example.worlddomination.game.simulation.SourceDiplomacyFeedbackTest"'
           - id: negative-budget-free-actions
             check: Free actions preserve negative source balances
             task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.simulation.NegativeBudgetActionAcceptanceTest"'

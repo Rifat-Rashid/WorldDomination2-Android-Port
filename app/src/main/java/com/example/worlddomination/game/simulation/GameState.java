@@ -2223,21 +2223,20 @@ public final class GameState {
     }
 
     /** Settles a committed proposal whose budget was checked before combat. */
-    private boolean submitResolvedDiplomacyProposal(int proposerPlayerId,
-                                                     int targetPlayerId,
-                                                     int optionIndex) {
-        validateDiplomacyOption(optionIndex);
+    private void resolveDiplomacy(ActionOrder order) {
+        int proposerPlayerId = order.playerId;
+        int targetPlayerId = order.targetPlayerId;
+        validateDiplomacyOption(order.diplomacyOption);
         if (proposerPlayerId == targetPlayerId || proposerPlayerId < 0
                 || proposerPlayerId >= players.length || targetPlayerId < 0
                 || targetPlayerId >= players.length) {
-            return false;
+            return;
         }
         PlayerState proposer = players[proposerPlayerId];
         PlayerState target = players[targetPlayerId];
         // Settle the committed record even if this battle eliminated either
         // nation or an earlier answer established a ceasefire.
-        recordDiplomacyProposal(proposer, target, optionIndex);
-        return true;
+        recordDiplomacyProposal(proposer, target, order.diplomacyOption);
     }
 
     private void recordDiplomacyProposal(PlayerState proposer, PlayerState target,
@@ -3827,19 +3826,6 @@ public final class GameState {
         }
     }
 
-    private void resolveDiplomacy(ActionOrder order) {
-        PlayerState proposer = playerById(order.playerId);
-        if (!submitResolvedDiplomacyProposal(proposer.id, order.targetPlayerId,
-                order.diplomacyOption)) {
-            addMessage(proposer, "Diplomacy proposal could not be sent.");
-            return;
-        }
-        String type = order.diplomacyOption < 3 ? "offer" : "demand";
-        addMessage(proposer, "Nation " + proposer.id + " sent a diplomacy " + type
-                + " to nation " + order.targetPlayerId
-                + " for " + DIPLOMACY_DURATION[order.diplomacyOption] + " turns.");
-    }
-
     void initializeAiTurnMoney() {
         for (PlayerState player : players) {
             if (player.human || !player.alive) {
@@ -3949,8 +3935,10 @@ public final class GameState {
             proposer.ceasefireTurns[target.id] = duration;
             target.ceasefireAtZero[proposerId] = false;
             proposer.ceasefireAtZero[target.id] = false;
-            addMessage(target, "Nation " + target.id + " accepted diplomacy with nation "
-                    + proposer.id + ".");
+            // Presenter.updatePlayerVars_2 appends the answer to the proposer.
+            addMessage(proposer, optionIndex < 3 ? "Diplomacy was accepted."
+                    : "Diplomacy was accepted. $ " + amount
+                            + ".000.000 was added to you bank account.");
         } else {
             target.regardToward[proposerId] -= DIPLOMACY_BONUS;
             proposer.regardToward[target.id] -= DIPLOMACY_BONUS;
@@ -3960,8 +3948,7 @@ public final class GameState {
                     proposer.turnMoneyMillions += amount;
                 }
             }
-            addMessage(target, "Nation " + target.id + " rejected diplomacy with nation "
-                    + proposer.id + ".");
+            addMessage(proposer, "Diplomacy was rejected.");
         }
     }
 

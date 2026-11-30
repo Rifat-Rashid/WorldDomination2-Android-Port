@@ -432,6 +432,10 @@
       "modalAnswersWaitForNextTurnWhileDemandReservesMoney"
     ],
     [
+      "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
+      "acceptedHumanDemandAppearsInTheBattlefieldResults"
+    ],
+    [
       "com.example.worlddomination.game.rendering.CarrierSortieInstrumentedTest",
       "humanAndAiShipRecordsKeepIndependentLaunches"
     ],
