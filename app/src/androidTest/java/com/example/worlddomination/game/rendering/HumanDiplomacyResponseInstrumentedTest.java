@@ -15,11 +15,13 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
+import com.example.worlddomination.game.persistence.GameSaveStore;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.GameSettingsMenu;
 import com.example.worlddomination.game.ui.SourceHelpState;
+import com.example.worlddomination.platform.persistence.AndroidGameSaveStore;
 import com.example.worlddomination.testing.GameActivityScenario;
 import java.io.File;
 import java.lang.reflect.Constructor;
@@ -55,9 +57,11 @@ public final class HumanDiplomacyResponseInstrumentedTest {
             SettingsSaveLoadInstrumentedTest.installMatch(app, game);
 
             byte[] pendingGame = GameSaveCodec.encode(game);
-            byte[] pendingFrame = responsePixels(app);
+            byte[] pendingMap = responsePixels(app);
             SourceHelpState help = (SourceHelpState) field("helpState").get(app);
             Rectangle helpButton = (Rectangle) field("helpButton").get(app);
+            assertFalse(detailsOpen(app));
+            capture(app, "source-diplomacy-pending-map.png");
             SettingsSaveLoadInstrumentedTest.tap(app, helpButton);
             assertFalse("An unanswered offer blocks the Help button", help.isOpen());
             SettingsSaveLoadInstrumentedTest.tap(app, ((Rectangle[]) field("navRows").get(app))[0]);
@@ -65,7 +69,13 @@ public final class HumanDiplomacyResponseInstrumentedTest {
             assertTrue(app.keyDown(Input.Keys.BACK));
             assertSame(proposal, game.getPendingHumanDiplomacyProposal());
             assertArrayEquals(pendingGame, GameSaveCodec.encode(game));
-            assertArrayEquals("The diplomacy controls stay visible", pendingFrame, responsePixels(app));
+            assertArrayEquals("The map and footer stay visible", pendingMap, responsePixels(app));
+
+            tapFooter(app, 0);
+            assertTrue(detailsOpen(app));
+            byte[] pendingDetails = responsePixels(app);
+            assertFalse(java.util.Arrays.equals(pendingMap, pendingDetails));
+            assertArrayEquals(pendingGame, GameSaveCodec.encode(game));
 
             Rectangle mute = (Rectangle) field("muteButton").get(app);
             OriginalAudio audio = (OriginalAudio) field("audio").get(app);
@@ -77,19 +87,35 @@ public final class HumanDiplomacyResponseInstrumentedTest {
             GameSettingsMenu settings = SettingsSaveLoadInstrumentedTest.openSettings(app);
             SettingsSaveLoadInstrumentedTest.tap(app, settings.close);
             assertFalse(settings.isOpen());
+            assertTrue(detailsOpen(app));
             assertArrayEquals(pendingGame, GameSaveCodec.encode(game));
 
             help.open(); // An already open Help page also yields to the response.
-            assertArrayEquals(pendingFrame, responsePixels(app));
+            assertArrayEquals(pendingDetails, responsePixels(app));
             help.close();
-            capture(app, "source-diplomacy-keeps-priority-over-help.png");
-            sourceTap(app, 307, 258);
-            assertNull(game.getPendingHumanDiplomacyProposal());
-            assertFalse("The answer still settles on the next turn", game.getHuman().hasCeasefireWith(2));
-            byte[] answeredGame = GameSaveCodec.encode(game);
+            capture(app, "source-diplomacy-pending-details.png");
+            SettingsSaveLoadInstrumentedTest.tap(app, (Rectangle) field("actionMapButton").get(app));
+            assertFalse(detailsOpen(app));
+            assertArrayEquals(pendingMap, responsePixels(app));
+            assertArrayEquals(pendingGame, GameSaveCodec.encode(game));
+
+            tapFooter(app, 0);
+            assertTrue(app.keyDown(Input.Keys.BACK));
+            assertFalse("Back returns Details to the map", detailsOpen(app));
+            assertArrayEquals(pendingGame, GameSaveCodec.encode(game));
+            tapFooter(app, 0);
+            assertTrue(detailsOpen(app));
+            GameState restored = saveAndReloadThroughSettings(app);
+            assertFalse("The restored offer starts on the map", detailsOpen(app));
+            assertArrayEquals(pendingGame, GameSaveCodec.encode(restored));
+            assertEquals(2, restored.getPendingHumanDiplomacyProposal().proposerId);
+            tapFooter(app, 2);
+            assertNull(restored.getPendingHumanDiplomacyProposal());
+            assertFalse("The answer still settles on the next turn", restored.getHuman().hasCeasefireWith(2));
+            byte[] answeredGame = GameSaveCodec.encode(restored);
             SettingsSaveLoadInstrumentedTest.tap(app, helpButton);
             assertEquals("help_index", help.getTopic());
-            assertArrayEquals(answeredGame, GameSaveCodec.encode(game));
+            assertArrayEquals(answeredGame, GameSaveCodec.encode(restored));
         });
     }
 
@@ -129,9 +155,11 @@ public final class HumanDiplomacyResponseInstrumentedTest {
                     double thirdRegard = game.getPlayerState(3).getRegardTowardExact(0);
 
                     assertEquals(1, game.getPendingHumanDiplomacyProposal().proposerId);
+                    tapFooter(app, 0);
                     capture(app, "source-diplomacy-deferred-offer.png");
                     sourceTap(app, 307, 258); // authored btnAccept
                     assertEquals(2, game.getPendingHumanDiplomacyProposal().proposerId);
+                    assertTrue("The next offer keeps Details open", detailsOpen(app));
                     assertFalse(game.getHuman().hasCeasefireWith(1));
                     assertEquals(200, game.getHuman().moneyMillions);
                     assertEquals(firstMoney, game.getPlayerState(1).moneyMillions);
@@ -140,6 +168,8 @@ public final class HumanDiplomacyResponseInstrumentedTest {
 
                     sourceTap(app, 55, 258); // authored btnCancel
                     assertEquals(3, game.getPendingHumanDiplomacyProposal().proposerId);
+                    assertTrue("Rejecting also keeps Details open while another response waits",
+                            detailsOpen(app));
                     assertEquals(secondMoney, game.getPlayerState(2).moneyMillions);
                     assertEquals(secondRegard,
                             game.getPlayerState(2).getRegardTowardExact(0), 0d);
@@ -148,6 +178,7 @@ public final class HumanDiplomacyResponseInstrumentedTest {
                     sourceTap(app, 307, 258);
                     assertNull("All pending modals close on tap",
                             game.getPendingHumanDiplomacyProposal());
+                    assertFalse(detailsOpen(app));
                     assertEquals("Demand reserves only turn spending", 110,
                             game.getTurnMoneyMillions());
                     assertEquals(200, game.getHuman().moneyMillions);
@@ -254,6 +285,36 @@ public final class HumanDiplomacyResponseInstrumentedTest {
         Vector2 topRight = viewport.project(new Vector2(modal.x + modal.width, modal.y + modal.height));
         return ScreenUtils.getFrameBufferPixels(Math.round(bottomLeft.x), Math.round(bottomLeft.y),
                 Math.round(topRight.x - bottomLeft.x), Math.round(topRight.y - bottomLeft.y), true);
+    }
+
+    private static boolean detailsOpen(WorldDominationGame app) throws Exception {
+        return field("pendingDiplomacyDetailsOpen").getBoolean(app);
+    }
+
+    private static GameState saveAndReloadThroughSettings(WorldDominationGame app) throws Exception {
+        File directory = SettingsSaveLoadInstrumentedTest.createStoreDirectory();
+        GameSaveStore priorStore = (GameSaveStore) field("gameSaveStore").get(app);
+        try {
+            app.setGameSaveStore(AndroidGameSaveStore.create(directory));
+            GameSettingsMenu settings = SettingsSaveLoadInstrumentedTest.openSettings(app);
+            SettingsSaveLoadInstrumentedTest.tap(app, settings.save);
+            assertEquals("Game saved. Turn 15.", settings.getStatus());
+            assertTrue(detailsOpen(app));
+            SettingsSaveLoadInstrumentedTest.tap(app, settings.load);
+            assertTrue(settings.isConfirmingLoad());
+            SettingsSaveLoadInstrumentedTest.tap(app, settings.confirm);
+            assertEquals("Loaded turn 15.", settings.getStatus());
+            SettingsSaveLoadInstrumentedTest.tap(app, settings.close);
+            assertFalse(settings.isOpen());
+            return SettingsSaveLoadInstrumentedTest.game(app);
+        } finally {
+            app.setGameSaveStore(priorStore);
+            SettingsSaveLoadInstrumentedTest.removeStoreDirectory(directory);
+        }
+    }
+
+    private static void tapFooter(WorldDominationGame app, int index) throws Exception {
+        SettingsSaveLoadInstrumentedTest.tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[index]);
     }
 
     private static void tap(WorldDominationGame app, float x, float y) throws Exception {

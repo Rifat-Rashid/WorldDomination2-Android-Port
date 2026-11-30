@@ -529,6 +529,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private String cachedLatestMessage = "";
     private String cachedMessageText = "";
     private boolean modalOpen;
+    private boolean pendingDiplomacyDetailsOpen;
     private boolean continuousRenderingEnabled = true;
     private boolean renderingFrame;
     private boolean skipNextFrameDelta;
@@ -869,9 +870,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             drawEndgameOverlay();
         } else {
             boolean showCenterControls = !isTurnInputBlocked();
-            boolean showProposal = showCenterControls && hasPendingHumanDiplomacy();
-            boolean showHelp = showCenterControls && !showProposal && helpState.isOpen();
-            boolean showActionDetails = showCenterControls && modalOpen;
+            boolean pendingDiplomacy = hasPendingHumanDiplomacy();
+            boolean showProposal = showCenterControls && pendingDiplomacy && pendingDiplomacyDetailsOpen;
+            boolean showHelp = showCenterControls && !pendingDiplomacy && helpState.isOpen();
+            boolean showActionDetails = showCenterControls && !pendingDiplomacy && modalOpen;
             boolean showDetails = showHelp ? helpState.isVisible() : showProposal || showActionDetails;
             drawPanelsAndMap(!showDetails);
             drawTextAndControls();
@@ -879,6 +881,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 drawHelpScreen();
             } else if (showProposal) {
                 drawDiplomacyResponseModal();
+                drawActionMapButton();
             } else if (showActionDetails) {
                 drawActionModal();
                 if (actionCanShowMap()) drawActionMapButton();
@@ -3160,7 +3163,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 muteButton.y + muteButton.height / 2f + 3f, 9f);
 
         drawStatistics();
-        boolean actionSelected = game.getSelectedAction() != null && !isTurnInputBlocked();
+        boolean actionSelected = (game.getSelectedAction() != null || hasPendingHumanDiplomacy())
+                && !isTurnInputBlocked();
         if (isOpponentPlanning()) {
             drawMessageWell("Planning opponent moves...");
         } else {
@@ -3254,8 +3258,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private boolean showsInlineActionFooter() {
-        return !modalOpen && !helpState.isOpen() && !isTurnInputBlocked()
-                && game.getPendingHumanDiplomacyProposal() == null
+        if (isTurnInputBlocked()) return false;
+        if (hasPendingHumanDiplomacy()) return !pendingDiplomacyDetailsOpen;
+        return !modalOpen && !helpState.isOpen()
                 && ActionScreenLayout.hasInlineActionControls(game.getSelectedAction());
     }
 
@@ -3284,8 +3289,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         GameState.Action action = game.getSelectedAction();
         font.setColor(GREEN);
         actionFooterText.setLength(0);
-        appendUppercase(actionFooterText, action == GameState.Action.MASS_MEDIA ? "Mass media"
-                : TurnControlRenderer.sourceLabel(action));
+        if (hasPendingHumanDiplomacy()) {
+            actionFooterText.append("DIPLOMACYPENDING");
+        } else {
+            appendUppercase(actionFooterText, action == GameState.Action.MASS_MEDIA ? "Mass media"
+                    : TurnControlRenderer.sourceLabel(action));
+        }
         drawFittedLeft(actionFooterText, messagePanel.x + 10f, messagePanel.y + messagePanel.height - 12f,
                 messagePanel.width - 20f, 12f);
         for (Rectangle button : actionFooterButtons) {
@@ -4461,6 +4470,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void resetMatchPresentation() {
+        pendingDiplomacyDetailsOpen = false;
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         blurHiddenHelpInput();
         helpState.resetMatch();
@@ -5099,6 +5109,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         initializeGameplayAssets();
         game = nextGame;
+        pendingDiplomacyDetailsOpen = false;
         controlHazard.restart();
         sourceActionMenu.reset();
         resetProductionSliderControls();
@@ -5454,7 +5465,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 ? sourceActionMenu.accept(game) : game.acceptSelectedAction();
         if (accepted) {
             selectedEquipment = "";
-            if (pending) game.cancelSelection();
+            if (pending) afterPendingDiplomacyAnswer();
             modalOpen = false;
             audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
         } else if (pending) {
@@ -5472,7 +5483,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         boolean closed;
         if (pending) {
             closed = game.respondToDiplomacyProposal(false);
-            if (closed) game.cancelSelection();
+            if (closed) afterPendingDiplomacyAnswer();
         } else if (SourceActionMenuState.supports(game.getSelectedAction())) {
             closed = sourceActionMenu.cancel(game);
         } else {
@@ -5481,6 +5492,25 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         modalOpen = !closed;
         if (closed) selectedEquipment = "";
+    }
+
+    private void afterPendingDiplomacyAnswer() {
+        game.cancelSelection();
+        if (!hasPendingHumanDiplomacy()) pendingDiplomacyDetailsOpen = false;
+    }
+
+    private void activatePendingDiplomacy(float x, float y) {
+        if (pendingDiplomacyDetailsOpen) {
+            if (actionMapButton.contains(x, y)) pendingDiplomacyDetailsOpen = false;
+            else activateSourceActionMenu(x, y, true);
+        } else if (actionFooterButtons[0].contains(x, y)) {
+            pendingDiplomacyDetailsOpen = true;
+        } else if (!sourceActionMenu.hasPendingError()) {
+            // While the warning frame is active, only its OK control can
+            // clear it. The phone footer still shows its regular captions.
+            if (actionFooterButtons[1].contains(x, y)) cancelActionSelection(true);
+            else if (actionFooterButtons[2].contains(x, y)) acceptActionSelection(true);
+        }
     }
 
     private void closeHelpSelection() {
@@ -5525,8 +5555,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return;
         }
         if (hasPendingHumanDiplomacy()) {
-            // An unanswered offer keeps its authored response controls active.
-            activateSourceActionMenu(x, y, true);
+            activatePendingDiplomacy(x, y);
             return;
         }
         if (helpButton.contains(x, y)) {
@@ -5863,6 +5892,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void prepareTurnPlayback() {
+        pendingDiplomacyDetailsOpen = false;
         controlHazard.restart();
         SourceHiddenCommands hidden = game.getHiddenCommands();
         hiddenBattleEffects.begin(hidden.isActive(SourceHiddenCommands.Flag.ORCA),
@@ -6306,7 +6336,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             skipNextFrameDelta = true;
             return true;
         }
-        if (isTurnInputBlocked() || hasPendingHumanDiplomacy()) return true;
+        if (isTurnInputBlocked()) return true;
+        if (hasPendingHumanDiplomacy()) {
+            pendingDiplomacyDetailsOpen = false;
+            return true;
+        }
         if (helpState.isOpen()) {
             closeHelpSelection();
             return true;
