@@ -1653,25 +1653,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return false;
     }
 
-    private boolean advanceSuicideUnit(FlashSuicideBomberAnimation animation,
-                                       GameState.CombatEvent event) {
+    private boolean advanceSuicideUnit(FlashSuicideBomberAnimation animation) {
         if (animation.isFinished()) return false;
         animation.tickSourceFrame();
-        if (animation.takeCityImpact()) {
-            int address = event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER
-                    + event.cityIndex;
-            cityRenderer.applySourceTankImpact(address, event.casualtiesMillions,
-                    battlePresentationRandom);
-        }
         animation.registerStoppedClips(sourceStoppedClips);
-        while (animation.takeAudioCue()) {
-            OriginalAudio.Cue cue = animation.getAudioCue();
-            if (cue == OriginalAudio.Cue.SUICIDE_EXPLODE) {
-                audio.play(cue, sourceAudioPan(animation.getActor(2).renderX));
-            } else {
-                audio.play(cue);
-            }
-        }
         // View continues to later wrappers after suicide removal. Its early
         // return applies only to marines and ordinary soldiers.
         return false;
@@ -6176,15 +6161,22 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                                 event.attackerPlayerId, event.defenderPlayerId,
                                 event.cityIndex, event.actionBuildingSlot, battleAnchors);
                 FlashSuicideBomberAnimation animation = new FlashSuicideBomberAnimation(route,
-                        cue, recordDelay,
+                        recordDelay,
                         game.getPlayerState(event.attackerPlayerId).getPlayerColor());
                 suicideBomberAnimations.add(animation);
-                cityRenderer.beginSourceTankCity(game,
-                        event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER
-                                + event.cityIndex);
+                int address = event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER
+                        + event.cityIndex;
+                cityRenderer.beginSourceTankCity(game, address);
+                animation.setAudioListener(audio.createUnitAudio(1));
+                animation.setImpactListener(sourceX -> {
+                    float pan = (float) ((sourceX / 8d - 50d) * 2d / 100d);
+                    audio.playBattleImpact(OriginalAudio.Cue.SUICIDE_EXPLODE, pan);
+                    cityRenderer.applySourceTankImpact(address, event.casualtiesMillions,
+                            battlePresentationRandom);
+                });
                 new SourceSuicideDisplayDepths(battlefieldDisplay, animation,
                         precedingUnitParameter);
-                sourceUnitPlayback.addConstructed(() -> advanceSuicideUnit(animation, event));
+                sourceUnitPlayback.addConstructed(() -> advanceSuicideUnit(animation));
                 continue;
             }
             String linkage = SourceCombatAnimationMapping.linkageFor(event);

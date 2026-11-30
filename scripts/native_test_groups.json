@@ -617,7 +617,11 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceSuicideAudioInstrumentedTest",
-      "legalSuicideImpactUsesOriginalCueOnceAtPreMovePan"
+      "legalSuicideUsesActorScreamAndOriginalImpactAtPreMovePans"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceSuicideAudioInstrumentedTest",
+      "enablingSourceSoundDuringDisappearanceStartsScreamOnNextRequest"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBattlePhaseIsolationInstrumentedTest",

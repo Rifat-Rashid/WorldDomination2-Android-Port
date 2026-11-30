@@ -1,7 +1,5 @@
 package com.example.worlddomination.game.rendering;
 
-import com.example.worlddomination.game.audio.OriginalAudio;
-
 import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -60,6 +58,8 @@ public final class SourceSuicideDisplayDepthsTest {
         SourceSuicideDisplayDepths.Binding binding =
                 new SourceSuicideDisplayDepths(state, animation, 0).binding();
         SourceStoppedClipQueue stopped = new SourceStoppedClipQueue();
+        int[] cityImpacts = {0};
+        animation.setImpactListener(sourceX -> cityImpacts[0]++);
         animation.presentWaitingFrame();
         int frames = 0;
         while (!animation.isRemoved() && frames++ < 2000) {
@@ -75,8 +75,7 @@ public final class SourceSuicideDisplayDepthsTest {
         assertEquals(22513, binding.explosion().getDepth());
         assertTrue(binding.explosion().isAttached());
         assertEquals(1, stopped.size());
-        assertTrue(animation.takeCityImpact());
-        assertFalse(animation.takeCityImpact());
+        assertEquals(1, cityImpacts[0]);
         for (int i = 0; i < 30; i++) animation.advanceAttachedTimelines();
         assertEquals(20, animation.getActor(2).sourceFrame);
         assertEquals(1, stopped.removeAtAllUnitsDone());
@@ -114,6 +113,6 @@ public final class SourceSuicideDisplayDepthsTest {
         Map<String, FlashBattleRoutes.Point> anchors = FlashBattleRoutes.parseAnchors(json);
         FlashBattleRoutes.SuicideBomberAttack route =
                 FlashBattleRoutes.createSuicideBomberAttack(0, 1, 2, 1, anchors);
-        return new FlashSuicideBomberAnimation(route, OriginalAudio.Cue.SUICIDE_SCREAM, 0);
+        return new FlashSuicideBomberAnimation(route, 0);
     }
 }

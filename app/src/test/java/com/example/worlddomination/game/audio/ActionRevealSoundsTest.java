@@ -244,6 +244,34 @@ public final class ActionRevealSoundsTest {
         assertTrue(calls.contains("stop:13"));
     }
 
+    @Test public void battleImpactUsesSourceMuteGainAndPrivateVoiceCleanup() throws Exception {
+        OriginalAudio audio = new OriginalAudio();
+        List<String> calls = new ArrayList<>();
+        Sound sample = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                    if ("play".equals(method.getName())) {
+                        calls.add("play:" + args[0] + ":" + args[1] + ":" + args[2]);
+                        return 77L;
+                    }
+                    if ("stop".equals(method.getName())) calls.add("stop:" + args[0]);
+                    return null;
+                });
+        Field soundsField = OriginalAudio.class.getDeclaredField("sounds");
+        soundsField.setAccessible(true);
+        @SuppressWarnings("unchecked") Map<OriginalAudio.Cue, Sound> sounds =
+                (Map<OriginalAudio.Cue, Sound>) soundsField.get(audio);
+        sounds.put(OriginalAudio.Cue.SUICIDE_EXPLODE, sample);
+
+        audio.toggleSound();
+        audio.playBattleImpact(OriginalAudio.Cue.SUICIDE_EXPLODE, -0.485f);
+        assertTrue(calls.isEmpty());
+        audio.toggleSound();
+        audio.playBattleImpact(OriginalAudio.Cue.SUICIDE_EXPLODE, -0.485f);
+        audio.finishBattleActionSounds();
+        audio.finishBattleActionSounds();
+        assertEquals(List.of("play:1.0:1.0:-0.485", "stop:77"), calls);
+    }
+
     private static JsonValue trace() throws Exception {
         try (InputStreamReader reader = new InputStreamReader(
                 ActionRevealSoundsTest.class.getResourceAsStream(
