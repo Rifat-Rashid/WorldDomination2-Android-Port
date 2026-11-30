@@ -269,6 +269,8 @@ CONTROL_HAZARDS_EVIDENCE = {"source-control-hazard-phone.png"} | {
 
 ENDGAME_FAILURE = "com.example.worlddomination.game.rendering.SourceEndgameInstrumentedTest"
 ENDGAME_FAILURE_EVIDENCE = {"source-endgame-unsaved-score.png"}
+CITY_POPULATION = "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest"
+CITY_POPULATION_EVIDENCE = {"source-city-population-popup-open.png", "source-city-population-popup-cleared.png"}
 INFANTRY_CITY_HITS = "com.example.worlddomination.game.rendering.SourceInfantryCityHitInstrumentedTest"
 INFANTRY_CITY_HIT_EVIDENCE = {
     f"source-city-hit-{scene}-{variant}.png"
@@ -462,6 +464,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (BIOLOGICAL_PLAYBACK, CONTAMINATION_REPORT_EVIDENCE, "contamination report"),
                     (CONTROL_HAZARDS, CONTROL_HAZARDS_EVIDENCE, "control hazard"),
                     (ENDGAME_FAILURE, ENDGAME_FAILURE_EVIDENCE, "unsaved score"),
+                    (CITY_POPULATION, CITY_POPULATION_EVIDENCE, "city population"),
                     (INFANTRY_CITY_HITS, INFANTRY_CITY_HIT_EVIDENCE, "infantry city hit"),
                     (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire")):
                 if selected_class in group["classes"]:

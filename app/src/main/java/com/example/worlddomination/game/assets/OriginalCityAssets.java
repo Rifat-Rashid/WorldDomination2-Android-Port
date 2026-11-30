@@ -32,6 +32,7 @@ public final class OriginalCityAssets implements Disposable {
     private final List<Texture> textures = new ArrayList<>(60);
     private float artworkScale;
     private boolean gameplayFramesLoaded;
+    private Texture populationDigits;
 
     public OriginalCityAssets() {
         this(false);
@@ -64,6 +65,10 @@ public final class OriginalCityAssets implements Disposable {
 
     public float getArtworkScale() {
         return artworkScale;
+    }
+
+    public Texture getPopulationDigits() {
+        return populationDigits;
     }
 
     public Frame getFrame(String religionCode, int frameNumber) {
@@ -140,6 +145,11 @@ public final class OriginalCityAssets implements Disposable {
         if (artworkScale <= 0f) {
             throw new IllegalStateException("Original city artwork scale must be positive");
         }
+        if (!setupPreviewsOnly) {
+            populationDigits = new Texture(Gdx.files.internal(ASSET_ROOT + "population-digits.png"));
+            populationDigits.setFilter(TextureFilter.Linear, TextureFilter.Linear);
+            textures.add(populationDigits);
+        }
     }
 
     private void requireFrame(int theme, int frame) {
@@ -164,5 +174,6 @@ public final class OriginalCityAssets implements Disposable {
             texture.dispose();
         }
         textures.clear();
+        populationDigits = null;
     }
 }

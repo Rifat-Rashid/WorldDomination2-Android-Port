@@ -65,6 +65,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     private static final int[] CITY_SYMBOL_IDS = {1337, 1363, 1388, 1414, 1441};
     /** Flash movie clip attached to each city's two propaganda beam layers. */
     public static final int CITY_PROPAGANDA_BEAMS_SYMBOL_ID = 1309;
+    /** White backdrop of the original city's population popup. */
+    public static final int CITY_POPULATION_BACKDROP_SHAPE_ID = 1310;
     /** Original Flash center-screen dialog containing research and mass-media states. */
     public static final int CENTER_UI_SYMBOL_ID = 4444;
     public static final String CENTER_UI_TIMELINE = "centerScreen";
@@ -445,6 +447,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             earlyShapeIds.add(PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
             earlyShapeIds.add(RIVAL_CONTAMINATION_BADGE_SHAPE_ID);
             earlyShapeIds.add(CONTROL_HAZARD_SHAPE_ID);
+            earlyShapeIds.add(CITY_POPULATION_BACKDROP_SHAPE_ID);
             earlyShapeIds.removeAll(loadedPortraitIds);
             earlyUiPacker = new PixmapPacker(1024, 1024,
                     Pixmap.Format.RGBA8888, 2, true);
