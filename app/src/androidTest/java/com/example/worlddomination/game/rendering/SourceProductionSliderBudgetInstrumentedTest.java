@@ -14,6 +14,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.ProductionScreenLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import org.junit.Test;
@@ -83,6 +84,65 @@ public final class SourceProductionSliderBudgetInstrumentedTest {
             });
         }
     }
+    @Test public void mixedProductionShowsTheSourceReportAndScrollsToItsRefund() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(189L);
+            setup.setDifficulty(0);
+            for (int leader = 3; leader >= 0; leader--) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState game = new GameState(setup);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            navigation(app, GameState.Action.PRODUCTION);
+
+            Rectangle modal = (Rectangle) field(WorldDominationGame.class, "modal").get(app);
+            tap(app, ProductionScreenLayout.setHandleBounds(1, 31, modal, new Rectangle()));
+            tap(app, ProductionScreenLayout.setHandleBounds(3, 31, modal, new Rectangle()));
+            tap(app, ProductionScreenLayout.setHandleBounds(7, 41, modal, new Rectangle()));
+            assertEquals(30, game.getProductionPercent("planes"));
+            assertEquals(30, game.getProductionPercent("warhead"));
+            assertEquals(40, game.getProductionPercent("defense"));
+            tap(app, (Rectangle) field(WorldDominationGame.class, "modalAccept").get(app));
+            navigation(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field(WorldDominationGame.class, "modalAccept").get(app));
+            call(app, "synchronizeTurnControls");
+            advance(app, 11);
+            tap(app, (Rectangle) field(WorldDominationGame.class, "confirmButton").get(app));
+
+            for (int tick = 0; tick < 40 && game.getTurn() == 0; tick++) advance(app, 1);
+            assertEquals(1, game.getTurn());
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer)
+                    field(WorldDominationGame.class, "cityRenderer").get(app);
+            for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
+            assertFalse("Battle must hand off to the result history", cities.isBattleActive());
+            evidence(app, game, "mixed-stock", "report");
+            String history = (String) field(WorldDominationGame.class, "cachedMessageText").get(app);
+            String expected = "Weapons produced:  \n -- BOMBER x1 \n -- FIGHTER JET x2 \n"
+                    + " -- WARHEAD (25 MEG) x1 \n -- WARHEAD (10 MEG) x2 \n"
+                    + " -- Anti Aircraft x1 \n -- Anti Rocket x1 \n\n"
+                    + "Money returned from production: 10.000.000\n"
+                    + "You GAINED $ 56.000.000 from resources";
+            assertTrue(history, history.startsWith(expected));
+
+            MessageHistoryScrollState scroll = (MessageHistoryScrollState)
+                    field(WorldDominationGame.class, "messageHistoryScroll").get(app);
+            assertTrue("The list has more rows than the initial viewport", scroll.getMaxScroll() > 1);
+            Rectangle well = (Rectangle) field(WorldDominationGame.class, "messageViewport").get(app);
+            MessagePanelRenderer renderer = (MessagePanelRenderer)
+                    field(WorldDominationGame.class, "messagePanelRenderer").get(app);
+            float centerX = well.x + well.width / 2f;
+            float centerY = well.y + well.height / 2f;
+            float distance = (scroll.getMaxScroll() + 2f) * renderer.getFont().getLineHeight();
+            int[] from = screen(app, centerX, centerY);
+            int[] to = screen(app, centerX, centerY + distance);
+            assertTrue(app.touchDown(from[0], from[1], 0, 0));
+            assertTrue(app.touchDragged(to[0], to[1], 0));
+            assertTrue(app.touchUp(to[0], to[1], 0, 0));
+            assertEquals(scroll.getMaxScroll(), scroll.getScroll());
+            evidence(app, game, "mixed-stock", "refund");
+        });
+    }
+
     @Test public void sourceSliderLatchesTrackAndSettlesTheLastMotionValue() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameSetup setup = new GameSetup(0L);

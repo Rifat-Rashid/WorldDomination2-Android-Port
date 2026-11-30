@@ -861,6 +861,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
+      "mixedProductionShowsTheSourceReportAndScrollsToItsRefund"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
       "sourceSliderLatchesTrackAndSettlesTheLastMotionValue"
     ],
     [

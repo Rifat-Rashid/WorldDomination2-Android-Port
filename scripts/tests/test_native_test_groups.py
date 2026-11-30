@@ -114,6 +114,7 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.EQUIPMENT_CARDS, groups.EQUIPMENT_CARDS_EVIDENCE),
                             (groups.SCORE_PANEL, groups.SCORE_PANEL_EVIDENCE),
                             (groups.MASS_MEDIA_FIELDS, groups.MASS_MEDIA_FIELDS_EVIDENCE),
+                            (groups.PRODUCTION_REPORT, groups.PRODUCTION_REPORT_EVIDENCE),
                             (groups.PHONE_TOOLBAR_AUDIO, groups.PHONE_TOOLBAR_AUDIO_EVIDENCE),
                             (groups.MESSAGE_WHOLE_LINES, groups.MESSAGE_WHOLE_LINES_EVIDENCE),
                             (groups.PHONE_PANELS, groups.PHONE_PANELS_EVIDENCE),
@@ -360,7 +361,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(126, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(253, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(255, sum(row["requiredPngs"] for row in result.values()))
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
         self.fixture()
@@ -556,7 +557,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(253, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(255, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

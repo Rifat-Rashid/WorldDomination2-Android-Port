@@ -206,6 +206,12 @@ MESSAGE_WHOLE_LINES_EVIDENCE = {
     for variant in ("welcome", "results", "history-control")
 } | {"source-research-result-footer.png"}
 
+PRODUCTION_REPORT = (
+    "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest")
+PRODUCTION_REPORT_EVIDENCE = {"source-production-mixed-stock-report.png",
+                              "source-production-mixed-stock-refund.png"}
+
+
 MASS_MEDIA_FIELDS = "com.example.worlddomination.game.rendering.MassMediaValueLayoutInstrumentedTest"
 MASS_MEDIA_FIELDS_EVIDENCE = {
     f"source-mass-media-{variant}-{width}.png"
@@ -418,6 +424,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (EQUIPMENT_CARDS, EQUIPMENT_CARDS_EVIDENCE, "equipment cards"),
                     (SCORE_PANEL, SCORE_PANEL_EVIDENCE, "score panel"),
                     (MASS_MEDIA_FIELDS, MASS_MEDIA_FIELDS_EVIDENCE, "Mass Media source fields"),
+                    (PRODUCTION_REPORT, PRODUCTION_REPORT_EVIDENCE, "production reports"),
                     (PHONE_TOOLBAR_AUDIO, PHONE_TOOLBAR_AUDIO_EVIDENCE, "phone toolbar audio"),
                     (MESSAGE_WHOLE_LINES, MESSAGE_WHOLE_LINES_EVIDENCE, "message whole lines"),
                     (PHONE_PANELS, PHONE_PANELS_EVIDENCE, "phone panels"),

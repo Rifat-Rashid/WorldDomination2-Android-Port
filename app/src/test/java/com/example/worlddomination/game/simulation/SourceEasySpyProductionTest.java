@@ -4,7 +4,9 @@ import org.junit.Test;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import static org.junit.Assert.*;
 
@@ -15,6 +17,7 @@ public final class SourceEasySpyProductionTest {
             Scenario s = new Scenario(0, false, high);
             assertEquals(0L, s.resolve());
             assertEquals(0, s.high.inStock);
+            assertEquals(Map.of("spy1", s.budget() / 5), s.purchases);
             assertEquals(s.budget() / 5, s.low.inStock);
             assertEquals(100 - s.budget(), s.player.moneyMillions);
             assertEquals(0, s.player.score);
@@ -31,6 +34,7 @@ public final class SourceEasySpyProductionTest {
             Scenario s = new Scenario(1, false, high);
             assertEquals(0L, s.resolve());
             assertEquals(1, s.high.inStock);
+            assertEquals(Map.of("spy1", 1, high, 1), s.purchases);
             assertEquals(1, s.low.inStock);
             assertEquals(100 - s.budget(), s.player.moneyMillions);
             assertEquals(2001L * (s.high.definition.level + 1), s.player.score);
@@ -43,6 +47,7 @@ public final class SourceEasySpyProductionTest {
             Scenario s = new Scenario(0, true, high);
             assertEquals(0L, s.resolve());
             assertEquals(1, s.high.inStock);
+            assertEquals(Map.of("spy1", 1, high, 1), s.purchases);
             assertEquals(1, s.low.inStock);
             assertEquals(100 - s.budget(), s.player.moneyMillions);
             assertEquals(0, s.player.score);
@@ -52,6 +57,7 @@ public final class SourceEasySpyProductionTest {
 
     private static final class Scenario {
         final PickHighThenLow random = new PickHighThenLow();
+        final Map<String, Integer> purchases = new HashMap<>();
         final GameState game;
         final GameState.PlayerState player;
         final GameState.WeaponState low, high;
@@ -70,9 +76,9 @@ public final class SourceEasySpyProductionTest {
         int budget() { return high.definition.costMillions + 5; }
         long resolve() throws Exception {
             Method method = GameState.class.getDeclaredMethod("resolveProductionInvestment",
-                    GameState.PlayerState.class, String.class, double.class);
+                    GameState.PlayerState.class, String.class, double.class, Map.class);
             method.setAccessible(true);
-            return (Long) method.invoke(game, player, "spy", (double) budget());
+            return (Long) method.invoke(game, player, "spy", (double) budget(), purchases);
         }
     }
 
