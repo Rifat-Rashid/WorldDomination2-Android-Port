@@ -1040,17 +1040,18 @@ public final class FlashBattleUnitRenderer {
     }
 
     /** Draws the original hull and source-colored tint clips during submarine launches. */
-    public void drawSubmarinesAt(SpriteBatch batch, Rectangle mapBounds,
-                                 List<FlashSubmarineAnimation> animations, int island) {
+    public boolean drawSubmarinesAt(SpriteBatch batch, Rectangle mapBounds,
+                                    List<FlashSubmarineAnimation> animations, int island) {
         if (animations.isEmpty() || !assets.isLoaded()) {
-            return;
+            return false;
         }
         FlashAnimationTimeline timeline = assets.getTimeline("submarine");
         FlashAnimationTimeline.Frame rootFrame = timeline == null
                 ? null : timeline.getFrame(0);
         if (rootFrame == null) {
-            return;
+            return false;
         }
+        boolean drawn = false;
         for (int i = 0; i < animations.size(); i++) {
             FlashSubmarineAnimation animation = animations.get(i);
             if (animation.getRoute().targetPlayerId != island
@@ -1065,17 +1066,18 @@ public final class FlashBattleUnitRenderer {
                 drawSubmarineTimelineFrame(batch, mapBounds, rootFrame,
                         route.silo.x, route.silo.y, island, animation.getSourceFrameIndex(),
                         animation.getTint(), false, 1f, 0);
+                drawn = true;
             } finally {
                 batch.setShader(previousShader);
                 batch.setPackedColor(previousColor);
             }
         }
+        return drawn;
     }
 
-    /** Paint the preparation hull at its authored root depth and child transforms. */
-    public void drawSubmarinePreparation(SpriteBatch batch, Rectangle bounds,
-                                         SourceSubmarinePreparation preparation) {
-        FlashAnimationTimeline.Layer site = preparation.getSite();
+    /** Paint the authored site and its current parked or preparing child frames. */
+    public void drawSubmarineSite(SpriteBatch batch, Rectangle bounds, SourceSubmarineSite hull) {
+        FlashAnimationTimeline.Layer site = hull.getSite();
         FlashAnimationTimeline timeline = assets.getTimeline("submarine");
         if (timeline == null) return;
         ShaderProgram oldShader = batch.getShader();
@@ -1086,39 +1088,39 @@ public final class FlashBattleUnitRenderer {
                     site.a, site.b, site.c, site.d, 0, 0);
             deploymentColorScratch[0].identity();
             deploymentColorScratch[1].setProduct(deploymentColorScratch[0], site.colorTransform);
-            drawSubmarinePreparationFrame(batch, bounds, preparation, timeline.getFrame(0), 1);
+            drawSubmarineSiteFrame(batch, bounds, hull, timeline.getFrame(0), 1);
         } finally {
             batch.setShader(oldShader);
             batch.setPackedColor(oldColor);
         }
     }
 
-    private void drawSubmarinePreparationFrame(SpriteBatch batch, Rectangle bounds,
-                                               SourceSubmarinePreparation preparation,
-                                               FlashAnimationTimeline.Frame frame, int depth) {
+    private void drawSubmarineSiteFrame(SpriteBatch batch, Rectangle bounds,
+                                       SourceSubmarineSite hull,
+                                       FlashAnimationTimeline.Frame frame, int depth) {
         if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
-        FlashAnimationTimeline.Layer site = preparation.getSite();
+        FlashAnimationTimeline.Layer site = hull.getSite();
         FlashAffineTransform parent = deploymentTransformScratch[depth];
         FlashAffineTransform transform = deploymentTransformScratch[depth + 1];
         FlashColorTransform.Composition parentColor = deploymentColorScratch[depth];
         FlashColorTransform.Composition color = deploymentColorScratch[depth + 1];
         for (FlashAnimationTimeline.Layer layer : frame.layers) {
             boolean tint = depth == 1 && "tintMC".equals(layer.name);
-            FlashColorTransform override = tint ? preparation.getTint() : null;
+            FlashColorTransform override = tint ? hull.getTint() : null;
             transform.setProduct(parent, layer.a, layer.b, layer.c, layer.d, layer.tx, layer.ty);
             color.setProduct(parentColor, override == null ? layer.colorTransform : override);
             TextureRegion region = assets.getShape(layer.shapeId);
             if (region != null) {
                 drawTransformedLeaf(batch, bounds, region, layer.shapeId, transform, color,
-                        site.tx, site.ty, preparation.getPlayerId(), 0f);
+                        site.tx, site.ty, hull.getPlayerId(), 0f);
                 continue;
             }
 
             FlashAnimationTimeline nested = assets.getTimelineBySymbolId(layer.shapeId);
             if (nested == null) continue;
-            int childFrame = tint ? preparation.getTintFrameIndex()
-                    : depth == 1 && "subMC".equals(layer.name) ? preparation.getBodyFrameIndex() : 0;
-            drawSubmarinePreparationFrame(batch, bounds, preparation, nested.getFrame(childFrame),
+            int childFrame = tint ? hull.getTintFrameIndex()
+                    : depth == 1 && "subMC".equals(layer.name) ? hull.getBodyFrameIndex() : 0;
+            drawSubmarineSiteFrame(batch, bounds, hull, nested.getFrame(childFrame),
                     depth + 1);
         }
     }

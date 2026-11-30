@@ -62,6 +62,100 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
     private static final int CITY = 7;
     private static final int LAST_TICK = 641;
 
+    @Test public void originalParkedSubmarineInkSurvivesTheBattlefieldLayers() throws Exception {
+        Bitmap source;
+        try (InputStream stream = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-parked-submarine-alpha.png")) {
+            source = BitmapFactory.decodeStream(stream);
+        }
+        assertNotNull(source);
+        try {
+            SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+                GameSetup setup = new GameSetup(157L);
+                setup.setDifficulty(0);
+                for (int rival = 1; rival <= 4; rival++) assertTrue(setup.toggleOpponent(rival));
+                GameState game = new GameState(setup);
+                Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+                activate.setAccessible(true);
+                activate.invoke(app, game);
+                byte[] before = GameSaveCodec.encode(game);
+                BattlefieldDisplayState display = (BattlefieldDisplayState)
+                        field(WorldDominationGame.class, "battlefieldDisplay").get(app);
+                SourceDisplayList<BattlefieldDisplayState.Item> clips = display.clips();
+                List<SourceDisplayList.Entry<BattlefieldDisplayState.Item>> sites = new ArrayList<>();
+                for (int i = 0; i < clips.size(); i++) {
+                    SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = clips.entryAt(i);
+                    if (entry.getValue().name.startsWith("sub_")) sites.add(entry);
+                }
+                assertEquals(10, sites.size());
+                assertParkedRegistration(app, sites, source);
+
+                SourceBattleCleanupInstrumentedTest.capture(app, "source-parked-submarines.png");
+                int width = Gdx.graphics.getBackBufferWidth();
+                int height = Gdx.graphics.getBackBufferHeight();
+                byte[] actual = ScreenUtils.getFrameBufferPixels(0, 0, width, height, true);
+                for (SourceDisplayList.Entry<BattlefieldDisplayState.Item> site : sites) clips.remove(site);
+                try {
+                    SourceBattleCleanupInstrumentedTest.capture(app, "source-parked-submarines-hidden.png");
+                    byte[] without = ScreenUtils.getFrameBufferPixels(0, 0, width, height, true);
+                    assertFalse("Source hull ink survives normal terrain and city composition",
+                            java.util.Arrays.equals(actual, without));
+                } finally {
+                    for (SourceDisplayList.Entry<BattlefieldDisplayState.Item> site : sites) {
+                        clips.attach(site.getValue(), site.getDepth());
+                    }
+                }
+                field(WorldDominationGame.class, "skipNextFrameDelta").setBoolean(app, true);
+                app.render();
+                assertArrayEquals("Only the parked hulls changed in the negative control", actual,
+                        ScreenUtils.getFrameBufferPixels(0, 0, width, height, true));
+                assertArrayEquals("Parked hulls never mutate settled state or RNG",
+                        before, GameSaveCodec.encode(game));
+            });
+        } finally {
+            source.recycle();
+        }
+    }
+
+    private static void assertParkedRegistration(WorldDominationGame app,
+            List<SourceDisplayList.Entry<BattlefieldDisplayState.Item>> sites, Bitmap source) throws Exception {
+        FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer)
+                field(WorldDominationGame.class, "battleUnitRenderer").get(app);
+        FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 800, 600, false);
+        SpriteBatch batch = new SpriteBatch();
+        try {
+            batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, 800, 600));
+            batch.setBlendFunctionSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA,
+                    GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
+            int width = 61;
+            int height = 43;
+            int[] expected = new int[width * height];
+            for (SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry : sites) {
+                SourceSubmarineSite hull = (SourceSubmarineSite) entry.getValue().owner;
+                assertNotNull(entry.getValue().name, hull);
+                // Bounds include the full source leaf art plus the registration tolerance.
+                int left = (int) Math.floor(hull.getSite().tx) + 38;
+                int top = (int) Math.floor(hull.getSite().ty) + 19;
+                source.getPixels(expected, 0, width, left, top, width, height);
+                int[] painted = preparationAlpha(buffer, batch, renderer, hull, width, height, left, top);
+                int matches = 0;
+                int sourceInk = 0;
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        if ((expected[y * width + x] >>> 24) < 2) continue;
+                        sourceInk++;
+                        if (alphaNear(painted, width, height, x, y, 2)) matches++;
+                    }
+                }
+                assertTrue(entry.getValue().name + " source pixels " + matches + "/" + sourceInk,
+                        sourceInk > 0 && matches * 10 >= sourceInk * 6);
+            }
+        } finally {
+            batch.dispose();
+            buffer.dispose();
+        }
+    }
+
     @Test public void legalSubmarinePreparationPaintsTheOwnHullAndCleansItsSourceSplash()
             throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> withSourceSound(app, ignored -> {
@@ -214,7 +308,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             Gdx.gl.glClearColor(0f, 0f, 0f, 0f);
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
             batch.begin();
-            if (hull != null) renderer.getClass().getMethod("drawSubmarinePreparation",
+            if (hull != null) renderer.getClass().getMethod("drawSubmarineSite",
                     SpriteBatch.class, Rectangle.class, hull.getClass()).invoke(
                             renderer, batch, new Rectangle(0, 0, 800, 600), hull);
             batch.end();
@@ -293,14 +387,32 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             assertNotNull(privateRandom);
             TurnPlaybackSequence playback = (TurnPlaybackSequence)
                     field(WorldDominationGame.class, "turnPlaybackSequence").get(app);
+            BattlefieldDisplayState display = (BattlefieldDisplayState)
+                    field(WorldDominationGame.class, "battlefieldDisplay").get(app);
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> launchSite = display.clips().atDepth(261);
+            SourceSubmarineSite parked = (SourceSubmarineSite) launchSite.getValue().owner;
+            assertNull("Fresh private launch site has its authored tint", parked.getTint());
             assertTick(0, ticks[0], units[0], clouds[0], smoke[0], roles[0],
                     game, cities, binding, core, privateRandom, playback);
             for (int tick = 1; tick <= LAST_TICK; tick++) {
                 advance(app);
                 if (tick == 466) assertRocketInFrontOfHull(app, binding);
+                if (tick == 422) assertNull("Awaiting the source launch callback", parked.getTint());
+                if (tick == 510) {
+                    assertSame(launchSite, display.clips().atDepth(261));
+                    assertEquals(0, parked.getBodyFrameIndex());
+                    assertEquals("Sunk hull retains the attacker's green tint", 1f,
+                            parked.getTint().greenAdd, 0f);
+                    List<?> launches = (List<?>) field(WorldDominationGame.class,
+                            "submarineBattleAnimations").get(app);
+                    assertTrue("The active launch has returned to parked art", launches.isEmpty());
+                }
                 assertTick(tick, ticks[tick], units[tick], clouds[tick], smoke[tick],
                         roles[tick], game, cities, binding, core, privateRandom, playback);
             }
+            assertFalse(launchSite.isAttached());
+            SourceSubmarineSite canonical = (SourceSubmarineSite) display.clips().atDepth(261).getValue().owner;
+            assertNull("Canonical hull reverts to the original tint at handoff", canonical.getTint());
         }));
     }
 

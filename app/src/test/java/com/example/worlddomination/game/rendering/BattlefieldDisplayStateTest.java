@@ -105,17 +105,21 @@ public final class BattlefieldDisplayStateTest {
         for (FlashAnimationTimeline.Layer layer : authored.layers) {
             if (layer.name == null || !layer.name.startsWith("sub_")) continue;
             BattlefieldDisplayState.Item item = state.clips().atDepth(layer.depth).getValue();
+            SourceSubmarineSite hull = (SourceSubmarineSite) item.owner;
+            assertSame(layer, hull.getSite());
+            assertEquals(item.index, hull.getPlayerId());
+            assertEquals(0, hull.getBodyFrameIndex());
+            assertNull(hull.getTint());
             if (layer.name.endsWith("_2")) {
                 assertEquals(BattlefieldDisplayState.Kind.SUBMARINE_LAUNCH_SITE, item.kind);
                 assertEquals("sub_" + item.index + "_2", layer.name);
-                sites++;
             } else {
                 assertEquals(BattlefieldDisplayState.Kind.SUBMARINE_PREPARATION_SITE, item.kind);
                 assertEquals("sub_" + item.index + "_1", layer.name);
-                assertSame(layer, item.owner);
             }
+            sites++;
         }
-        assertEquals(5, sites);
+        assertEquals(10, sites);
         assertEquals("sub_1_2", state.clips().atDepth(261).getValue().name);
     }
 
@@ -128,9 +132,11 @@ public final class BattlefieldDisplayStateTest {
         for (int player = 0; player < 5; player++) {
             FlashAnimationTimeline.Layer own = named(authored, "sub_" + player + "_1");
             FlashAnimationTimeline.Layer target = named(authored, "sub_" + player + "_2");
-            SourceSubmarinePreparation hull = state.bindSubmarinePreparation(player, 5);
+            SourceSubmarineSite hull = state.bindSubmarinePreparation(player, 5);
             assertSame(hull, state.clips().atDepth(own.depth).getValue().owner);
-            assertNull(state.clips().atDepth(target.depth).getValue().owner);
+            SourceSubmarineSite launch =
+                    (SourceSubmarineSite) state.clips().atDepth(target.depth).getValue().owner;
+            assertNull(launch.getTint());
             assertEquals("No new occupied depth", nextDepth, state.nextDepth());
             assertEquals(player, hull.getPlayerId());
             assertSame(own, hull.getSite());
@@ -155,7 +161,32 @@ public final class BattlefieldDisplayStateTest {
         }
         assertEquals("sub_0_1", state.clips().atDepth(269).getValue().name);
         state.reset(authored, game(4), false);
-        assertSame(named(authored, "sub_0_1"), state.clips().atDepth(269).getValue().owner);
+        SourceSubmarineSite canonical =
+                (SourceSubmarineSite) state.clips().atDepth(269).getValue().owner;
+        assertSame(named(authored, "sub_0_1"), canonical.getSite());
+        assertEquals(0, canonical.getBodyFrameIndex());
+        assertNull(canonical.getTint());
+    }
+
+    @Test public void launchSiteKeepsItsTintUntilThePrivateParentIsReplaced() throws Exception {
+        BattlefieldDisplayState state = new BattlefieldDisplayState();
+        FlashAnimationTimeline.Frame authored = battleFrame();
+        state.reset(authored, game(4), true);
+        SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = state.clips().atDepth(261);
+        SourceSubmarineSite hull = (SourceSubmarineSite) entry.getValue().owner;
+        FlashColorTransform launchTint = FlashColorTransform.forPlayerColor(5);
+        state.retainSubmarineLaunchTint(1, launchTint);
+
+        assertSame(entry, state.clips().atDepth(261));
+        assertEquals(0, hull.getBodyFrameIndex());
+        assertSame(launchTint, hull.getTint());
+
+        state.reset(authored, game(4), false);
+        assertFalse(entry.isAttached());
+        SourceSubmarineSite idle =
+                (SourceSubmarineSite) state.clips().atDepth(261).getValue().owner;
+        assertSame(hull.getSite(), idle.getSite());
+        assertNull(idle.getTint());
     }
 
     @Test public void inactiveAuthoredSlotsStayAtTheirOriginalDepths() throws Exception {
