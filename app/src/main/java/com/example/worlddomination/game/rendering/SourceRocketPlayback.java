@@ -178,16 +178,19 @@ public final class SourceRocketPlayback {
 
         framesActive++;
         if (framesActive == 5) trailActive = true;
+        boolean reachedEllipse = false;
         if ("default".equals(action)) {
-            ascentStep();
-            if (route.intercepted && "rocket_follow_ellipse".equals(action))
-                action = "rocket_follow_ellipse_with_anti";
+            reachedEllipse = ascentStep();
         } else if (rocketFollowEllipse) {
             ellipseStep();
         } else if (rocketDoDrop) {
             ordinaryDropStep();
         }
         updateOrdinaryTrail();
+        if (reachedEllipse) {
+            action = route.intercepted
+                    ? "rocket_follow_ellipse_with_anti" : "rocket_follow_ellipse";
+        }
         updateRotation();
         renderX = x;
         renderY = y;
@@ -254,14 +257,16 @@ public final class SourceRocketPlayback {
         }
         framesActive++;
         if (framesActive == 5) trailActive = true;
+        boolean reachedEllipse = false;
         if ("default".equals(action)) {
-            ascentStep();
+            reachedEllipse = ascentStep();
         } else if (rocketFollowEllipse) {
             ellipseStep();
         } else if (rocketDoDrop) {
             dropStep();
         }
         updateTrail();
+        if (reachedEllipse) action = "rocket_follow_ellipse";
         updateRotation();
         renderX = x;
         renderY = y;
@@ -276,7 +281,8 @@ public final class SourceRocketPlayback {
         return impact;
     }
 
-    private void ascentStep() {
+    // Unit.moveUnit consumes the reached waypoint's action after updateTrail.
+    private boolean ascentStep() {
         previousX = x;
         previousY = y;
         double xDistance = Math.abs(launchX - x);
@@ -303,7 +309,7 @@ public final class SourceRocketPlayback {
         boolean atTarget = Math.abs(x - launchX) < 14d && Math.abs(y - centerY) < 14d;
         x += xStep;
         y += yStep;
-        if (atTarget) action = "rocket_follow_ellipse";
+        return atTarget;
     }
 
     private void ellipseStep() {

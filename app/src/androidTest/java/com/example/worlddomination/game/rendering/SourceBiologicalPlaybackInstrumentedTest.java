@@ -41,6 +41,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /** Legal source turn 17, including source private RNG and biological callback timing. */
@@ -181,7 +182,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                 .getAssets().open("parity/source-incoming-contamination-report.json")) {
             capture = new JsonReader().parse(stream);
         }
-        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> withSourceSound(app, ignored -> {
             GameSetup setup = new GameSetup(capture.getLong("seed"));
             setup.setDifficulty(capture.getInt("difficulty"));
             for (JsonValue rival : capture.get("roster")) {
@@ -198,7 +199,9 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             assertEquals(19, game.getTurn());
             assertFalse(game.getHuman().isBioloaded());
             field(WorldDominationGame.class, "game").set(app, game);
-            ((BattlefieldCityRenderer) field(WorldDominationGame.class, "cityRenderer").get(app)).reset(game);
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer)
+                    field(WorldDominationGame.class, "cityRenderer").get(app);
+            cities.reset(game);
             ((BattlefieldFlagRenderer) field(WorldDominationGame.class, "flagRenderer").get(app)).reset();
 
             GameState.Action action = GameState.Action.valueOf(capture.getString("disabledAction"));
@@ -216,11 +219,8 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             invoke(app, "confirmTurnAndPreparePlayback");
             TurnPlaybackSequence playback = (TurnPlaybackSequence)
                     field(WorldDominationGame.class, "turnPlaybackSequence").get(app);
-            for (int tick = 0; tick < 2400 && playback.isBlockingInput(); tick++) {
-                advance(app);
-            }
-            assertEquals(TurnPlaybackSequence.Phase.IDLE, playback.getPhase());
             assertEquals(20, game.getTurn());
+            assertIncomingCityCloudPlayback(app, game, cities, playback);
             assertTrue("The original locked control remains disabled", game.isHumanActionControlBioloaded(action));
             // Wait for the bright authored phase before sampling the actual row.
             for (int tick = 0; tick < 14; tick++) advance(app);
@@ -247,7 +247,212 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             app.touchDown(x, y, 0, 0);
             app.touchUp(x, y, 0, 0);
             assertNull("Blocked Diplomacy tap cannot select an action", game.getSelectedAction());
-        });
+        }));
+    }
+
+    @Test public void repeatSubmarineKeepsCloudCallbacksDuringLethalCitySeek() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> withSourceSound(app, ignored -> {
+            GameState game = gameReadyForSubmarine();
+            game.confirmTurn();
+            CityState target = game.getPlayerState(1).getCity(2);
+            assertEquals(17, game.getTurn());
+            assertEquals("Seven million survive the first launch", 7, target.populationMillions);
+
+            rejectDiplomacy(game);
+            produce(game, "bioload");
+            resources(game);
+            game.confirmTurn();
+
+            rejectDiplomacy(game);
+            game.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(game.configurePreparedCarrier("sub"));
+            assertTrue(game.acceptSelectedAction());
+            resources(game);
+            game.confirmTurn();
+
+            rejectDiplomacy(game);
+            assertEquals(19, game.getTurn());
+            assertEquals("The second launch can still target this city", 7, target.populationMillions);
+            game.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(game.configurePreparedLaunch(1, 2, "bioload3"));
+            assertTrue(game.acceptSelectedAction());
+            resources(game);
+
+            field(WorldDominationGame.class, "game").set(app, game);
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer)
+                    field(WorldDominationGame.class, "cityRenderer").get(app);
+            cities.reset(game);
+            invoke(app, "confirmTurnAndPreparePlayback");
+            assertEquals(20, game.getTurn());
+            assertEquals("The second strike destroys the target city", 0, target.populationMillions);
+            assertTrue("Outgoing sub carrying bioload3 lands in player 1 city 2",
+                    game.getLastTurnCombatEvents().stream().anyMatch(event ->
+                            event.type == GameState.CombatEventType.STRIKE_IMPACT
+                            && event.attackerPlayerId == 0 && event.defenderPlayerId == 1
+                            && event.cityIndex == 2 && "sub".equals(event.weaponName)
+                            && "bioload3".equals(event.payloadName) && event.bioload
+                            && event.casualtiesMillions == 7));
+
+            ReferenceRandom random = (ReferenceRandom) field(WorldDominationGame.class,
+                    "battlePresentationRandom").get(app);
+            TurnPlaybackSequence playback = (TurnPlaybackSequence)
+                    field(WorldDominationGame.class, "turnPlaybackSequence").get(app);
+            BioloadCloudAnimation cohort = null;
+            // Python SetupMenu trace of the repeat strike. The fatal forward seek keeps
+            // the same occupied container even when its parent reaches zero painted alpha.
+            for (int tick = 0; tick <= 600; tick++) {
+                if (tick > 0) advance(app);
+                String at = "outgoing city at tick " + tick;
+                assertTrue(at + " still on the isolated parent", cities.isBattleActive());
+                assertEquals(at + " artwork", tick < 546 ? 1 : 10, cities.getSourceCityFrame(CITY));
+                boolean hit = tick >= 538;
+                assertEquals(at + " attached cloud container", hit, cities.isSourceCloudAttached(CITY));
+                assertEquals(at + " retained cloud children", hit ? 17 : 0, cities.getSourceCloudCount(CITY));
+                if (!hit) continue;
+
+                assertEquals(at + " cloud depth", 30, cities.getSourceCloudDepth(CITY));
+                assertEquals(at + " dust depth", 31, cities.getCityDustDepth(CITY));
+                assertEquals(at + " dust name", 51749, cities.getCityDustName(CITY));
+                if (tick == 538) cohort = cities.getSourceCloudCohort(CITY, 0);
+                assertSame(at + " original cohort", cohort, cities.getSourceCloudCohort(CITY, 0));
+                switch (tick) {
+                    case 538:
+                        assertEquals(at + " impact alpha", 85, cities.getSourceCityAlpha(CITY));
+                        assertCloudPose(at, cohort, 0, 11, -1, 30);
+                        assertCloudPose(at, cohort, 16, 2, -2, 44);
+                        break;
+                    case 539:
+                        assertCloudPose(at, cohort, 0, 11.3, -3, 29);
+                        break;
+                    case 546:
+                        assertEquals(at + " raw death-seek alpha", -5, cities.getSourceCityAlpha(CITY));
+                        assertCloudPose(at, cohort, 0, 11, -17, 22);
+                        break;
+                    case 553:
+                        assertEquals(at + " restored alpha", 100, cities.getSourceCityAlpha(CITY));
+                        assertCloudPose(at, cohort, 0, 9.5, -31, 15);
+                        assertEquals(at + " private RNG", 0.5971496034867149, random.copy().nextDouble(), 0d);
+                        renderStill(app);
+                        captureEvidence("source-outgoing-contamination-dead-city.png");
+                        break;
+                    case 600:
+                        assertCloudPose(at, cohort, 0, 8.6, -64, 17);
+                        break;
+                    default:
+                        break;
+                }
+            }
+            assertEquals(TurnPlaybackSequence.Phase.CLEANUP_HANDOFF, playback.getPhase());
+            advance(app);
+            assertEquals(TurnPlaybackSequence.Phase.IDLE, playback.getPhase());
+            assertFalse("Handoff discards the isolated city", cities.isBattleActive());
+            assertFalse(cities.isSourceCloudAttached(CITY));
+            assertEquals(0, cities.getSourceCloudCount(CITY));
+            assertFalse("Canonical contamination stays temporary", target.bioloaded);
+            assertTrue("The canonical city retains the resolved battle flag", target.bioloadInBattle);
+            assertEquals("Private callbacks do not consume canonical RNG",
+                    0.916257034056247, game.createPresentationRandomCopy().nextDouble(), 0d);
+        }));
+    }
+
+    private static void assertIncomingCityCloudPlayback(WorldDominationGame app, GameState game,
+            BattlefieldCityRenderer cities, TurnPlaybackSequence playback) throws Exception {
+        int address = 0;
+        CityState canonical = game.getHuman().getCity(address);
+        assertEquals("The incoming submarine kills the last 28M inhabitants", 0,
+                canonical.populationMillions);
+        assertTrue("The resolved incoming strike is player 4's sub carrying bioload2",
+                game.getLastTurnCombatEvents().stream().anyMatch(event ->
+                        event.type == GameState.CombatEventType.STRIKE_IMPACT
+                        && event.attackerPlayerId == 4 && event.defenderPlayerId == 0
+                        && event.cityIndex == address && "sub".equals(event.weaponName)
+                        && "bioload2".equals(event.payloadName) && event.bioload
+                        && event.casualtiesMillions == 28));
+        ReferenceRandom random = (ReferenceRandom) field(WorldDominationGame.class,
+                "battlePresentationRandom").get(app);
+
+        // Python SetupMenu trace, seed 7 Hard turn 20. The outer city image seeks from
+        // frame 2 to the death artwork on frame 11 without replacing either dynamic child.
+        for (int tick = 0; tick <= 665; tick++) {
+            if (tick > 0) advance(app);
+            String at = "incoming city at tick " + tick;
+            assertTrue(at + " still on the isolated parent", cities.isBattleActive());
+            assertEquals(at + " outer artwork", tick < 565 ? 2 : 11,
+                    cities.getSourceCityFrame(address));
+            boolean hit = tick >= 557;
+            assertEquals(at + " isolated contamination", hit, cities.isSourceCityBioloaded(address));
+            assertEquals(at + " attached cloud container", hit, cities.isSourceCloudAttached(address));
+            assertEquals(at + " retained cloud children", hit ? 17 : 0,
+                    cities.getSourceCloudCount(address));
+            if (hit) {
+                assertEquals(at + " cloud container depth", 28, cities.getSourceCloudDepth(address));
+                assertEquals(at + " dust depth", 29, cities.getCityDustDepth(address));
+                assertEquals(at + " dust name", 78697, cities.getCityDustName(address));
+            }
+            switch (tick) {
+                case 556:
+                    assertEquals(at + " pre-impact alpha", 100, cities.getSourceCityAlpha(address));
+                    assertEquals(at + " private RNG", 0.7633085327717163,
+                            random.copy().nextDouble(), 0d);
+                    break;
+                case 557:
+                    assertEquals(at + " impact alpha", 85, cities.getSourceCityAlpha(address));
+                    assertIncomingCloud(at, cities, 0, 0, -16, 39);
+                    assertIncomingCloud(at, cities, 16, 14, -14, 46);
+                    break;
+                case 558:
+                    assertIncomingCloud(at, cities, 0, 0.3, -18, 38);
+                    break;
+                case 565:
+                    assertEquals(at + " raw death-seek alpha", -5, cities.getSourceCityAlpha(address));
+                    assertIncomingCloud(at, cities, 0, -1.8, -32, 31);
+                    break;
+                case 566:
+                    assertEquals(at + " fade-in alpha", 10, cities.getSourceCityAlpha(address));
+                    assertIncomingCloud(at, cities, 0, -2.1, -34, 30);
+                    break;
+                case 572:
+                    assertEquals(at + " restored alpha", 100, cities.getSourceCityAlpha(address));
+                    assertEquals(at + " private RNG after a cloud respawn", 0.8740737493728828,
+                            random.copy().nextDouble(), 0d);
+                    renderStill(app);
+                    captureEvidence("source-incoming-contamination-dead-city.png");
+                    break;
+                case 618:
+                    assertIncomingCloud(at, cities, 0, 22, -11, 48);
+                    break;
+                case 665:
+                    assertIncomingCloud(at, cities, 0, 9.9, -11, 23);
+                    break;
+                default:
+                    break;
+            }
+        }
+        assertEquals(TurnPlaybackSequence.Phase.CLEANUP_HANDOFF, playback.getPhase());
+        advance(app);
+        assertEquals(TurnPlaybackSequence.Phase.IDLE, playback.getPhase());
+        assertFalse("Handoff discards the isolated city", cities.isBattleActive());
+        assertFalse("The cloud container does not survive the isolated parent",
+                cities.isSourceCloudAttached(address));
+        assertEquals("The private children do not enter canonical state", 0,
+                cities.getSourceCloudCount(address));
+        assertFalse("The canonical city never receives the temporary cloud", canonical.bioloaded);
+        assertTrue("The canonical city retains the resolved battle flag", canonical.bioloadInBattle);
+        assertEquals("Private cloud callbacks do not consume canonical RNG",
+                0.1954158653977348, game.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
+    private static void assertIncomingCloud(String at, BattlefieldCityRenderer cities,
+            int index, double x, double y, double alpha) {
+        assertCloudPose(at, cities.getSourceCloudCohort(0, 0), index, x, y, alpha);
+    }
+
+    private static void assertCloudPose(String at, BioloadCloudAnimation cloud, int index,
+            double x, double y, double alpha) {
+        String child = at + " cloud " + index;
+        assertEquals(child + " x", x, cloud.getSourceX(index), 1e-9);
+        assertEquals(child + " y", y, cloud.getSourceY(index), 1e-9);
+        assertEquals(child + " alpha", alpha, cloud.getSourceAlpha(index), 1e-9);
     }
 
     private static void renderStill(WorldDominationGame app) throws Exception {
