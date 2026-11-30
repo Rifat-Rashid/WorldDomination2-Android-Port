@@ -205,6 +205,88 @@ public final class SourceActionInstructionsInstrumentedTest {
         }
     }
 
+    @Test public void defenseInterceptionPreservesTheOriginalBattleReport() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            // Source SetupMenu Easy seed 189, with the same five legal turns.
+            GameSetup setup = new GameSetup(189L);
+            setup.setDifficulty(0);
+            for (int leader = 3; leader >= 0; leader--) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState game = new GameState(setup);
+            game.selectAction(GameState.Action.PRODUCTION);
+            assertTrue(game.configureProductionSlider("planes", 30));
+            assertTrue(game.configureProductionSlider("warhead", 30));
+            assertTrue(game.configureProductionSlider("defense", 40));
+            assertTrue(game.acceptSelectedAction());
+            queueResources(game);
+            game.confirmTurn();
+
+            queuePreparation(game, "plane2");
+            queueResources(game);
+            game.confirmTurn();
+            assertEquals("plane2", game.getHuman().getPreparedCarrierName());
+            assertEquals("You GAINED $ 56.000.000 from resources", game.getMessages().get(0));
+
+            queueLaunch(game, 3, 0, "warhead2");
+            queueResources(game);
+            game.confirmTurn();
+            GameState.DiplomacyProposal offer = game.getPendingHumanDiplomacyProposal();
+            assertNotNull(offer);
+            assertEquals(1, offer.proposerId);
+            assertEquals(2, offer.optionIndex);
+            assertTrue(game.respondToDiplomacyProposal(false));
+
+            queuePreparation(game, "plane1");
+            queueDefense(game, "antiAir");
+            game.confirmTurn();
+            assertEquals("plane1", game.getHuman().getPreparedCarrierName());
+
+            queueLaunch(game, 1, 1, "warhead1");
+            queueDefense(game, "antiRocket");
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            advance(app, 11);
+            tap(app, (Rectangle) field("confirmButton").get(app));
+            for (int tick = 0; tick < 40 && game.getTurn() == 4; tick++) advance(app, 1);
+            assertEquals(5, game.getTurn());
+            assertTrue(game.getLastTurnCombatEvents().stream().anyMatch(event ->
+                    event.type == GameState.CombatEventType.STRIKE_INTERCEPTED
+                            && event.attackerPlayerId == 3 && event.defenderPlayerId == 0));
+            assertEquals(0.39067642451607565, game.createPresentationRandomCopy().nextDouble(), 0d);
+
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
+            assertFalse("Private playback must hand off", cities.isBattleActive());
+            capture(app, "source-prepared-defense-result-footer.png");
+            String history = (String) field("cachedMessageText").get(app);
+            assertTrue(history, history.startsWith("You KILLED 10.000.000 citizens in battle."));
+            assertFalse(history, history.contains("intercepted") || history.contains("defense"));
+        });
+    }
+
+    private static void queueResources(GameState game) {
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+    }
+
+    private static void queuePreparation(GameState game, String weapon) {
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedCarrier(weapon));
+        assertTrue(game.acceptSelectedAction());
+    }
+
+    private static void queueLaunch(GameState game, int target, int city, String payload) {
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedLaunch(target, city, payload));
+        assertTrue(game.acceptSelectedAction());
+    }
+
+    private static void queueDefense(GameState game, String counter) {
+        game.selectAction(GameState.Action.DEFENSE);
+        assertTrue(game.configureDefense(counter));
+        assertTrue(game.acceptSelectedAction());
+    }
+
     private static byte[] readInstructionStrip(WorldDominationGame app) throws Exception {
         render(app);
         Rectangle strip = (Rectangle) field("portraitStrip").get(app);

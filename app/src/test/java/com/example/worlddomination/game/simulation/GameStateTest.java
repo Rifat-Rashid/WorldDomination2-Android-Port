@@ -1634,6 +1634,7 @@ public final class GameStateTest {
         state.confirmTurn();
 
         assertEquals(1, state.getWeaponStock(0, "antiRocket"));
+        assertFalse(state.getMessages().stream().anyMatch(message -> message.contains("used antiRocket defense")));
         assertTrue(state.getLatestMessage().contains("complete"));
     }
 
@@ -1694,6 +1695,7 @@ public final class GameStateTest {
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
         assertEquals("rocket1", state.getHuman().getPreparedCarrierName());
+        assertFalse(state.getMessages().stream().anyMatch(message -> message.contains("prepared rocket1")));
 
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -1702,6 +1704,7 @@ public final class GameStateTest {
         state.confirmTurn();
 
         assertNull(state.getHuman().getPreparedCarrierName());
+        assertFalse(state.getMessages().stream().anyMatch(message -> message.contains("unused prepared strike")));
     }
 
     @Test
