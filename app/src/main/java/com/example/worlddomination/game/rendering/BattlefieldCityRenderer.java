@@ -66,6 +66,7 @@ public final class BattlefieldCityRenderer {
     private CityPropagandaBeamSequence[] propagandaSequences = canonicalState.propagandaSequences;
     private int[] trackedTargets = canonicalState.trackedTargets;
     private SourceCityImpactState[] sourceImpacts = canonicalState.sourceImpacts;
+    private boolean[] sourcePropagandaTransitions = canonicalState.sourcePropagandaTransitions;
     private List<List<CityDust>> sourceDust = canonicalState.sourceDust;
     private int[] sourceDustNames = canonicalState.sourceDustNames;
     private int[] nextChildDepth = canonicalState.nextChildDepth;
@@ -102,6 +103,7 @@ public final class BattlefieldCityRenderer {
                 new CityPropagandaBeamSequence[CITY_COUNT];
         final int[] trackedTargets = new int[CITY_COUNT];
         final SourceCityImpactState[] sourceImpacts = new SourceCityImpactState[CITY_COUNT];
+        final boolean[] sourcePropagandaTransitions = new boolean[CITY_COUNT];
         final List<List<CityDust>> sourceDust = new ArrayList<>(CITY_COUNT);
         final int[] sourceDustNames = new int[CITY_COUNT];
         final int[] nextChildDepth = new int[CITY_COUNT];
@@ -130,6 +132,7 @@ public final class BattlefieldCityRenderer {
         propagandaSequences = state.propagandaSequences;
         trackedTargets = state.trackedTargets;
         sourceImpacts = state.sourceImpacts;
+        sourcePropagandaTransitions = state.sourcePropagandaTransitions;
         sourceDust = state.sourceDust;
         sourceDustNames = state.sourceDustNames;
         nextChildDepth = state.nextChildDepth;
@@ -162,6 +165,16 @@ public final class BattlefieldCityRenderer {
         bioloadCloudRenderer.beginBattle(game);
         activate(battleState);
         resetActive(game, true);
+        for (GameState.PropagandaEvent event : game.getLastTurnPropagandaEvents()) {
+            int target = cityAddress(event.targetPlayerId, event.targetCityIndex);
+            beginSourceTankCity(game, target);
+            for (int index = 0; index < BattlefieldCityLayout.CITIES_PER_PLAYER; index++) {
+                GameState.BattleCitySnapshot recipient =
+                        game.getBattlePresentationCity(event.attackerPlayerId, index);
+                if (recipient.populationMillions > 0 && !recipient.propagandaExcluded)
+                    beginSourceTankCity(game, cityAddress(event.attackerPlayerId, index));
+            }
+        }
     }
 
     /** Discards battle-only transitions without advancing the canonical presentation. */
@@ -267,30 +280,40 @@ public final class BattlefieldCityRenderer {
         bioloadCloudRenderer.resetBoth(game);
     }
 
-    /** Starts original Flash beam clips for the resolved city results of one turn. */
-    public void playPropagandaEvents(GameState game,
-                                     List<GameState.PropagandaEvent> events) {
-        if (game == null || events == null) {
-            return;
-        }
-        for (GameState.PropagandaEvent event : events) {
-            if (event.targetPlayerId < 0 || event.targetPlayerId >= CITY_COUNT
-                    / BattlefieldCityLayout.CITIES_PER_PLAYER
-                    || event.targetCityIndex < 0
-                    || event.targetCityIndex >= BattlefieldCityLayout.CITIES_PER_PLAYER
-                    || event.attackerPlayerId < 0
-                    || event.attackerPlayerId >= BattlefieldCityLayout.PLAYER_COUNT) {
-                continue;
+    /** Presenter.doPropaganda visits each target, then the sender's cities in reverse keys. */
+    public void playPropagandaEvents(GameState game, ReferenceRandom random) {
+        for (GameState.PropagandaEvent event : game.getLastTurnPropagandaEvents()) {
+            int target = cityAddress(event.targetPlayerId, event.targetCityIndex);
+            applySourcePropagandaImpact(target, 0, random);
+            applySourcePropagandaImpact(target, event.transferredMillions, random);
+            propagandaSequences[target].play(event.targetLossSequenceIndex,
+                    game.getPlayerState(event.attackerPlayerId).getPlayerColor());
+
+            for (int index = BattlefieldCityLayout.CITIES_PER_PLAYER - 1; index >= 0; index--) {
+                int address = cityAddress(event.attackerPlayerId, index);
+                GameState.BattleCitySnapshot recipient =
+                        game.getBattlePresentationCity(event.attackerPlayerId, index);
+                if (recipient.populationMillions > 0 && !recipient.propagandaExcluded
+                        && sourceImpacts[address].getPrivatePopulation() > 0) {
+                    // Source reapplies the whole-turn propagandaPlus value on each visit.
+                    applySourcePropagandaImpact(address, -recipient.propagandaGainMillions, random);
+                }
             }
-            GameState.PlayerState attacker = game.getPlayerState(event.attackerPlayerId);
-            if (attacker == null) {
-                continue;
-            }
-            int address = event.targetPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER
-                    + event.targetCityIndex;
-            propagandaSequences[address].play(event.targetLossSequenceIndex,
-                    attacker.getPlayerColor());
         }
+    }
+
+    private static int cityAddress(int player, int index) {
+        return player * BattlefieldCityLayout.CITIES_PER_PLAYER + index;
+    }
+
+    private void applySourcePropagandaImpact(int address, int casualties, ReferenceRandom random) {
+        SourceCityImpactState.Transition transition = sourceImpacts[address].apply(casualties, random);
+        if (transition == null) return;
+        List<CityDust> dust = sourceDust.get(address);
+        // A second transition before onEnterFrame replaces the unattached dust callback.
+        if (!dust.isEmpty() && dust.get(dust.size() - 1).depth < 0) dust.remove(dust.size() - 1);
+        applySourceTransition(address, transition);
+        sourcePropagandaTransitions[address] = true;
     }
 
     /** Mirrors Presenter.endBattle, which resets the two city clips after turn playback. */
@@ -367,6 +390,7 @@ public final class BattlefieldCityRenderer {
 
     private void applySourceTransition(int address, SourceCityImpactState.Transition transition) {
         if (transition == null) return;
+        sourcePropagandaTransitions[address] = false;
         citySequences[address].target(transition.targetFrame);
         trackedTargets[address] = transition.targetFrame;
         sourceDustNames[address] = transition.randomName;
@@ -423,11 +447,10 @@ public final class BattlefieldCityRenderer {
             }
             sequence.tick();
             if (sequence.getFrameNumber() != previousFrame
-                    && (!hiddenDestroyedCities[address]
+                    && ((!hiddenDestroyedCities[address] && !sourcePropagandaTransitions[address])
                     || sequence.getFrameNumber() < previousFrame)) {
-                // MovieClip.goto_frame rebuilds on backward seeks only. Death
-                // seeks retain hidden boom/dust on their observed forward path.
-                // Other battle paths retain their separately validated policy.
+                // The source keeps dynamically attached children on forward
+                // Propaganda and hidden death seeks. Backward seeks rebuild them.
                 dust.clear();
                 bioloadCloudRenderer.detachSourceCloud(address);
                 hiddenExplosionFrames[address] = -1;
@@ -461,6 +484,7 @@ public final class BattlefieldCityRenderer {
         dustCleanupQueue.clear();
         for (int address = 0; address < CITY_COUNT; address++) {
             sourceImpacts[address] = null;
+            sourcePropagandaTransitions[address] = false;
             sourceDust.get(address).clear();
             sourceDustNames[address] = -1;
             nextChildDepth[address] = Integer.MIN_VALUE;

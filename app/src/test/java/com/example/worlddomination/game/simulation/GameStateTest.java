@@ -63,13 +63,45 @@ public final class GameStateTest {
         String removedActionMessage = "Mass Media removed.";
         assertTrue(state.getMessages().size() > 4);
         assertTrue(state.getMessages().contains(removedActionMessage));
+        int estimatedIncome = state.getResourceIncomeMillions();
 
         state.confirmTurn();
 
         assertFalse(state.getMessages().contains(removedActionMessage));
         assertFalse(state.getMessages().contains(
                 "Welcome, commander. Select two actions."));
-        assertTrue(state.getMessages().contains("Turn 1 complete."));
+        assertEquals(List.of("You GAINED $ " + estimatedIncome + ".000.000 from resources"),
+                state.getMessages());
+    }
+
+    @Test
+    public void sourceResourcesTurnKeepsOnlyTheSettledIncomeMessage() {
+        GameState state = settleSourceHistoryTurn(GameState.Action.RESOURCES, GameState.Action.MASS_MEDIA);
+        assertEquals(136, state.getHuman().moneyMillions);
+        assertEquals(List.of("You GAINED $ 56.000.000 from resources"), state.getMessages());
+    }
+
+    @Test
+    public void sourceTurnWithNoReportableResultLeavesShortHistoryEmpty() {
+        GameState state = settleSourceHistoryTurn(GameState.Action.MASS_MEDIA, GameState.Action.SKIP);
+        assertEquals(80, state.getHuman().moneyMillions);
+        assertTrue(state.getMessages().isEmpty());
+        assertEquals("Choose two actions, then confirm.", state.getLatestMessage());
+    }
+
+    private static GameState settleSourceHistoryTurn(GameState.Action first, GameState.Action second) {
+        GameSetup setup = new GameSetup(157L);
+        setup.setDifficulty(0);
+        for (int leader = 1; leader <= 4; leader++) assertTrue(setup.toggleOpponent(leader));
+        GameState state = new GameState(setup);
+        for (GameState.Action action : List.of(first, second)) {
+            state.selectAction(action);
+            assertTrue(state.acceptSelectedAction());
+        }
+        state.confirmTurn();
+        assertEquals(1, state.getTurn());
+        assertEquals(0, state.getQueuedActionCount());
+        return state;
     }
 
     @Test
@@ -666,6 +698,61 @@ public final class GameStateTest {
 
         assertTrue(state.getHuman().hasTechnology(first));
         assertTrue(state.getHuman().hasTechnology(second));
+    }
+
+    @Test
+    public void sourceResearchSummaryFollowsProductionAndUsesAuthoredCatalogOrder() {
+        // Original Hard seed 191, rivals selected in this order. Both research
+        // checkboxes and the three production sliders were used in the reference UI.
+        GameSetup setup = new GameSetup(191L);
+        setup.setDifficulty(2);
+        for (int opponent : new int[]{5, 4, 3, 2}) {
+            assertTrue(setup.toggleOpponent(opponent));
+        }
+        GameState state = new GameState(setup);
+        state.selectAction(GameState.Action.RESEARCH);
+        assertTrue(state.selectResearchTechnology("plane2"));
+        assertTrue(state.selectResearchTechnology("warhead2"));
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.PRODUCTION);
+        assertTrue(state.configureProductionSlider("planes", 30));
+        assertTrue(state.configureProductionSlider("warhead", 30));
+        assertTrue(state.configureProductionSlider("defense", 40));
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+
+        String productionRefund = "Money returned from production: 16.000.000";
+        String research = "Technologies invented: BOMBER, WARHEAD (25 MEG)";
+        List<String> messages = state.getMessages();
+        assertTrue(messages.toString(), messages.contains(productionRefund));
+        assertEquals(messages.toString(), messages.indexOf(productionRefund) + 1, messages.indexOf(research));
+        assertEquals(1, Collections.frequency(messages, research));
+
+        while (state.getPendingHumanDiplomacyProposal() != null) {
+            assertTrue(state.respondToDiplomacyProposal(false));
+        }
+        for (GameState.Action action : new GameState.Action[]{GameState.Action.RESOURCES, GameState.Action.MASS_MEDIA}) {
+            state.selectAction(action);
+            assertTrue(state.acceptSelectedAction());
+        }
+        state.confirmTurn();
+        assertFalse(state.getMessages().toString(), state.getMessages().contains(research));
+    }
+
+    @Test
+    public void unaffordableResearchDoesNotAddAResultMessage() {
+        GameState state = new GameState(1, 0L, false);
+        state.selectAction(GameState.Action.RESEARCH);
+        assertTrue(state.selectResearchTechnology("soldier2"));
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(state.acceptSelectedAction());
+        state.getHuman().moneyMillions = 0;
+
+        state.confirmTurn();
+        assertFalse(state.getHuman().hasTechnology("soldier2"));
+        assertFalse(state.getMessages().toString(), state.getMessages().stream()
+                .anyMatch(message -> message.contains("research") || message.startsWith("Technologies invented: ")));
     }
 
     @Test
@@ -1634,7 +1721,9 @@ public final class GameStateTest {
         state.confirmTurn();
 
         assertEquals(1, state.getWeaponStock(0, "antiRocket"));
-        assertTrue(state.getLatestMessage().contains("complete"));
+        assertFalse(state.getMessages().stream().anyMatch(message -> message.contains("used antiRocket defense")));
+        assertEquals(1, state.getTurn());
+        assertEquals(0, state.getQueuedActionCount());
     }
 
     @Test
@@ -1694,6 +1783,7 @@ public final class GameStateTest {
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
         assertEquals("rocket1", state.getHuman().getPreparedCarrierName());
+        assertFalse(state.getMessages().stream().anyMatch(message -> message.contains("prepared rocket1")));
 
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -1702,6 +1792,7 @@ public final class GameStateTest {
         state.confirmTurn();
 
         assertNull(state.getHuman().getPreparedCarrierName());
+        assertFalse(state.getMessages().stream().anyMatch(message -> message.contains("unused prepared strike")));
     }
 
     @Test
@@ -1785,8 +1876,8 @@ public final class GameStateTest {
         assertEquals(0, spy.inStock);
         assertEquals(0, attacker.spyReadiness);
         assertTrue(defender.moneyMillions < 1_000);
-        assertTrue(state.getMessages().contains(
-                "Spy operation completed against nation 1."));
+        assertTrue(state.getMessages().stream()
+                .anyMatch(message -> message.startsWith("YOUR SPY STOLE <br/> $")));
     }
 
     @Test
@@ -1814,7 +1905,7 @@ public final class GameStateTest {
         assertEquals(1, defenderSoldier.inStock);
         assertEquals(0, state.getWeaponStock(0, "spy1"));
         assertTrue(attacker.score > 0);
-        assertEquals("YOUR SPY STOLE TECHNOLOGY: SOLDIER", state.getLatestMessage());
+        assertTrue(state.getMessages().contains("YOUR SPY STOLE <br/> TECHNOLOGY: SOLDIER <br/> "));
         assertTrue(state.getMessages(1).stream()
                 .anyMatch(message -> message.startsWith("A ENEMY SPY STOLE")));
         assertFalse(state.getMessages(1).stream()
@@ -1822,7 +1913,7 @@ public final class GameStateTest {
     }
 
     @Test
-    public void spyMissionWithNoFundsOrAvailableItemReportsNoTheft() {
+    public void spyMissionWithNoFundsOrAvailableItemKeepsSourceObjectiveHeading() {
         GameState state = new GameState(1, 15L, false);
         GameState.PlayerState attacker = state.getHuman();
         GameState.PlayerState defender = state.getPlayerState(1);
@@ -1838,7 +1929,8 @@ public final class GameStateTest {
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
 
-        assertEquals("YOUR SPY DID NOT STEAL ANYTHING", state.getLatestMessage());
+        assertTrue(state.getMessages().contains("YOUR SPY STOLE <br/>"));
+        assertTrue(state.getMessages(1).contains("A ENEMY SPY STOLE <br/>"));
         assertEquals(0, state.getWeaponStock(0, "spy1"));
         assertEquals(0, attacker.spyReadiness);
     }
@@ -1867,49 +1959,98 @@ public final class GameStateTest {
 
         assertEquals(2, defender.getWeapons().get("antiAir").inStock);
         assertEquals(2, defender.getWeapons().get("antiRocket").inStock);
-        assertEquals("YOUR SPY DID NOT STEAL ANYTHING", state.getLatestMessage());
+        assertTrue(state.getMessages().contains("YOUR SPY STOLE <br/>"));
+        assertTrue(state.getMessages(1).contains("A ENEMY SPY STOLE <br/>"));
     }
 
     @Test
-    public void spyMissionResultForHumanAttackerIncludesStolenMoneyAndWeapons() {
-        String result = GameState.formatSpyMissionResult(true, false, 25,
-                Collections.singletonList("WEAPON: ROCKET (10 MEG)"),
-                Collections.<String>emptyList());
-
-        assertEquals("YOUR SPY STOLE $25.000.000, WEAPON: ROCKET (10 MEG)", result);
+    public void spyMissionReportPreservesSeparateMoneyAndItemLines() {
+        assertEquals("YOUR SPY STOLE <br/> $25.000.000,<br/> WEAPON: FIGHTER JET <br/>  TECHNOLOGY: SEAL <br/> ",
+                GameState.formatSpyMissionResult(true, 25, "WEAPON: FIGHTER JET <br/>  TECHNOLOGY: SEAL <br/> "));
+        assertEquals("AN ENEMY SPY STOLE <br/> $25.000.000,<br/> STOLEN: FIGHTER JET <br/> ",
+                GameState.formatSpyMissionResult(false, 25, "STOLEN: FIGHTER JET <br/> "));
     }
 
     @Test
-    public void spyMissionResultForHumanAttackerReportsTechnologyOrNoTheft() {
-        assertEquals("YOUR SPY STOLE TECHNOLOGY: SOLDIER",
-                GameState.formatSpyMissionResult(true, false, 0,
-                        Collections.singletonList("TECHNOLOGY: SOLDIER"),
-                        Collections.<String>emptyList()));
-        assertEquals("YOUR SPY DID NOT STEAL ANYTHING",
-                GameState.formatSpyMissionResult(true, false, 0,
-                        Collections.<String>emptyList(), Collections.<String>emptyList()));
+    public void spyMissionReportShowsOnlyItemsVisibleToEachNation() {
+        assertEquals("YOUR SPY STOLE <br/> TECHNOLOGY: SEAL <br/> ",
+                GameState.formatSpyMissionResult(true, 0, " TECHNOLOGY: SEAL <br/> "));
+        assertEquals("A ENEMY SPY STOLE <br/>", GameState.formatSpyMissionResult(false, 0, ""));
     }
 
     @Test
-    public void spyMissionResultForHumanDefenderReportsMoneyAndStolenWeapons() {
-        String result = GameState.formatSpyMissionResult(false, true, 50,
-                Collections.singletonList("TECHNOLOGY: ROCKET (10 MEG)"),
-                Collections.singletonList("STOLEN: ROCKET (10 MEG)"));
-
-        assertEquals("AN ENEMY SPY STOLE $50.000.000; STOLEN: ROCKET (10 MEG)", result);
+    public void spyMissionReportOmitsTheMoneyLineWhenTheVictimRunsOutOfFunds() {
+        assertEquals("YOUR SPY STOLE <br/>WEAPON: SPECIAL UNIT <br/> ",
+                GameState.formatSpyMissionResult(true, 0, "WEAPON: SPECIAL UNIT <br/> "));
+        assertEquals("A ENEMY SPY STOLE <br/>STOLEN: SPECIAL UNIT <br/> ",
+                GameState.formatSpyMissionResult(false, 0, "STOLEN: SPECIAL UNIT <br/> "));
     }
 
     @Test
-    public void spyMissionResultForHumanDefenderReportsHiddenTechnologyAndStoppedSpies() {
-        assertEquals("A ENEMY SPY STOLE",
-                GameState.formatSpyMissionResult(false, true, 0,
-                        Collections.singletonList("TECHNOLOGY: SOLDIER"),
-                        Collections.<String>emptyList()));
-        assertEquals("AN ENEMY SPY WAS STOPPED",
-                GameState.formatSpyMissionResult(false, true, 0,
-                        Collections.<String>emptyList(), Collections.<String>emptyList()));
-        assertNull(GameState.formatSpyMissionResult(false, false, 0,
-                Collections.<String>emptyList(), Collections.<String>emptyList()));
+    public void sourceSpyAndResearchTurnPlacesTheMoneyOnlyReportBeforeSummaries() {
+        GameSetup setup = new GameSetup(129L);
+        setup.setDifficulty(0);
+        for (int leader = 0; leader < 4; leader++) {
+            assertTrue(setup.toggleOpponent(leader));
+        }
+        GameState state = new GameState(setup);
+        state.selectAction(GameState.Action.ATTACK);
+        assertTrue(state.configureAttack(1, 4, "spy1"));
+        assertTrue(state.selectSpyBuilding("factory"));
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.RESEARCH);
+        assertTrue(state.selectResearchTechnology("spy3"));
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+
+        assertEquals("YOUR SPY STOLE <br/> $8.000.000,<br/> ", state.getMessages().get(0));
+        assertEquals("AN ENEMY SPY STOLE <br/> $8.000.000,<br/> ", state.getMessages(1).get(0));
+        assertEquals(73, state.getHuman().moneyMillions);
+        assertTrue(state.getHuman().hasTechnology("spy3"));
+        assertTrue(state.getMessages().stream().anyMatch(message -> message.contains("invented")));
+    }
+
+    @Test
+    public void sourceMixedPropagandaAndSpyResultsUseTheSameOrderInBothSlots() {
+        for (boolean propagandaFirst : new boolean[]{false, true}) {
+            // Original Easy seed 129 with both actions against nation 1, city 4.
+            GameSetup setup = new GameSetup(129L);
+            setup.setDifficulty(0);
+            for (int leader = 0; leader < 4; leader++) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState game = new GameState(setup);
+            if (propagandaFirst) queueMixedReportPropaganda(game);
+            game.selectAction(GameState.Action.ATTACK);
+            assertTrue(game.configureAttack(1, 4, "spy1"));
+            assertTrue(game.selectSpyBuilding("factory"));
+            assertTrue(game.acceptSelectedAction());
+            if (!propagandaFirst) queueMixedReportPropaganda(game);
+
+            game.confirmTurn();
+
+            List<String> attacker = game.getMessages(0);
+            List<String> defender = game.getMessages(1);
+            assertTrue(attacker.toString(), attacker.get(0).startsWith("You gained 12.000.000 citizens from propaganda"));
+            assertTrue(attacker.toString(), attacker.get(1).startsWith("YOUR SPY STOLE"));
+            assertTrue(attacker.toString(), attacker.get(1).contains("$8.000.000"));
+            assertTrue(defender.toString(), defender.get(0).startsWith("You lost 12.000.000 citizens from propaganda"));
+            assertTrue(defender.toString(), defender.get(1).startsWith("AN ENEMY SPY STOLE"));
+            assertTrue(defender.toString(), defender.get(1).contains("$8.000.000"));
+            assertEquals(1, game.getLastTurnSpyMissions().size());
+            assertEquals(12, game.getLastTurnPropagandaEvents().get(0).transferredMillions);
+            assertEquals(88, game.getHuman().moneyMillions);
+            assertEquals(510, game.getHuman().populationMillions);
+            assertEquals(77, game.getPlayerState(1).moneyMillions);
+            assertEquals(438, game.getPlayerState(1).populationMillions);
+            assertEquals(0.40503046871963455, game.createPresentationRandomCopy().nextDouble(), 0d);
+        }
+    }
+
+    private static void queueMixedReportPropaganda(GameState game) {
+        game.selectAction(GameState.Action.PROPAGANDA);
+        assertTrue(game.configurePropaganda(1, 4));
+        assertTrue(game.acceptSelectedAction());
     }
 
     @Test
@@ -2009,8 +2150,61 @@ public final class GameStateTest {
         assertEquals(1, defender.getWeaponStockByName("warhead2"));
         assertEquals(1, defender.getWeaponStockByName("soldier3"));
         assertEquals(attackerRocketBefore + 1, attacker.getWeaponStockByName("rocket1"));
-        assertEquals("YOUR SPY STOLE $120.000.000, WEAPON: ROCKET (10 MEG)",
-                state.getLatestMessage());
+        assertTrue(state.getMessages().contains(
+                "YOUR SPY STOLE <br/> $120.000.000,<br/> WEAPON: ROCKET (10 MEG) <br/> "));
+    }
+
+    @Test
+    public void sourcePropagandaOnlyReportsPositiveTransfersForEachNation() {
+        for (boolean constrained : new boolean[]{false, true}) {
+            GameSetup setup = new GameSetup(157L);
+            setup.setDifficulty(0);
+            for (int leader = 1; leader <= 4; leader++) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState state = new GameState(setup);
+            GameState.PlayerState rival = state.getPlayerState(1);
+            if (constrained) {
+                CityState city = rival.getCity(4);
+                rival.populationMillions -= city.populationMillions - 1;
+                city.setPopulationMillions(1);
+            }
+
+            state.selectAction(GameState.Action.PROPAGANDA);
+            assertTrue(state.configurePropaganda(1, 4));
+            assertTrue(state.acceptSelectedAction());
+            state.selectAction(GameState.Action.RESOURCES);
+            assertTrue(state.acceptSelectedAction());
+            state.confirmTurn();
+
+            GameState.PropagandaEvent mission = state.getLastTurnPropagandaEvents().stream()
+                    .filter(event -> event.attackerPlayerId == 0).findFirst().orElseThrow();
+            assertEquals(constrained ? 0 : 17, mission.transferredMillions);
+            String humanReport = constrained ? "You lost 12.000.000 citizens from propaganda"
+                    : "You gained 17.000.000 citizens from propaganda";
+            String rivalReport = constrained ? "You gained 12.000.000 citizens from propaganda"
+                    : "You lost 17.000.000 citizens from propaganda";
+            assertEquals(List.of(humanReport), propagandaMessages(state, 0));
+            assertEquals(List.of(rivalReport), propagandaMessages(state, 1));
+            assertTrue(state.getMessages().indexOf(humanReport)
+                    < state.getMessages().indexOf("You GAINED $ 56.000.000 from resources"));
+            assertEquals(136, state.getHuman().moneyMillions);
+            assertEquals(constrained ? 488 : 515, state.getHuman().populationMillions);
+            assertEquals(constrained ? 82 : 103, rival.moneyMillions);
+            assertEquals(constrained ? 275 : 433, rival.populationMillions);
+            assertEquals(constrained ? 0.4587481870499983 : 0.30887358531706166,
+                    state.createPresentationRandomCopy().nextDouble(), 0d);
+        }
+    }
+
+    private static List<String> propagandaMessages(GameState state, int nation) {
+        List<String> reports = new ArrayList<>();
+        for (String message : state.getMessages(nation)) {
+            if (message.toLowerCase(java.util.Locale.ROOT).contains("propaganda")) {
+                reports.add(message);
+            }
+        }
+        return reports;
     }
 
     @Test
@@ -2178,9 +2372,10 @@ public final class GameStateTest {
         assertEquals(0, defender.populationMillions);
         assertEquals("The one-million city uses its source size-one ruin frame.",
                 10, defender.getCity(0).getArtworkFrame());
-        assertTrue(state.getMessages().contains("Propaganda had no effect in the selected city."));
-        assertFalse(state.getMessages().contains(
-                "Propaganda cancelled: target city is no longer available."));
+        assertEquals(1, state.getLastTurnPropagandaEvents().size());
+        assertEquals(0, state.getLastTurnPropagandaEvents().get(0).transferredMillions);
+        assertTrue(propagandaMessages(state, 0).isEmpty());
+        assertTrue(propagandaMessages(state, defender.id).isEmpty());
     }
 
     @Test
@@ -2312,8 +2507,7 @@ public final class GameStateTest {
         for (CityState city : opponent.getCities()) {
             assertEquals(0, city.populationMillions);
         }
-        assertTrue(state.getMessages(1).contains("Nation 1 has been eliminated."));
-        assertFalse(state.getMessages().contains("Nation 1 has been eliminated."));
+        assertTrue(state.getMessages(1).isEmpty());
     }
 
     @Test
@@ -2513,6 +2707,8 @@ public final class GameStateTest {
         completeTurnWithResourcesAndMedia(state);
         assertEquals(afterOfferAndIncome + 10 + 41, state.getHuman().moneyMillions);
         assertFalse(state.getHuman().hasCeasefireWith(1));
+        assertTrue(state.getMessages(0).contains("Diplomacy was rejected."));
+        assertFalse(state.getMessages(1).contains("Diplomacy was rejected."));
     }
 
     @Test
@@ -2575,7 +2771,8 @@ public final class GameStateTest {
     }
 
     @Test
-    public void threeIncomingAiDemandsReserveFundsInReverseArrivalOrder() {
+    public void threeIncomingAiDemandsReserveFundsInReverseArrivalOrder()
+            throws ReflectiveOperationException {
         GameState state = new GameState(1, 23L, false);
         GameState.PlayerState receiver = state.getPlayerState(1);
         receiver.moneyMillions = 20;
@@ -2589,6 +2786,7 @@ public final class GameStateTest {
             setRegard(receiver, proposerId, 80);
         }
 
+        List<String> feedback = DiplomacyFeedbackTrace.observe(state, 1, 2, 3, 4);
         completeTurnWithResourcesAndMedia(state);
 
         assertFalse(receiver.hasCeasefireWith(2));
@@ -2600,13 +2798,10 @@ public final class GameStateTest {
         assertEquals(1_010, state.getPlayerState(4).moneyMillions);
         // Executed Presenter.updatePlayerVars_2 applies this fixture as
         // rejected 2, accepted 4, accepted 3 after the source's two reversals.
-        List<String> messages = state.getMessages(receiver.id);
-        int secondRejected = messages.indexOf("Nation 1 rejected diplomacy with nation 2.");
-        int fourthAccepted = messages.indexOf("Nation 1 accepted diplomacy with nation 4.");
-        int thirdAccepted = messages.indexOf("Nation 1 accepted diplomacy with nation 3.");
-        assertTrue(secondRejected >= 0);
-        assertTrue(fourthAccepted > secondRejected);
-        assertTrue(thirdAccepted > fourthAccepted);
+        assertEquals(List.of("2: Diplomacy was rejected.",
+                        "4: Diplomacy was accepted. $ 10.000.000 was added to you bank account.",
+                        "3: Diplomacy was accepted. $ 10.000.000 was added to you bank account."),
+                feedback);
     }
 
     @Test

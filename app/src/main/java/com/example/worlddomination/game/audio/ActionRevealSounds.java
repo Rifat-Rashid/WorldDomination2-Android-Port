@@ -2,6 +2,7 @@ package com.example.worlddomination.game.audio;
 
 import com.example.worlddomination.game.simulation.GameState;
 
+import java.util.List;
 import java.util.Objects;
 
 /** Source View.play_AB_selectMC label cue order, independent of physical draw order. */
@@ -10,12 +11,11 @@ final class ActionRevealSounds {
 
     private ActionRevealSounds() { }
 
-    static void play(GameState.Action action, String[] physicalSlots, int mediaVariant,
-                     CueSink sink) {
+    static void play(GameState.Action action, List<GameState.ActionBuildingEvent> buildings,
+                     int mediaVariant, CueSink sink) {
         Objects.requireNonNull(action, "action");
         Objects.requireNonNull(sink, "sink");
-        if (physicalSlots == null || physicalSlots.length != 10)
-            throw new IllegalArgumentException("Expected two physical slots for each of five players");
+        Objects.requireNonNull(buildings, "buildings");
 
         OriginalAudio.Cue general = generalCue(action, mediaVariant);
         if (general != null) sink.play(general);
@@ -23,11 +23,13 @@ final class ActionRevealSounds {
             return;
 
         boolean airfield = false, silo = false, sub = false;
-        // Source ASArray keys visit the last player first. The conventional input
-        // uses player*2+slot-1, so visit slot 1 then slot 2 explicitly.
+        // Presenter fills each player's highest empty logical index first, then
+        // View scans descending keys. Shared physical clips keep both rows.
         for (int player = 4; player >= 0; player--) {
-            for (int slot = 1; slot <= 2; slot++) {
-                String frame = physicalSlots[player * 2 + slot - 1];
+            for (int index = 0; index < buildings.size(); index++) {
+                GameState.ActionBuildingEvent building = buildings.get(index);
+                if (building.playerId != player) continue;
+                String frame = building.frameName;
                 if (action == GameState.Action.ATTACK) {
                     if ("hatch".equals(frame)) sink.play(OriginalAudio.Cue.HATCH_REVEAL);
                 } else if ("airfield".equals(frame) && !airfield) {

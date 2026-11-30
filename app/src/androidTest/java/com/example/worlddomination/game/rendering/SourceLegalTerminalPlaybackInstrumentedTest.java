@@ -241,6 +241,8 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                                     finalScore = state.getFinalScore();
                                     assertEquals(MatchOutcomeSequence.Phase.BEFORE_ENDGAME, outcome().getPhase());
                                     assertTerminalTurnControls();
+                                    render(app);
+                                    assertTerminalFooter();
                                     capture(app, prefix() + "-hud-handoff.png");
                                     Rectangle[] tubes = (Rectangle[]) value(app, "actionSlots");
                                     tap(app, tubes[0]);
@@ -385,6 +387,20 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 pixels.dispose();
             }
             return distances;
+        }
+
+        private void assertTerminalFooter() throws Exception {
+            String footer = (String) value(app, "cachedMessageText");
+            if (victory) {
+                String[] lines = footer.split("\n");
+                assertEquals("Only the source's three reports", 3, lines.length);
+                assertTrue(lines[0].startsWith("You lost 8.000.000 citizens from propaganda"));
+                assertEquals("You KILLED 14.000.000 citizens in battle.", lines[1]);
+                assertEquals("You GAINED $ 27.000.000 from resources", lines[2]);
+            } else {
+                assertTrue("No settled report in the source defeat", state.getMessages().isEmpty());
+                assertEquals("The terminal stage leaves the empty report blank", "", footer);
+            }
         }
 
         private String prefix() { return victory ? "legal-terminal-victory" : "legal-terminal-defeat"; }

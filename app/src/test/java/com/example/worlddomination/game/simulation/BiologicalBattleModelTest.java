@@ -1,8 +1,18 @@
 package com.example.worlddomination.game.simulation;
 
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+
 import org.junit.Test;
 
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -47,6 +57,7 @@ public final class BiologicalBattleModelTest {
         assertFalse(canonical.bioloaded);
         assertTrue(canonical.bioloadInBattle);
         assertTrue(game.getPlayerState(1).isBioloaded());
+        assertFalse(game.getMessages(1).stream().anyMatch(line -> line.contains("contaminated nation")));
         assertEquals(0.9551472373193942,
                 game.createPresentationRandomCopy().nextDouble(), 0d);
     }
@@ -200,6 +211,41 @@ public final class BiologicalBattleModelTest {
     }
 
     @Test
+    public void defeatedNationRetainsItsContaminationOnTheNextTurn() {
+        GameState game = new GameState(1, 207L, false);
+        GameState.PlayerState target = game.getPlayerState(1);
+        prepareRocket(game);
+        for (CityState city : target.getCities()) {
+            city.populationMillions = city.index == 2 ? 1 : 0;
+        }
+        target.populationMillions = 1;
+
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedLaunch(1, 2, "bioload1"));
+        assertTrue(game.acceptSelectedAction());
+        resources(game);
+        game.confirmTurn();
+
+        assertFalse(target.alive);
+        assertTrue(target.isBioloaded());
+        Set<GameState.Action> disabledActions = Set.copyOf(target.getBioloadedActions());
+        assertFalse(disabledActions.isEmpty());
+        GameState.WeaponState disabled = target.getWeapons().values().stream()
+                .filter(weapon -> weapon.bioloaded).findFirst().orElseThrow();
+        assertFalse(disabled.active);
+
+        resources(game);
+        resources(game);
+        game.confirmTurn();
+
+        assertEquals(3, game.getTurn());
+        assertTrue(target.isBioloaded());
+        assertEquals(disabledActions, target.getBioloadedActions());
+        assertTrue(disabled.bioloaded);
+        assertFalse(disabled.active);
+    }
+
+    @Test
     public void shipBioFlagTracksAllThreePayloadCities() {
         GameState game = new GameState(1, 207L, false);
         GameState.PlayerState human = game.getHuman();
@@ -231,6 +277,118 @@ public final class BiologicalBattleModelTest {
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
             assertTrue(event.bioload);
         }
+    }
+
+    @Test
+    public void mixedShipPayloadLocksFollowTheSourceSecondaryPassOrder() throws Exception {
+        JsonValue source;
+        try (InputStream input = getClass().getResourceAsStream("/source-ship-secondary-lock-order.json")) {
+            source = new JsonReader().parse(new InputStreamReader(input, StandardCharsets.UTF_8));
+        }
+        GameSetup setup = new GameSetup(source.getLong("seed"));
+        setup.setDifficulty(source.getInt("difficulty"));
+        for (JsonValue rival : source.get("opponents")) {
+            assertTrue(setup.toggleOpponent(rival.asInt()));
+        }
+        GameState game = new GameState(setup);
+        for (JsonValue turn : source.get("controls")) {
+            for (JsonValue action : turn) {
+                queueSourceShipLockCampaignAction(game, action);
+            }
+            game.confirmTurn();
+        }
+
+        JsonValue expected = source.get("expected");
+        assertEquals(expected.getInt("completeTurn"), game.getTurn());
+        GameState.PlayerState target = game.getPlayerState(expected.getInt("target"));
+        assertTrue(target.isBioloaded());
+        Set<GameState.Action> expectedActions = EnumSet.noneOf(GameState.Action.class);
+        for (JsonValue action : expected.get("bioloadedActions")) {
+            String name = action.asString();
+            expectedActions.add("religion".equals(name) ? GameState.Action.MASS_MEDIA
+                    : GameState.Action.valueOf(name.toUpperCase(java.util.Locale.ROOT)));
+        }
+        assertEquals(expectedActions, target.getBioloadedActions());
+
+        Set<String> disabledWeapons = new TreeSet<>();
+        for (GameState.WeaponState weapon : target.getWeapons().values()) {
+            if (weapon.bioloaded) {
+                assertFalse(weapon.active);
+                disabledWeapons.add(weapon.definition.name);
+            }
+        }
+        Set<String> sourceWeapons = new TreeSet<>();
+        for (JsonValue name : expected.get("disabledWeapons")) {
+            sourceWeapons.add(name.asString());
+        }
+        assertEquals(sourceWeapons, disabledWeapons);
+        for (int city = 0; city < target.getCities().size(); city++) {
+            assertEquals(expected.get("cityPopulations").getInt(city), target.getCity(city).populationMillions);
+            assertEquals(expected.get("cityFlags").getBoolean(city), target.getCity(city).bioloadInBattle);
+        }
+
+        List<GameState.CombatEvent> shipStrikes = new ArrayList<>();
+        for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
+            if ("ship".equals(event.weaponName)) {
+                shipStrikes.add(event);
+            }
+        }
+        assertEquals(expected.get("strikes").size, shipStrikes.size());
+        for (int index = 0; index < shipStrikes.size(); index++) {
+            GameState.CombatEvent event = shipStrikes.get(index);
+            JsonValue strike = expected.get("strikes").get(index);
+            assertEquals(target.id, event.defenderPlayerId);
+            assertEquals(strike.getInt("city"), target.getCity(event.cityIndex).id);
+            assertEquals(strike.getString("payload"), event.payloadName);
+            assertEquals(strike.getBoolean("impact") ? GameState.CombatEventType.STRIKE_IMPACT
+                    : GameState.CombatEventType.STRIKE_INTERCEPTED, event.type);
+            assertEquals(strike.getInt("casualties"), event.casualtiesMillions);
+        }
+        assertEquals(expected.getDouble("nextRandom"), game.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
+    private static void queueSourceShipLockCampaignAction(GameState game, JsonValue action) {
+        if (action.has("response")) {
+            JsonValue response = action.get("response");
+            GameState.DiplomacyProposal offer = game.getPendingHumanDiplomacyProposal();
+            assertEquals(response.getInt("leader"), offer.proposerId);
+            assertEquals(response.getInt("option"), offer.optionIndex);
+            assertTrue(game.respondToDiplomacyProposal(response.getBoolean("accepted")));
+            return;
+        }
+        switch (action.getString("type")) {
+            case "attack":
+                game.selectAction(GameState.Action.ATTACK);
+                assertTrue(game.configureAttack(action.getInt("target"), action.getInt("city"),
+                        action.getString("weapon")));
+                break;
+            case "defense":
+                game.selectAction(GameState.Action.DEFENSE);
+                assertTrue(game.configureDefense(action.getString("weapon")));
+                break;
+            case "production":
+                game.selectAction(GameState.Action.PRODUCTION);
+                for (JsonValue allocation : action.get("allocations")) {
+                    assertTrue(game.configureProductionSlider(allocation.name, allocation.asInt()));
+                }
+                break;
+            case "propaganda":
+                game.selectAction(GameState.Action.PROPAGANDA);
+                assertTrue(game.configurePropaganda(action.getInt("target"), action.getInt("city")));
+                break;
+            case "research":
+                game.selectAction(GameState.Action.RESEARCH);
+                for (JsonValue technology : action.get("technologies")) {
+                    assertTrue(game.selectResearchTechnology(technology.asString()));
+                }
+                break;
+            case "resources":
+                game.selectAction(GameState.Action.RESOURCES);
+                break;
+            default:
+                throw new AssertionError("Unexpected source order " + action);
+        }
+        assertTrue(game.acceptSelectedAction());
     }
 
     @Test

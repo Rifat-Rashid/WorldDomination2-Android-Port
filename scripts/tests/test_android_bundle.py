@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import io
 from pathlib import Path
 import struct
@@ -52,21 +53,26 @@ class NativeReleaseTests(unittest.TestCase):
 
 class ReleaseManifestTests(unittest.TestCase):
     source = ('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
-              'package="org.example.game" android:versionCode="2" android:versionName="0.1.0-beta.1">'
+              'package="com.rashid.worlddomination2" android:versionCode="2" android:versionName="0.1.0-beta.1">'
               '<application android:debuggable="false" /></manifest>')
 
     def test_accepts_non_debuggable_release(self):
-        check.verify_manifest(self.source, True)
+        check.verify_manifest(self.source)
 
     def test_rejects_debuggable_release(self):
         with self.assertRaisesRegex(ValueError, "debuggable"):
             check.verify_manifest(self.source.replace('debuggable="false"', 'debuggable="true"'))
 
-    def test_placeholder_id_is_allowed_for_ci_but_never_for_upload(self):
-        text = self.source.replace("org.example.game", "com.example.worlddomination")
-        check.verify_manifest(text)
-        with self.assertRaisesRegex(ValueError, "permanent"):
-            check.verify_manifest(text, True)
+    def test_rejects_an_unregistered_release_package(self):
+        for wrong in ("com.example.worlddomination", "com.rashid.worlddomination2.qa"):
+            text = self.source.replace("com.rashid.worlddomination2", wrong)
+            with self.subTest(package=wrong), self.assertRaisesRegex(ValueError, "Release package must be"):
+                check.verify_manifest(text)
+
+    def test_rejects_a_missing_release_package(self):
+        text = self.source.replace('package="com.rashid.worlddomination2" ', '')
+        with self.assertRaisesRegex(ValueError, "found none"):
+            check.verify_manifest(text)
 
     def test_release_internet_requires_cleartext_traffic_disabled(self):
         text = self.source.replace("<application", '<uses-permission android:name="android.permission.INTERNET" /><application')
@@ -77,6 +83,37 @@ class ReleaseManifestTests(unittest.TestCase):
     def test_version_code_must_be_positive(self):
         with self.assertRaisesRegex(ValueError, "version code"):
             check.verify_manifest(self.source.replace('versionCode="2"', 'versionCode="0"'))
+
+
+class OpponentModelAssetPackTests(unittest.TestCase):
+    source_manifest = (f'<manifest xmlns:dist="http://schemas.android.com/apk/distribution" '
+                       f'split="{check.QWEN_PACK}"><dist:module dist:type="asset-pack">'
+                       '<dist:delivery><dist:install-time /></dist:delivery>'
+                       '</dist:module></manifest>')
+
+    def test_requires_install_time_delivery_for_offline_use(self):
+        check.verify_model_delivery_manifest(self.source_manifest)
+        with self.assertRaisesRegex(ValueError, "install-time"):
+            check.verify_model_delivery_manifest(self.source_manifest.replace("install-time", "on-demand"))
+
+    def test_hashes_model_bytes_and_rejects_missing_or_wrong_payload(self):
+        weights = b"GGUF fixture"
+        with tempfile.TemporaryDirectory() as temporary:
+            pins = Path(temporary) / "model.properties"
+            pins.write_text(f"bytes={len(weights)}\nsha256={hashlib.sha256(weights).hexdigest()}\n",
+                            encoding="utf-8")
+            for model, error in ((weights, None), (b"", "wrong size"),
+                                 (b"GGUF altered", "selected export"), (None, "must appear once")):
+                with (self.subTest(error=error), ZipFile(io.BytesIO(), "w") as bundle):
+                    bundle.writestr(f"{check.QWEN_PACK}/manifest/AndroidManifest.xml", b"manifest")
+                    bundle.writestr(f"{check.QWEN_PACK}/assets/qwen-license.txt", b"license")
+                    if model is not None:
+                        bundle.writestr(check.QWEN_MODEL_ENTRY, model)
+                    if error is None:
+                        check.verify_play_model(bundle, pins)
+                    else:
+                        with self.assertRaisesRegex(ValueError, error):
+                            check.verify_play_model(bundle, pins)
 
 
 class GeneratedAudioBundleTests(unittest.TestCase):

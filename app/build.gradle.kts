@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -31,9 +32,11 @@ val copyGdxAndroidNatives = tasks.register<Copy>("copyGdxAndroidNatives") {
     into(generatedNativesDirectory)
 }
 
-// Set these outside the repository (environment or user-level Gradle properties).
-val betaApplicationId = providers.gradleProperty("wd2ApplicationId")
+val playApplicationId = "com.rashid.worlddomination2"
+val debugApplicationId = providers.gradleProperty("wd2ApplicationId")
     .getOrElse("com.example.worlddomination")
+
+// Set upload signing outside the repository (environment or user-level Gradle properties).
 fun uploadSetting(property: String, environment: String) =
     providers.gradleProperty(property).orElse(providers.environmentVariable(environment)).orNull
 val uploadStoreFile = uploadSetting("wd2UploadStoreFile", "WD2_UPLOAD_STORE_FILE")
@@ -50,19 +53,35 @@ val qwenLlamaSourceArchive = providers.gradleProperty("wd2LlamaSourceArchive").o
 val includeDeviceQa = providers.gradleProperty("wd2DeviceQa").getOrElse("false") == "true"
 val qwenDebugModelHash = providers.gradleProperty("wd2QwenDebugModelSha256").orNull
 val qwenDebugModelBytes = providers.gradleProperty("wd2QwenDebugModelSize").orNull?.toLongOrNull()
-val packagedModel = providers.gradleProperty("wd2QwenPackagedModel").orNull?.let { file(it) }
-val packagedHash = providers.gradleProperty("wd2QwenPackagedSha256").orNull
+val playModel = providers.gradleProperty("wd2QwenPlayModel").orNull?.let(rootProject::file)
+val sideloadModel = providers.gradleProperty("wd2QwenPackagedModel").orNull?.let { file(it) }
+val sideloadHash = providers.gradleProperty("wd2QwenPackagedSha256").orNull
+check(playModel == null || (sideloadModel == null && sideloadHash == null && qwenDebugModelHash == null)) {
+    "Choose either the pinned Play model or a debug or sideload model."
+}
+val playManifest = playModel?.let { model ->
+    Properties().apply {
+        rootProject.file("qwen_model_pack/model.properties").inputStream().use { load(it) }
+        check(model.isFile && model.length() == getProperty("bytes").toLong()) {
+            "wd2QwenPlayModel must point to the full-epoch 200,000-decision Qwen Q8_0 export."
+        }
+    }
+}
+val packagedModel = playModel ?: sideloadModel
+val packagedHash = playManifest?.getProperty("sha256") ?: sideloadHash
 check((packagedModel == null && packagedHash == null) ||
         (packagedModel?.isFile == true && packagedHash?.matches(Regex("[0-9a-f]{64}")) == true && qwenDebugModelHash == null)) {
     "Provide a GGUF and its lowercase SHA-256 together for a self-contained offline distribution."
 }
 val packagedAssets = layout.buildDirectory.dir("generated/qwen-distribution")
+val playAssetDirectory = rootProject.layout.projectDirectory.dir("qwen_model_pack/src/main/assets/wd2-local-ai")
 val stageModel = packagedModel?.let { source ->
     val expected = requireNotNull(packagedHash)
     tasks.register<Sync>("stageVerifiedOpponentModel") {
         inputs.property("expectedSha256", expected)
         from(source) { rename { "opponent.gguf" } }
-        into(packagedAssets.map { it.dir("wd2-local-ai") })
+        if (playModel != null) into(playAssetDirectory)
+        else into(packagedAssets.map { it.dir("wd2-local-ai") })
         doFirst {
             val digest = MessageDigest.getInstance("SHA-256")
             source.inputStream().buffered().use { input ->
@@ -95,10 +114,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = betaApplicationId
+        applicationId = debugApplicationId
         minSdk = 24
         targetSdk = 37
-        versionCode = 13
+        versionCode = 14
         versionName = "0.1.0-beta.11"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -133,8 +152,9 @@ android {
         ignoreAssetsPatterns.add("<file>5911.webp")
     }
 
+    if (playModel != null) assetPacks += listOf(":qwen_model_pack")
     sourceSets.getByName("main").jniLibs.srcDir(generatedNativesDirectory)
-    if (packagedModel != null) sourceSets.getByName("main").assets.srcDir(packagedAssets.get().asFile)
+    if (sideloadModel != null) sourceSets.getByName("main").assets.srcDir(packagedAssets.get().asFile)
     // Share deterministic source fixtures with device tests, never the game APK.
     sourceSets.getByName("androidTest").assets.srcDir("src/test/resources")
     if (includeDeviceQa) {
@@ -174,11 +194,19 @@ androidComponents {
     beforeVariants(selector().withBuildType("release")) {
         it.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
     }
+    onVariants(selector().withBuildType("release")) {
+        it.applicationId.set(playApplicationId)
+    }
 }
 
 tasks.named("preBuild").configure {
     dependsOn(copyGdxAndroidNatives)
     if (stageModel != null) dependsOn(stageModel)
+}
+
+if (playModel != null && stageModel != null) {
+    tasks.matching { it.name.startsWith("assetPack") && it.name.endsWith("PreBundleTask") }
+        .configureEach { dependsOn(stageModel) }
 }
 
 dependencies {
@@ -191,23 +219,22 @@ dependencies {
 
 val verifyPlayUploadConfiguration = tasks.register("verifyPlayUploadConfiguration") {
     group = "verification"
-    description = "Rejects placeholder application IDs and missing upload signing before a Play build."
-    val applicationIdForUpload = betaApplicationId
+    description = "Checks upload signing and the model before a Play build."
     val signingAvailable = hasUploadSigning && uploadKeyExists
+    val modelConfigured = playModel != null
     doLast {
-        check(!applicationIdForUpload.startsWith("com.example.") &&
-                applicationIdForUpload.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+"))) {
-            "Set -Pwd2ApplicationId to the permanent Play application ID before preparing an upload."
-        }
         check(signingAvailable) {
             "Configure a real upload keystore using the external wd2Upload properties or WD2_UPLOAD variables."
+        }
+        check(modelConfigured) {
+            "Set -Pwd2QwenPlayModel to the full-epoch 200,000-decision Qwen Q8_0 file."
         }
     }
 }
 
 tasks.register("preparePlayBeta") {
     group = "build"
-    description = "Builds the release AAB only after validating the permanent ID and upload signing."
+    description = "Builds the release AAB after validating signing and model configuration."
     dependsOn(verifyPlayUploadConfiguration, "bundleRelease")
 }
 

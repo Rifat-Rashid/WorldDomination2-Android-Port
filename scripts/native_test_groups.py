@@ -25,9 +25,26 @@ BETA_PRODUCERS = {
 SAFE_AREA = "com.example.worlddomination.game.rendering.SafeAreaViewportInstrumentedTest"
 SAFE_AREA_EVIDENCE = {"safe-area-setup-800x600.png", "safe-area-game-2424x1080.png"}
 PROPAGANDA = "com.example.worlddomination.game.ui.PropagandaUiInstrumentedTest"
+PROPAGANDA_CITIES = "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest"
+PROPAGANDA_CITY_EVIDENCE = {
+    f"source-propaganda-city-{city}-{phase}.png"
+    for city in (1, 4)
+    for phase in ("reveal", "resized")
+}
 ACTION_MENUS = "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest"
-ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png"}
+ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png", "source-spy-warning-text.png"}
+DIPLOMACY_RESULTS = "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest"
+DIPLOMACY_RESULTS_EVIDENCE = {"source-diplomacy-demand-answer-footer.png"}
 PREPARED_SHIP_TUBE_EVIDENCE = {"source-ship-tube-reselected.png"}
+SPY_REPORT = (
+    "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest")
+SPY_REPORT_EVIDENCE = {"source-spy-money-only-result.png", "source-spy-money-only-research.png"}
+PROPAGANDA_REPORT = SPY_REPORT
+PROPAGANDA_REPORT_EVIDENCE = {"source-propaganda-gain-footer.png", "source-propaganda-zero-footer.png"}
+CARRIER_REPORT = SPY_REPORT
+CARRIER_REPORT_EVIDENCE = {"source-prepared-defense-result-footer.png"}
+MIXED_ACTION_REPORT = SPY_REPORT
+MIXED_ACTION_REPORT_EVIDENCE = {"source-mixed-footer-propaganda-first.png", "source-mixed-footer-spy-first.png"}
 STOCK_CONTROLS = "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest"
 LEGAL_TERMINAL = "com.example.worlddomination.game.rendering.SourceLegalTerminalPlaybackInstrumentedTest"
 LEGAL_TERMINAL_EVIDENCE = {
@@ -193,7 +210,16 @@ MESSAGE_WHOLE_LINES_EVIDENCE = {
     f"source-message-whole-lines-{size}-{variant}.png"
     for size in ("800x600", "1194x552")
     for variant in ("actual", "expected", "unrestricted")
-}
+} | {
+    f"source-turn-footer-{variant}.png"
+    for variant in ("welcome", "results", "history-control")
+} | {"source-research-result-footer.png"}
+
+PRODUCTION_REPORT = (
+    "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest")
+PRODUCTION_REPORT_EVIDENCE = {"source-production-mixed-stock-report.png",
+                              "source-production-mixed-stock-refund.png"}
+
 
 MASS_MEDIA_FIELDS = "com.example.worlddomination.game.rendering.MassMediaValueLayoutInstrumentedTest"
 MASS_MEDIA_FIELDS_EVIDENCE = {
@@ -231,6 +257,14 @@ PHONE_TOOLBAR_AUDIO = "com.example.worlddomination.game.audio.PhoneToolbarAudioI
 PHONE_TOOLBAR_AUDIO_EVIDENCE = {
     f"phone-toolbar-{variant}.png"
     for variant in ("before", "muted", "restored", "gear", "gear-silhouette")
+}
+
+BIOLOGICAL_PLAYBACK = "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest"
+CONTAMINATION_REPORT_EVIDENCE = {"source-incoming-contamination-footer.png"}
+
+CONTROL_HAZARDS = "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest"
+CONTROL_HAZARDS_EVIDENCE = {"source-control-hazard-phone.png"} | {
+    f"source-control-hazard-frame-{frame}.png" for frame in (2, 16, 44)
 }
 
 ENDGAME_FAILURE = "com.example.worlddomination.game.rendering.SourceEndgameInstrumentedTest"
@@ -381,7 +415,12 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
         if evidence == "beta-ui-evidence":
             names = {image.name for image in images}
             for selected_class, required, label in (
-                    (ACTION_MENUS, ACTION_MENUS_EVIDENCE, "action menu zero budget"),
+                    (ACTION_MENUS, ACTION_MENUS_EVIDENCE, "source action menus"),
+                    (DIPLOMACY_RESULTS, DIPLOMACY_RESULTS_EVIDENCE, "diplomacy result"),
+                    (SPY_REPORT, SPY_REPORT_EVIDENCE, "spy result"),
+                    (PROPAGANDA_REPORT, PROPAGANDA_REPORT_EVIDENCE, "propaganda results"),
+                    (CARRIER_REPORT, CARRIER_REPORT_EVIDENCE, "prepared defense result"),
+                    (MIXED_ACTION_REPORT, MIXED_ACTION_REPORT_EVIDENCE, "mixed action results"),
                     (ACTION_MENUS, PREPARED_SHIP_TUBE_EVIDENCE, "prepared ship tube reselection"),
                     (STOCK_CONTROLS, PREPARED_STOCK_EVIDENCE, "prepared stock counts"),
                     (LEGAL_TERMINAL, LEGAL_TERMINAL_EVIDENCE, "legal terminal playback"),
@@ -389,6 +428,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (HIDDEN_HELP, HIDDEN_HELP_EVIDENCE, "hidden Help"),
                     (HIDDEN_TYPOGRAPHY, HIDDEN_TYPOGRAPHY_EVIDENCE, "hidden Help typography"),
                     (HIDDEN_CONTEXT, HIDDEN_CONTEXT_EVIDENCE, "hidden Help context recovery"),
+                    (PROPAGANDA_CITIES, PROPAGANDA_CITY_EVIDENCE, "Propaganda city resize"),
                     (FULL_HUD, FULL_HUD_EVIDENCE, "full HUD source comparison"),
                     (TITLE_MENU, TITLE_MENU_EVIDENCE, "animated title menu"),
                     (SETTINGS, SETTINGS_EVIDENCE, "settings save and load"),
@@ -405,6 +445,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (EQUIPMENT_CARDS, EQUIPMENT_CARDS_EVIDENCE, "equipment cards"),
                     (SCORE_PANEL, SCORE_PANEL_EVIDENCE, "score panel"),
                     (MASS_MEDIA_FIELDS, MASS_MEDIA_FIELDS_EVIDENCE, "Mass Media source fields"),
+                    (PRODUCTION_REPORT, PRODUCTION_REPORT_EVIDENCE, "production reports"),
                     (PHONE_TOOLBAR_AUDIO, PHONE_TOOLBAR_AUDIO_EVIDENCE, "phone toolbar audio"),
                     (MESSAGE_WHOLE_LINES, MESSAGE_WHOLE_LINES_EVIDENCE, "message whole lines"),
                     (PHONE_PANELS, PHONE_PANELS_EVIDENCE, "phone panels"),
@@ -412,6 +453,8 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (RESOURCE_MODAL_CONTEXT, RESOURCE_MODAL_CONTEXT_EVIDENCE,
                      "resource modal context recovery"),
                     (TECHNOLOGY_FIELDS, TECHNOLOGY_FIELDS_EVIDENCE, "technology fields"),
+                    (BIOLOGICAL_PLAYBACK, CONTAMINATION_REPORT_EVIDENCE, "contamination report"),
+                    (CONTROL_HAZARDS, CONTROL_HAZARDS_EVIDENCE, "control hazard"),
                     (ENDGAME_FAILURE, ENDGAME_FAILURE_EVIDENCE, "unsaved score"),
                     (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire")):
                 if selected_class in group["classes"]:

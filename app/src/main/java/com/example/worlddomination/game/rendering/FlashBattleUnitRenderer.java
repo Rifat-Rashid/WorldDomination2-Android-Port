@@ -176,8 +176,9 @@ public final class FlashBattleUnitRenderer {
         if (tint != null) {
             deploymentColorScratch[0].setProduct(deploymentColorScratch[0], tint);
         }
-        drawInfantryFrame(batch, bounds, timeline.getFrame(
-                Math.min(actor.sourceFrame, timeline.getFrameCount() - 1)), actor, 0);
+        drawTintedTree(batch, bounds, timeline.getFrame(
+                Math.min(actor.sourceFrame, timeline.getFrameCount() - 1)),
+                actor.sourceX, actor.sourceY, actor.islandPlayerId, 0);
     }
 
     /** Draws one body or tint at its independently occupied source parent depth. */
@@ -204,9 +205,9 @@ public final class FlashBattleUnitRenderer {
         }
     }
 
-    private void drawInfantryFrame(SpriteBatch batch, Rectangle bounds,
-                                    FlashAnimationTimeline.Frame frame,
-                                    FlashSoldierOneAnimation.Actor actor, int depth) {
+    private void drawTintedTree(SpriteBatch batch, Rectangle bounds,
+                                FlashAnimationTimeline.Frame frame,
+                                float sourceX, float sourceY, int playerId, int depth) {
         if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
         FlashAffineTransform parent = deploymentTransformScratch[depth];
         FlashAffineTransform transform = deploymentTransformScratch[depth + 1];
@@ -218,11 +219,12 @@ public final class FlashBattleUnitRenderer {
             TextureRegion region = assets.getShape(layer.shapeId);
             if (region != null) {
                 drawTransformedLeaf(batch, bounds, region, layer.shapeId, transform, color,
-                        actor.sourceX, actor.sourceY, actor.islandPlayerId, 0f);
+                        sourceX, sourceY, playerId, 0f);
             } else {
                 FlashAnimationTimeline child = assets.getTimelineBySymbolId(layer.shapeId);
                 if (child != null && child.getFrameCount() > 0) {
-                    drawInfantryFrame(batch, bounds, child.getFrame(0), actor, depth + 1);
+                    drawTintedTree(batch, bounds, child.getFrame(0),
+                            sourceX, sourceY, playerId, depth + 1);
                 }
             }
         }
@@ -240,7 +242,7 @@ public final class FlashBattleUnitRenderer {
     /** Draws one persistent parent clip at its current source display depth. */
     public void drawActionBuilding(SpriteBatch batch, Rectangle mapBounds,
                                    FlashActionBuildingAnimation animation) {
-        if (!assets.isLoaded() || animation == null || animation.getAlpha() <= 0f) return;
+        if (!assets.isLoaded() || animation == null) return;
         FlashAnimationTimeline timeline = assets.getTimeline(
                 OriginalFlashAnimationAssets.ACTION_BUILDINGS_TIMELINE);
         if (timeline == null) return;
@@ -251,8 +253,9 @@ public final class FlashBattleUnitRenderer {
             FlashBattleRoutes.Point position = FlashBattleRoutes.actionBuildingPosition(
                     animation.playerId, animation.slot);
             actionBuildingTransformScratch[0].setIdentity();
+            // The source parent starts at 100%; authored child layers retain their alpha.
             drawActionBuildingFrame(batch, mapBounds, frame, position.x, position.y,
-                    animation, animation.getAlpha(), 0);
+                    animation, 1f, 0);
         } finally {
             batch.setPackedColor(previousColor);
         }
@@ -318,6 +321,13 @@ public final class FlashBattleUnitRenderer {
             if (nested == null || nested.getFrameCount() == 0) {
                 continue;
             }
+            if (layer.shapeId == FlashActionBuildingAnimation.PROPAGANDA_BEAM_SYMBOL_ID
+                    && "beamMC".equals(layer.name)) {
+                drawPropagandaTransmitter(batch, mapBounds, nested, transformed,
+                        sourceX, sourceY, parentAlpha, animation);
+                continue;
+            }
+
             FlashAnimationTimeline.Frame nestedFrame = nested.getFrameByLabel(animation.religionCode);
             if (nestedFrame == null) {
                 nestedFrame = nested.getFrame(animation.getNestedFrameIndex(
@@ -328,6 +338,30 @@ public final class FlashBattleUnitRenderer {
         }
         while (ownMaskCount-- > 0) {
             actionBuildingMasks.pop(batch);
+        }
+    }
+
+    /** Apply Flash's beamMC color transform before drawing its authored children. */
+    private void drawPropagandaTransmitter(SpriteBatch batch, Rectangle bounds,
+                                            FlashAnimationTimeline timeline,
+                                            FlashAffineTransform parent,
+                                            float sourceX, float sourceY, float parentAlpha,
+                                            FlashActionBuildingAnimation animation) {
+        FlashColorTransform tint = animation.getPropagandaBeamTint();
+        if (tint == null) return;
+        FlashAnimationTimeline.Frame frame = timeline.getFrame(animation.getNestedFrameIndex(
+                timeline.symbolId, timeline.getFrameCount()));
+        if (frame == null || frame.layers.length == 0) return;
+
+        ShaderProgram previousShader = batch.getShader();
+        deploymentTransformScratch[0].setProduct(parent, 1f, 0f, 0f, 1f, 0f, 0f);
+        FlashColorTransform.Composition color = deploymentColorScratch[0].identity();
+        color.alphaMultiplier = parentAlpha;
+        color.setProduct(color, tint);
+        try {
+            drawTintedTree(batch, bounds, frame, sourceX, sourceY, animation.playerId, 0);
+        } finally {
+            batch.setShader(previousShader);
         }
     }
 

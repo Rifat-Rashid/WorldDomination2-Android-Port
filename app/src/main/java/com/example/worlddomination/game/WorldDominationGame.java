@@ -115,6 +115,7 @@ import com.example.worlddomination.game.rendering.SourceBattleTicker;
 import com.example.worlddomination.game.rendering.SourceEndgameRenderer;
 import com.example.worlddomination.game.rendering.SourceRivalCeasefireRenderer;
 import com.example.worlddomination.game.rendering.SourcePortraitInstructionStrip;
+import com.example.worlddomination.game.rendering.SourceControlHazard;
 import com.example.worlddomination.game.rendering.SourceRivalContaminationBadge;
 import com.example.worlddomination.game.assets.OriginalEndgameAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
@@ -281,7 +282,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final List<BattleAnimationSequence> battleAnimations = new ArrayList<>();
     private final List<FlashActionBuildingAnimation> actionBuildingAnimations =
             new ArrayList<>();
-    private final String[] actionSoundSlotFrames = new String[10];
     private final TurnPlaybackSequence turnPlaybackSequence = new TurnPlaybackSequence();
     private final SourceBattleRecordClock battleRecordClock = new SourceBattleRecordClock();
     private final SourceBattleInterfaceFrames battleInterfaceFrames = new SourceBattleInterfaceFrames();
@@ -444,6 +444,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private SourceHiddenHelpRenderer hiddenHelpRenderer;
     private BitmapFont hiddenHelpCommandFont, hiddenHelpWarningFont;
     private TextureRegion hiddenHelpCaretPixel;
+    private final SourceControlHazard controlHazard = new SourceControlHazard();
     private long sourcePresentationTicks;
     private final GlyphLayout hiddenHelpCommandGlyph = new GlyphLayout();
     private final GlyphLayout[] hiddenHelpWarningGlyphs = {
@@ -613,7 +614,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         resourceMenuRenderer = new ResourceMenuRenderer();
         helpRenderer = new SourceHelpRenderer();
         hiddenHelpRenderer = new SourceHiddenHelpRenderer();
-        sourceActionMenuRenderer = new SourceActionMenuRenderer();
+        sourceActionMenuRenderer = new SourceActionMenuRenderer(this::getSourceWarningFont);
         messagePanelRenderer = new MessagePanelRenderer();
         actionTubeAssets = new OriginalActionTubeAssets();
         turnControlRenderer = new TurnControlRenderer();
@@ -970,6 +971,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
     }
 
+    private BitmapFont getSourceWarningFont() {
+        if (hiddenHelpWarningFont == null)
+            hiddenHelpWarningFont = loadHiddenHelpFont("hidden-font-warning-40");
+        return hiddenHelpWarningFont;
+    }
+
     private void prepareHiddenHelpText() {
         if (hiddenHelpCommandFont == null) {
             hiddenHelpCommandFont = loadHiddenHelpFont("hidden-font-command-120");
@@ -977,7 +984,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             hiddenHelpCaretPixel = new TextureRegion(hiddenHelpCommandFont.getRegion().getTexture(),
                     bar.srcX + bar.width / 2, bar.srcY + bar.height / 2, 1, 1);
         }
-        if (hiddenHelpWarningFont == null) hiddenHelpWarningFont = loadHiddenHelpFont("hidden-font-warning-40");
+        getSourceWarningFont();
         String command = helpState.getInputText();
         if (!command.equals(hiddenHelpCachedCommand)) {
             SourceHiddenHelpTypography.layout(hiddenHelpCommandGlyph, hiddenHelpCommandFont,
@@ -1178,6 +1185,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void fixedUpdate(float seconds) {
         sourcePresentationTicks++;
+        // The phone adapter holds its canonical HUD at the first hazard frame
+        // while the separate battle host is active.
+        if (game != null && !turnPlaybackSequence.isBlockingInput()) controlHazard.tick();
         ReferenceRandom frameRandom = battlePresentationRandom;
         boolean sourceFrameReady = frameRandom == null
                 || (flashAnimationAssets != null && flashAnimationAssets.isLoaded());
@@ -1194,7 +1204,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             cityRenderer.tick(game);
         }
         showExitPromptSeconds = Math.max(0f, showExitPromptSeconds - seconds);
-        if (sourceFrameReady) advanceBattleAnimations(seconds);
+        GameState.Action revealedAction = sourceFrameReady
+                ? advanceBattleAnimations(seconds) : null;
         if (game != null) {
             if (confirmTurnAnimation.tick(seconds)) confirmTurnAndPreparePlayback();
             synchronizeTurnControls();
@@ -1212,17 +1223,20 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 defense.advanceHostFrame();
             for (SourceRocketDefenseController defense : sourceRocketDefenseControllers)
                 defense.advanceHostFrame();
+            // View.interval_func starts Propaganda after the current host frame.
+            if (revealedAction == GameState.Action.PROPAGANDA && cityRenderer != null)
+                cityRenderer.playPropagandaEvents(game, frameRandom);
             // Source interval callbacks dispatch after every retained clip's frame.
             if (hiddenBattleEffects.isActive()) hiddenBattleEffects.dispatchIntervals(hiddenBattleListener);
         }
         advanceOutcomeSequence();
     }
 
-    private void advanceBattleAnimations(float seconds) {
+    private GameState.Action advanceBattleAnimations(float seconds) {
         // Flash starts with its artwork available. Keep every presentation clock
         // together while the native asynchronous atlas finishes loading.
         if (turnPlaybackSequence.isBlockingInput()
-                && (flashAnimationAssets == null || !flashAnimationAssets.isLoaded())) return;
+                && (flashAnimationAssets == null || !flashAnimationAssets.isLoaded())) return null;
         for (int index = 0; index < apacheMarineAnimations.size(); index++) {
             apacheMarineAnimations.get(index).advanceAttachedTimelines();
         }
@@ -1247,18 +1261,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             turnActionDisplay.reveal(revealedAction, game.getLastTurnActionBuildings());
             int mediaVariant = battleActionFrames.onActionRevealed(
                     revealedAction, audio.isSoundEnabled());
-            Arrays.fill(actionSoundSlotFrames, null);
-            for (FlashActionBuildingAnimation building : actionBuildingAnimations) {
-                // Keep the occupied physical slot's authored label, not a later
-                // combat frame override or an overwritten all-turn record.
-                actionSoundSlotFrames[building.playerId * 2 + building.slot - 1] = building.frameName;
-            }
-            audio.playActionReveal(revealedAction, actionSoundSlotFrames, mediaVariant);
+            audio.playActionReveal(revealedAction, game.getLastTurnActionBuildings(), mediaVariant);
         } else if (!turnPlaybackSequence.isWaitingForActionLabels()) {
             turnActionDisplay.hide();
-        }
-        if (revealedAction == GameState.Action.PROPAGANDA && cityRenderer != null) {
-            cityRenderer.playPropagandaEvents(game, game.getLastTurnPropagandaEvents());
         }
         if (previousPhase == TurnPlaybackSequence.Phase.CLEANUP_HANDOFF
                 && turnPlaybackSequence.getPhase() == TurnPlaybackSequence.Phase.IDLE) {
@@ -1285,11 +1290,27 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
         }
         if (flashAnimationAssets == null || !flashAnimationAssets.isLoaded()) {
-            return;
+            return revealedAction;
         }
+        List<GameState.ActionBuildingEvent> revealBuildings = revealedAction == null
+                ? Collections.emptyList() : game.getLastTurnActionBuildings();
         for (FlashActionBuildingAnimation animation : actionBuildingAnimations) {
             animation.tick();
-            animation.revealAction(revealedAction);
+            if (revealedAction != null && animation.slot == SourceActionLabelMapping.selectionSlot(
+                    revealBuildings, animation.playerId, revealedAction)) {
+                animation.playSelection(revealedAction);
+            }
+        }
+        if (revealedAction == GameState.Action.PROPAGANDA) {
+            for (GameState.PropagandaEvent event : game.getLastTurnPropagandaEvents()) {
+                for (FlashActionBuildingAnimation building : actionBuildingAnimations) {
+                    if (building.playerId == event.attackerPlayerId
+                            && "propaganda".equals(building.getSourceFrameName())) {
+                        building.playPropagandaBeam(game.getPlayerState(event.attackerPlayerId).getPlayerColor());
+                        break;
+                    }
+                }
+            }
         }
         // Before labels finish, View still seeks waiting boats. Once unit
         // visitation opens, each cohort owns its single depth callback; an
@@ -1331,7 +1352,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     rocket.visitWaitingSourceOrdinary();
             }
         }
-        if (turnPlaybackSequence.isWaitingForActionLabels()) return;
+        if (turnPlaybackSequence.isWaitingForActionLabels()) return revealedAction;
         for (int i = battleAnimations.size() - 1; i >= 0; i--) {
             BattleAnimationSequence animation = battleAnimations.get(i);
             if (animation.tick() && animation.audioCue != null) {
@@ -1346,7 +1367,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 || tickerDecision == SourceBattleTicker.FrameDecision.SUPPRESS
                 || turnPlaybackSequence.isWaitingForActionLabels()
                 || previousPhase == TurnPlaybackSequence.Phase.ACTION_LABELS) {
-            return;
+            return revealedAction;
         }
         if (turnPlaybackSequence.isReadyForBattle()) battleRecordClock.tick();
         for (int i = submarineBattleAnimations.size() - 1; i >= 0; i--) {
@@ -1362,6 +1383,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
         }
         sourceUnitPlayback.advanceFrame();
+        return revealedAction;
     }
 
     private boolean advanceRocketUnit(FlashRocketAnimation animation,
@@ -2114,7 +2136,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         resetMatchPresentation();
         activateGame(loaded);
         sourceActionInstruction.clear();
-        sourceActionMenu.reset();
         return loaded;
     }
 
@@ -2709,16 +2730,22 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             font.setColor(ACTIONS[i].isPorted() ? Color.WHITE : DISABLED_TEXT);
             drawCentered(ACTIONS[i].label.toUpperCase(), row.x + row.width / 2f,
                     row.y + row.height / 2f + 4f, 10f);
-            if (game.isHumanActionControlBioloaded(ACTIONS[i])) {
-                float markerY = row.y + row.height / 2f;
-                drawBioloadMarker(row.x + 11f, markerY, 14f, 12f);
-                drawBioloadMarker(row.x + row.width - 11f, markerY, 14f, 12f);
-            }
         }
+        drawNavigationHazards();
         batch.end();
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
         drawScrollbar(navViewport, navigationScroll,
                 ACTIONS.length * (NAV_ROW_HEIGHT + NAV_ROW_GAP) - NAV_ROW_GAP);
+    }
+
+    private void drawNavigationHazards() {
+        if (!game.getHuman().isBioloaded() || !controlHazard.begin(batch, flashAnimationAssets)) return;
+        for (int index = 0; index < ACTIONS.length; index++) {
+            if (game.isHumanActionControlBioloaded(ACTIONS[index]) && navRows[index].overlaps(navViewport)) {
+                controlHazard.drawAction(batch, navRows[index]);
+            }
+        }
+        controlHazard.end(batch);
     }
 
     private void drawOriginalButton(Rectangle rectangle) {
@@ -3054,12 +3081,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     equipmentWeaponName(rowIndex));
             drawCentered(stock >= 0 ? Integer.toString(stock) : "-",
                     countX + countWidth / 2f, row.y + row.height / 2f + 3f, 9f);
-            if (isEquipmentBioloaded(rowIndex)) {
-                drawBioloadMarker(countX + countWidth - 1f,
-                        row.y + row.height / 2f + 7f, 10f, 9f);
-            }
         }
         font.getData().setScale(originalTextScale);
+        drawEquipmentHazards();
         batch.end();
 
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
@@ -3099,20 +3123,17 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return weaponName != null && game.isWeaponBioloaded(0, weaponName);
     }
 
-    /** Draws the recovered Flash contamination artwork over the affected control. */
-    private void drawBioloadMarker(float centerX, float centerY, float width, float height) {
-        TextureRegion marker = flashAnimationAssets == null ? null
-                : flashAnimationAssets.getShape(OriginalFlashAnimationAssets.BIO_CLOUD_SHAPE_ID);
-        if (marker == null) {
-            font.setColor(GREEN);
-            font.draw(batch, "BIO", centerX - width / 2f,
-                    centerY + font.getLineHeight() * 0.28f);
-            font.setColor(Color.WHITE);
-            return;
+    private void drawEquipmentHazards() {
+        if (!game.getHuman().isBioloaded() || !controlHazard.begin(batch, flashAnimationAssets)) return;
+        for (int index = 0; index < equipmentRows.length; index++) {
+            Rectangle row = equipmentRows[index];
+            if (!row.overlaps(equipmentViewport) || !isEquipmentBioloaded(index)) continue;
+            float height = Math.min(19f, row.height - 5f);
+            float countLeft = row.x + row.width - height * 62f / 26f - 5f;
+            float countTop = row.y + (row.height + height) / 2f;
+            controlHazard.drawStock(batch, countLeft, countTop, height);
         }
-        batch.setColor(1f, 1f, 1f, 0.9f);
-        batch.draw(marker, centerX - width / 2f, centerY - height / 2f, width, height);
-        batch.setColor(Color.WHITE);
+        controlHazard.end(batch);
     }
 
     private static String equipmentWeaponName(int rowIndex) {
@@ -3138,8 +3159,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             drawMessageWell("Planning opponent moves...");
         } else {
             String instruction = sourceActionInstruction.getText();
-            boolean showPortraitInstruction = instruction != null
-                    && (actionSelected || !SourceActionInstruction.WELCOME.equals(instruction));
+            boolean showPortraitInstruction = sourceActionInstruction.showsInPortraitStrip(
+                    actionSelected, turnPlaybackSequence.isBlockingInput());
             if (!showsInlineActionFooter()) drawMessageWell(showPortraitInstruction ? null : instruction);
             if (showPortraitInstruction) drawPortraitInstruction(instruction);
         }
@@ -3237,6 +3258,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return ActionScreenLayout.hasInlineActionControls(action)
                 && !sourceActionMenu.isEconomyWarning(game)
                 && (!SourceActionMenuState.supports(action)
+                || sourceActionMenu.showsSpyReadinessWarning()
                 || sourceActionMenu.getError() == null && !sourceActionMenu.isCancelling());
     }
 
@@ -4482,6 +4504,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawSourceActionMenu() {
+        sourceActionMenuRenderer.prepare(game, sourceActionMenu);
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
         sourceActionMenuRenderer.draw(batch, modal, game, sourceActionMenu, flashAnimationAssets, turnControlRenderer,
@@ -4704,8 +4727,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 }
                 text.append(message.replaceAll("(?i)<br\\s*/?>", "\n"));
             }
-            cachedMessageText = text.length() == 0
-                    ? "Choose two actions, then confirm." : text.toString();
+            if (text.length() == 0 && game.getMatchStatus() == GameState.MatchStatus.ONGOING) {
+                text.append("Choose two actions, then confirm.");
+            }
+            cachedMessageText = text.toString();
             cachedMessageCount = messageCount;
             cachedMessageTurn = currentTurn;
             cachedLatestMessage = latest;
@@ -4914,10 +4939,16 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void activateEquipmentRow(float x, float y) {
-        if (game.getQueuedActionCount() >= actionSlots.length) return;
+        if (game.getPendingHumanDiplomacyProposal() != null
+                || game.getQueuedActionCount() >= actionSlots.length) return;
         for (int i = 0; i < equipmentRows.length; i++) {
             if (!isEquipmentHeading(i) && equipmentRows[i].contains(x, y)) {
                 String weapon = EQUIPMENT_WEAPON_NAMES[i];
+                if (helpState.isOpen()) {
+                    // Help records a warning without routing the idle stock shortcut.
+                    sourceActionMenu.recordSpyReadinessWarning(game, weapon);
+                    return;
+                }
                 GameState.Action automatic = SourceActionMenuState.actionForEquipment(game, weapon);
                 int repeatedStockCues = 0;
                 if (automatic != null) {
@@ -4938,8 +4969,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     modalOpen = ActionScreenLayout.opensCenterDialog(automatic);
                     audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 }
-                if (SourceActionMenuState.supports(game.getSelectedAction()) && weapon != null) {
-                    boolean chosen = sourceActionMenu.chooseEquipment(game, weapon);
+                boolean chosen = sourceActionMenu.chooseEquipment(game, weapon);
+                if (SourceActionMenuState.supports(game.getSelectedAction())) {
                     sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                             sourceActionMenu.getKey());
                     if (chosen) {
@@ -4949,10 +4980,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     }
                     for (int cue = 0; cue < repeatedStockCues; cue++) {
                         audio.play(OriginalAudio.Cue.STOCK_SELECT);
-                    }
-                    if (!modalOpen && sourceActionMenu.getError() != null) {
-                        modalOpen = true;
-                        audio.play(OriginalAudio.Cue.ACTION_OPEN);
                     }
                 }
                 return;
@@ -5059,6 +5086,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         initializeGameplayAssets();
         game = nextGame;
+        controlHazard.restart();
+        sourceActionMenu.reset();
         resetProductionSliderControls();
         cachedMessageCount = -1; // A different match can have the same turn and latest message.
         blurHiddenHelpInput();
@@ -5494,8 +5523,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 activateNavigationRow(x, y);
                 return;
             } else if (equipmentViewport.contains(x, y)) {
-                // Help is a selected source interface action, so a stock
-                // button cannot invoke the idle automatic-action shortcut.
+                activateEquipmentRow(x, y);
                 return;
             } else {
                 boolean turnControl = confirmButton.contains(x, y)
@@ -5535,6 +5563,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 return;
             }
         }
+        if (equipmentViewport.contains(x, y)) {
+            activateEquipmentRow(x, y);
+            return;
+        }
         if (sourceActionMenu.isEconomyWarning(game)) {
             if (navViewport.contains(x, y)) activateNavigationRow(x, y);
             else {
@@ -5546,7 +5578,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (activateActionViewControl(x, y)) return;
         if (SourceActionMenuState.supports(game.getSelectedAction())) {
             if (navViewport.contains(x, y)) activateNavigationRow(x, y);
-            else if (equipmentViewport.contains(x, y)) activateEquipmentRow(x, y);
             else activateSourceActionMenu(x, y, false);
             return;
         }
@@ -5750,8 +5781,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         int area = pointArea(x, y);
         if (area == GESTURE_NAV) {
             activateNavigationRow(x, y);
-        } else if (area == GESTURE_EQUIPMENT) {
-            activateEquipmentRow(x, y);
         } else if (mapFrame.contains(x, y)) {
             activateIsland(x, y);
         } else if (confirmButton.contains(x, y)) {
@@ -5819,6 +5848,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void prepareTurnPlayback() {
+        controlHazard.restart();
         SourceHiddenCommands hidden = game.getHiddenCommands();
         hiddenBattleEffects.begin(hidden.isActive(SourceHiddenCommands.Flag.ORCA),
                 hidden.isActive(SourceHiddenCommands.Flag.NESSY),
@@ -6678,6 +6708,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             actionTubeAssets.dispose();
         }
         centerUiRenderer.dispose();
+        controlHazard.dispose();
         if (technologyArtwork != null) {
             technologyArtwork.dispose();
         }

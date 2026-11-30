@@ -979,6 +979,135 @@ public final class SourceActionMenusInstrumentedTest {
         });
     }
 
+    @Test public void spyWarningKeepsMapAndSurvivesUntilItsOwnOk() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            stock(state, "spy1", 1);
+            state.getHuman().spyReadiness = 0;
+            Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
+            Rectangle map = (Rectangle) field("actionMapButton").get(app);
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Field soundField = OriginalAudio.class.getDeclaredField("sounds");
+            soundField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>) soundField.get(audio);
+            Map<OriginalAudio.Cue, Sound> originals = new EnumMap<>(OriginalAudio.Cue.class);
+            List<OriginalAudio.Cue> played = new ArrayList<>();
+            for (OriginalAudio.Cue cue : new OriginalAudio.Cue[]{OriginalAudio.Cue.ACTION_SWITCH,
+                    OriginalAudio.Cue.STOCK_SELECT, OriginalAudio.Cue.UNIT_SELECT,
+                    OriginalAudio.Cue.ACTION_OPEN, OriginalAudio.Cue.ACTION_CLOSE}) {
+                Sound recorder = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                        new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                            if ("play".equals(method.getName())) played.add(cue);
+                            return method.getReturnType() == long.class ? 1L : null;
+                        });
+                originals.put(cue, sounds.put(cue, recorder));
+            }
+            try {
+                begin(app, GameState.Action.PRODUCTION);
+                played.clear();
+                equipment(app, "spy1");
+                assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
+                assertTrue(field("modalOpen").getBoolean(app));
+                assertTrue(played.isEmpty());
+                begin(app, GameState.Action.ATTACK);
+                assertEquals("spy_error", menu(app).getKey());
+                assertFalse(field("modalOpen").getBoolean(app));
+                played.clear();
+                equipment(app, "spy1");
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue(played.isEmpty());
+
+                tap(app, footer[0]);
+                assertTrue(field("modalOpen").getBoolean(app));
+                capture(app, "source-spy-readiness-warning.png");
+                tap(app, map);
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue(played.isEmpty());
+
+                state.getHuman().spyReadiness = 25;
+                equipment(app, "spy1");
+                assertEquals(Collections.singletonList(OriginalAudio.Cue.STOCK_SELECT), played);
+                assertEquals("spy_error", menu(app).getKey());
+                assertEquals("spy1", menu(app).getSelectedEquipment());
+                played.clear();
+                cityTap(app, 1, 0);
+                assertFalse(state.hasSelectedActionCityTarget());
+                tap(app, footer[0]);
+                sourceControlTap(app, "spy_error", "error_window/btnOK");
+                assertEquals("attack1", menu(app).getKey());
+                assertEquals("spy1", menu(app).getSelectedEquipment());
+                assertTrue(played.isEmpty());
+
+                state.cancelSelection();
+                field("modalOpen").setBoolean(app, false);
+                state.getHuman().spyReadiness = 0;
+                equipment(app, "spy1");
+                assertEquals(Arrays.asList(OriginalAudio.Cue.ACTION_SWITCH, OriginalAudio.Cue.STOCK_SELECT), played);
+                assertEquals("spy_error", menu(app).getKey());
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertEquals(0, state.getQueuedActionCount());
+            } finally {
+                for (Map.Entry<OriginalAudio.Cue, Sound> entry : originals.entrySet()) {
+                    if (entry.getValue() == null) sounds.remove(entry.getKey());
+                    else sounds.put(entry.getKey(), entry.getValue());
+                }
+            }
+        });
+    }
+
+    @Test public void spyWarningDrawsOnlyTheTwoAuthoredVisibleLines() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            state.getHuman().spyReadiness = 0;
+            stock(state, "spy1", 1);
+            begin(app, GameState.Action.ATTACK);
+            assertFalse(menu(app).chooseEquipment(state, "spy1"));
+            assertEquals("spy_error", menu(app).getKey());
+            if (!field("modalOpen").getBoolean(app)) showDetails(app);
+            render(app);
+
+            Rectangle fit = SourceActionMenuRenderer.fit(
+                    (Rectangle) field("modal").get(app), new Rectangle());
+            // Source EditText 3842 paints at y=86 and y=98. The 38.3-unit
+            // field displays two whole lines, leaving the area above the meter blank.
+            assertEquals("No additional warning copy reaches the meter",
+                    0, countSpyWarningInk(app, fit, 110f, 123f));
+            assertTrue("First original line is visible",
+                    countSpyWarningInk(app, fit, 85f, 96f) > 2);
+            assertTrue("Second original line is visible",
+                    countSpyWarningInk(app, fit, 97f, 108f) > 2);
+            SourceBattleCleanupInstrumentedTest.capture(app, "source-spy-warning-text.png");
+            sourceControlTap(app, "spy_error", "error_window/btnOK");
+            assertNull(menu(app).getError());
+        });
+    }
+
+    private static int countSpyWarningInk(WorldDominationGame app, Rectangle fit,
+                                           float top, float bottom) throws Exception {
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 low = viewport.project(new Vector2(fit.x + 114f * fit.width / 365f,
+                fit.y + fit.height - bottom * fit.height / 275f));
+        Vector2 high = viewport.project(new Vector2(fit.x + 255f * fit.width / 365f,
+                fit.y + fit.height - top * fit.height / 275f));
+        int x = (int) Math.ceil(low.x), y = (int) Math.ceil(low.y);
+        Pixmap sample = ScreenUtils.getFrameBufferPixmap(x, y, (int) high.x - x, (int) high.y - y);
+        try {
+            int total = 0;
+            for (int row = 0; row < sample.getHeight(); row++) {
+                for (int column = 0; column < sample.getWidth(); column++) {
+                    int rgba = sample.getPixel(column, row);
+                    if ((rgba >>> 24) >= 137 && (rgba >>> 16 & 255) >= 137
+                            && (rgba >>> 8 & 255) >= 137) total++;
+                }
+            }
+            return total;
+        } finally {
+            sample.dispose();
+        }
+    }
+
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) {

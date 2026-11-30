@@ -17,6 +17,11 @@ public final class SourceActionInstruction {
     public String getText() { return text; }
     public int getTicksRemaining() { return ticksRemaining; }
 
+    /** Keep the footer free for action controls and committed history. */
+    public boolean showsInPortraitStrip(boolean actionSelected, boolean battlePlaying) {
+        return text != null && (actionSelected || battlePlaying || !WELCOME.equals(text));
+    }
+
     public void resetWelcome() { show(WELCOME); }
 
     public void clear() {

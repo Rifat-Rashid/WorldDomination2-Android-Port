@@ -23,6 +23,49 @@ import static org.junit.Assert.*;
 /** Actual World scheduling with fake sound voices, not audible-output evidence. */
 @RunWith(AndroidJUnit4.class)
 public final class ActionRevealAudioInstrumentedTest {
+    @Test public void attackRevealPlaysTheHatchCueInBothShipQueueOrders() throws Exception {
+        for (boolean shipFirst : new boolean[]{true, false}) {
+            SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+                GameState game = new GameState(0, 101L);
+                stockOne(game, "ship");
+                stockOne(game, "soldier4");
+                if (shipFirst) prepareShip(game);
+                game.selectAction(GameState.Action.ATTACK);
+                assertTrue(game.configureAttack(1, 0, "soldier4"));
+                assertTrue(game.acceptSelectedAction());
+                if (!shipFirst) prepareShip(game);
+
+                OriginalAudio audio = (OriginalAudio) field(WorldDominationGame.class, "audio").get(app);
+                audio.initialize();
+                OriginalAudio.Cue hatch = cueWithAsset("8_unit_Suicide Hatch.wav.mp3.gz");
+                @SuppressWarnings("unchecked") Map<OriginalAudio.Cue, Sound> cache =
+                        (Map<OriginalAudio.Cue, Sound>) field(OriginalAudio.class, "sounds").get(audio);
+                SoundSpy hatchSpy = new SoundSpy();
+                Sound previous = cache.put(hatch, hatchSpy.sound);
+                try {
+                    Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+                    activate.setAccessible(true);
+                    activate.invoke(app, game);
+                    invoke(app, "confirmTurnAndPreparePlayback");
+                    TurnPlaybackSequence sequence = (TurnPlaybackSequence)
+                            field(WorldDominationGame.class, "turnPlaybackSequence").get(app);
+                    for (int tick = 0; tick < 300 && sequence.getCurrentAction() != GameState.Action.ATTACK; tick++) {
+                        assertTrue(hatchSpy.starts.isEmpty());
+                        advance(app);
+                    }
+                    assertEquals(GameState.Action.ATTACK, sequence.getCurrentAction());
+                    assertEquals("Ship was queued first: " + shipFirst, 1, hatchSpy.starts.size());
+                    assertEquals(1f, hatchSpy.volumes.get(0), 0f);
+                    for (int tick = 0; tick < 8; tick++) advance(app);
+                    assertEquals(1, hatchSpy.starts.size());
+                } finally {
+                    audio.finishBattleActionSounds();
+                    if (previous == null) cache.remove(hatch); else cache.put(hatch, previous);
+                }
+            });
+        }
+    }
+
     @Test public void worldRevealsSourceOneShotsAndClosesOnlyBattleVoices() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             OriginalAudio audio = (OriginalAudio) field(WorldDominationGame.class, "audio").get(app);
@@ -116,6 +159,16 @@ public final class ActionRevealAudioInstrumentedTest {
     private static void queue(GameState game, GameState.Action action) {
         game.selectAction(action);
         assertTrue(game.acceptSelectedAction());
+    }
+    private static void prepareShip(GameState game) {
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedCarrier("ship"));
+        assertTrue(game.acceptSelectedAction());
+    }
+    private static void stockOne(GameState game, String name) {
+        GameState.WeaponState weapon = game.getHuman().getWeapons().get(name);
+        weapon.active = true;
+        weapon.inStock = 1;
     }
     private static OriginalAudio.Cue cueWithAsset(String asset) throws Exception {
         Field compressed = field(OriginalAudio.Cue.class, "compressedAsset");

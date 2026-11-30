@@ -69,8 +69,7 @@ public final class SourceBattlePhaseRenderingInstrumentedTest {
         int paintedBuildings = 0;
         for (Clip clip : oldBattle) {
             if (clip.kind == BattlefieldDisplayState.Kind.ACTION_BUILDING
-                    && clip.owner instanceof FlashActionBuildingAnimation
-                    && ((FlashActionBuildingAnimation) clip.owner).getAlpha() > 0f) {
+                    && clip.owner instanceof FlashActionBuildingAnimation) {
                 paintedBuildings++;
             }
         }

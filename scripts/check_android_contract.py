@@ -11,11 +11,35 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
+MODEL_PACK = "qwen_model_pack"
 
 
 def fail(message: str) -> int:
     print(f"Android platform contract failed: {message}", file=sys.stderr)
     return 1
+
+
+def verify_modules(settings: str, root: Path) -> None:
+    includes = re.findall(r'include\s*\(([^)]*)\)', settings)
+    modules = [module for group in includes for module in re.findall(r'"(:[^"]+)"', group)]
+    if modules == [":app"]:
+        return
+    if modules != [":app", f":{MODEL_PACK}"]:
+        raise ValueError(f"expected :app and at most its Android model asset pack, found {modules or 'no modules'}")
+    if not re.search(r'if\s*\(\s*providers\.gradleProperty\("wd2QwenPlayModel"\)'
+                     r'\.isPresent\s*\)\s*\{\s*include\(\s*":qwen_model_pack"\s*\)\s*\}', settings):
+        raise ValueError("the Android model asset pack must require the Play model setting")
+
+    pack_root = root / MODEL_PACK
+    pack_gradle = (pack_root / "build.gradle.kts").read_text(encoding="utf-8")
+    if not re.search(r'\bplugins\s*\{\s*id\(\s*"com\.android\.asset-pack"\s*\)\s*\}', pack_gradle):
+        raise ValueError("the model module may only apply the Android asset pack plugin")
+    if not re.search(r'\bdeliveryType\.set\(\s*"install-time"\s*\)', pack_gradle):
+        raise ValueError("the model asset pack must use install-time delivery")
+    sources = pack_root / "src"
+    assets = sources / "main" / "assets"
+    if any(source.is_file() and not source.is_relative_to(assets) for source in sources.rglob("*")):
+        raise ValueError("the model pack may only contain runtime assets")
 
 
 def main() -> int:
@@ -24,10 +48,10 @@ def main() -> int:
     manifest_path = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
 
     settings = settings_path.read_text(encoding="utf-8")
-    includes = re.findall(r'include\s*\(([^)]*)\)', settings)
-    modules = [module for group in includes for module in re.findall(r'"(:[^\"]+)"', group)]
-    if modules != [":app"]:
-        return fail(f"expected only the :app module, found {modules or 'no modules'}")
+    try:
+        verify_modules(settings, ROOT)
+    except (ValueError, OSError) as error:
+        return fail(str(error))
 
     gradle = app_gradle_path.read_text(encoding="utf-8")
     for setting in ("sourceCompatibility", "targetCompatibility"):
@@ -67,7 +91,7 @@ def main() -> int:
             if source != model_provisioner and network_imports.search(line):
                 return fail(f"network import outside model provisioning in {source.relative_to(ROOT)}:{line_number}")
 
-    print("Verified Android-only :app target, Java 11, isolated TLS model provisioning, and landscape launcher")
+    print("Verified Android-only :app target, asset-only model delivery, Java 11, TLS provisioning, and landscape launcher")
     return 0
 
 

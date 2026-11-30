@@ -85,7 +85,8 @@ public final class HumanDiplomacyResponseTimingTest {
         assertEquals(GameState.Action.PREPARED_ATTACK, records.get(1).action);
     }
 
-    @Test public void mixedHumanAnswersLeaveModalImmediatelyAndSettleInSourceGroups() {
+    @Test public void mixedHumanAnswersLeaveModalImmediatelyAndSettleInSourceGroups()
+            throws ReflectiveOperationException {
         GameState game = new GameState(1, 22L, false);
         GameState.PlayerState first = game.getPlayerState(1);
         GameState.PlayerState second = game.getPlayerState(2);
@@ -108,6 +109,7 @@ public final class HumanDiplomacyResponseTimingTest {
         assertEquals(secondRegard, second.getRegardTowardExact(0), 0d);
         assertFalse(game.getHuman().hasCeasefireWith(1));
 
+        List<String> feedback = DiplomacyFeedbackTrace.observe(game, 0, 1, 2);
         resources(game);
         game.selectAction(GameState.Action.MASS_MEDIA);
         assertTrue(game.acceptSelectedAction());
@@ -115,11 +117,7 @@ public final class HumanDiplomacyResponseTimingTest {
         assertTrue(game.getHuman().hasCeasefireWith(1));
         assertFalse(game.getHuman().hasCeasefireWith(2));
         assertEquals(secondMoney + 10, second.moneyMillions);
-        List<String> messages = game.getMessages(0);
-        int rejected = messages.indexOf("Nation 0 rejected diplomacy with nation 2.");
-        int accepted = messages.indexOf("Nation 0 accepted diplomacy with nation 1.");
-        assertTrue(rejected >= 0);
-        assertTrue(accepted > rejected);
+        assertEquals(List.of("2: Diplomacy was rejected.", "1: Diplomacy was accepted."), feedback);
     }
 
     @Test public void acceptedDemandsReserveEachPaymentBeforeTheNextModal() {
@@ -165,8 +163,9 @@ public final class HumanDiplomacyResponseTimingTest {
         game.confirmTurn();
         assertEquals(proposerMoney + 90, proposer.moneyMillions);
         assertTrue(human.hasCeasefireWith(1));
-        assertTrue(game.getMessages(0).contains(
-                "Nation 0 accepted diplomacy with nation 1."));
+        String feedback = "Diplomacy was accepted. $ 90.000.000 was added to you bank account.";
+        assertTrue(game.getMessages(1).contains(feedback));
+        assertFalse(game.getMessages(0).contains(feedback));
     }
 
     private static int rejectPending(GameState game) {

@@ -8,6 +8,8 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
@@ -16,6 +18,7 @@ import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.ui.ScrollPaneState;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -24,6 +27,7 @@ import org.junit.runner.RunWith;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -36,6 +40,7 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /** Legal source turn 17, including source private RNG and biological callback timing. */
@@ -170,9 +175,98 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
         }));
     }
 
-    private static byte[] captureRivalBadge(WorldDominationGame app, String evidence) throws Exception {
+    @Test public void incomingContaminationKeepsTheLockAndOriginalFooter() throws Exception {
+        JsonValue capture;
+        try (InputStream stream = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("parity/source-incoming-contamination-report.json")) {
+            capture = new JsonReader().parse(stream);
+        }
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(capture.getLong("seed"));
+            setup.setDifficulty(capture.getInt("difficulty"));
+            for (JsonValue rival : capture.get("roster")) {
+                assertTrue(setup.toggleOpponent(rival.asInt()));
+            }
+            GameState game = new GameState(setup);
+            for (JsonValue turn : capture.get("turns")) {
+                rejectDiplomacy(game);
+                resources(game);
+                game.selectAction(GameState.Action.MASS_MEDIA);
+                assertTrue(game.acceptSelectedAction());
+                if (turn.next != null) game.confirmTurn();
+            }
+            assertEquals(19, game.getTurn());
+            assertFalse(game.getHuman().isBioloaded());
+            field(WorldDominationGame.class, "game").set(app, game);
+            ((BattlefieldCityRenderer) field(WorldDominationGame.class, "cityRenderer").get(app)).reset(game);
+            ((BattlefieldFlagRenderer) field(WorldDominationGame.class, "flagRenderer").get(app)).reset();
+
+            GameState.Action action = GameState.Action.valueOf(capture.getString("disabledAction"));
+            renderStill(app);
+            ScrollPaneState scroll = (ScrollPaneState) field(WorldDominationGame.class,
+                    "navigationScroll").get(app);
+            Rectangle panel = (Rectangle) field(WorldDominationGame.class, "navViewport").get(app);
+            Rectangle row = ((Rectangle[]) field(WorldDominationGame.class, "navRows").get(app))[action.ordinal()];
+            scroll.moveBy(panel.y + panel.height / 2f - (row.y + row.height / 2f));
+            renderStill(app);
+            assertTrue("Diplomacy row must be visible", panel.contains(row.x + 11f, row.y + row.height / 2f));
+            Viewport viewport = (Viewport) field(WorldDominationGame.class, "viewport").get(app);
+            byte[] unlocked = readLeftLockMarker(row, viewport);
+
+            invoke(app, "confirmTurnAndPreparePlayback");
+            TurnPlaybackSequence playback = (TurnPlaybackSequence)
+                    field(WorldDominationGame.class, "turnPlaybackSequence").get(app);
+            for (int tick = 0; tick < 2400 && playback.isBlockingInput(); tick++) {
+                advance(app);
+            }
+            assertEquals(TurnPlaybackSequence.Phase.IDLE, playback.getPhase());
+            assertEquals(20, game.getTurn());
+            assertTrue("The original locked control remains disabled", game.isHumanActionControlBioloaded(action));
+            // Wait for the bright authored phase before sampling the actual row.
+            for (int tick = 0; tick < 14; tick++) advance(app);
+            renderStill(app);
+            byte[] locked = readLeftLockMarker(row, viewport);
+            int changed = newLimePixels(unlocked, locked);
+            int sampledPixels = locked.length / 4;
+            int minimum = Math.max(2, Math.round(sampledPixels * 0.025f));
+            assertTrue("Contamination marker changes " + changed + " of " + sampledPixels + " pixels",
+                    changed >= minimum);
+
+            String footer = (String) field(WorldDominationGame.class, "cachedMessageText").get(app);
+            assertFalse(footer, footer.contains("contaminated nation"));
+            for (JsonValue report : capture.get("finalReports")) {
+                assertTrue("Missing source footer line: " + report.asString(), footer.contains(report.asString()));
+            }
+            captureEvidence("source-incoming-contamination-footer.png");
+
+            Vector2 position = viewport.project(new Vector2(row.x + row.width / 2f,
+                    row.y + row.height / 2f));
+            int x = Math.round(position.x);
+            int y = Gdx.graphics.getHeight() - Math.round(position.y);
+            assertFalse("Final replay is outside battle input lock", playback.isBlockingInput());
+            app.touchDown(x, y, 0, 0);
+            app.touchUp(x, y, 0, 0);
+            assertNull("Blocked Diplomacy tap cannot select an action", game.getSelectedAction());
+        });
+    }
+
+    private static void renderStill(WorldDominationGame app) throws Exception {
         field(WorldDominationGame.class, "skipNextFrameDelta").setBoolean(app, true);
         app.render();
+    }
+
+    private static byte[] readLeftLockMarker(Rectangle row, Viewport viewport) {
+        float center = row.y + row.height / 2f;
+        float xCenter = row.x + row.width * 21.95f / 135f;
+        Vector2 lower = viewport.project(new Vector2(xCenter - 17f, center - 12f));
+        Vector2 upper = viewport.project(new Vector2(xCenter + 17f, center + 12f));
+        int x = Math.round(lower.x), y = Math.round(lower.y);
+        return ScreenUtils.getFrameBufferPixels(x, y,
+                Math.round(upper.x) - x, Math.round(upper.y) - y, false);
+    }
+
+    private static byte[] captureRivalBadge(WorldDominationGame app, String evidence) throws Exception {
+        renderStill(app);
         Rectangle card = ((Rectangle[]) field(WorldDominationGame.class, "portraitCards").get(app))[0];
         assertEquals(1, ((int[]) field(WorldDominationGame.class, "portraitPlayerIds").get(app))[0]);
         Viewport viewport = (Viewport) field(WorldDominationGame.class, "viewport").get(app);
@@ -182,22 +276,24 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
         Vector2 upperRight = viewport.project(new Vector2(left + 23f * scale,
                 card.y + 3f + 24f * scale));
         int x = Math.round(lowerLeft.x), y = Math.round(lowerLeft.y);
-        if (evidence != null) {
-            int width = Gdx.graphics.getBackBufferWidth();
-            int height = Gdx.graphics.getBackBufferHeight();
-            Pixmap screenshot = new Pixmap(width, height, Pixmap.Format.RGBA8888);
-            try {
-                screenshot.getPixels().put(ScreenUtils.getFrameBufferPixels(0, 0, width, height, true));
-                File directory = InstrumentationRegistry.getInstrumentation().getTargetContext()
-                        .getExternalFilesDir("beta-ui-evidence");
-                assertNotNull(directory);
-                PixmapIO.writePNG(Gdx.files.absolute(new File(directory, evidence).getAbsolutePath()), screenshot);
-            } finally {
-                screenshot.dispose();
-            }
-        }
+        if (evidence != null) captureEvidence(evidence);
         return ScreenUtils.getFrameBufferPixels(x, y, Math.round(upperRight.x) - x,
                 Math.round(upperRight.y) - y, false);
+    }
+
+    private static void captureEvidence(String evidence) {
+        int width = Gdx.graphics.getBackBufferWidth();
+        int height = Gdx.graphics.getBackBufferHeight();
+        Pixmap screenshot = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+        try {
+            screenshot.getPixels().put(ScreenUtils.getFrameBufferPixels(0, 0, width, height, true));
+            File directory = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                    .getExternalFilesDir("beta-ui-evidence");
+            assertNotNull(directory);
+            PixmapIO.writePNG(Gdx.files.absolute(new File(directory, evidence).getAbsolutePath()), screenshot);
+        } finally {
+            screenshot.dispose();
+        }
     }
 
     private static int newLimePixels(byte[] baseline, byte[] after) {

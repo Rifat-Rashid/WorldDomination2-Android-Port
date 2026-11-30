@@ -57,6 +57,7 @@ public final class SettingsSaveScreenRenderer {
         final int selected = menu.getSelectedSlot() - 1;
         final boolean confirming = menu.isConfirmingLoad();
         final boolean readable = resources[selected] != null;
+        final boolean showQwen = menu.showsQwenControls();
         LocalOpponentRuntime.Snapshot model = menu.getLocalModel();
         shapes.setProjectionMatrix(projection);
         batch.setProjectionMatrix(projection);
@@ -75,9 +76,9 @@ public final class SettingsSaveScreenRenderer {
         }
         fill(shapes, menu.save, (confirming || menu.canSave()) ? ORANGE : CARD);
         fill(shapes, menu.load, (confirming || menu.canLoad()) ? SELECTED : CARD);
-        if (!confirming) {
-            fill(shapes, menu.qwen, model.supported ? SELECTED : CARD);
-            rect(shapes, 729, 11, 38, 20, model.supported && model.requested ? ORANGE : NIGHT);
+        if (showQwen) {
+            fill(shapes, menu.qwen, SELECTED);
+            rect(shapes, 729, 11, 38, 20, model.requested ? ORANGE : NIGHT);
             if (menu.canRetryQwen()) fill(shapes, menu.retryQwen, SELECTED);
             drawModelProgress(shapes, model);
         }
@@ -148,9 +149,10 @@ public final class SettingsSaveScreenRenderer {
                 confirming || menu.canLoad() ? Color.WHITE : STEEL, 18);
         if (!confirming) {
             buttonLabel(batch, font, menu.sound, soundEnabled ? "Sound on" : "Sound off", LIGHT, 15);
-            label(batch, font, "qwen3 0.6b ai", 516, 33, 14, model.supported ? Color.WHITE : LIGHT);
-            label(batch, font, model.requested ? "ON" : "OFF", 738, 26, 12,
-                    model.supported && model.requested ? NIGHT : LIGHT);
+        }
+        if (showQwen) {
+            label(batch, font, "qwen3 0.6b ai", 516, 33, 14, Color.WHITE);
+            label(batch, font, model.requested ? "ON" : "OFF", 738, 26, 12, model.requested ? NIGHT : LIGHT);
             modelStatus(batch, font, model);
             if (menu.canRetryQwen()) buttonLabel(batch, font, menu.retryQwen, "Retry AI", LIGHT, 15);
         }

@@ -32,6 +32,7 @@
     "com.example.worlddomination.game.rendering.ChinookDeploymentArtInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBattleRecordClockInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBattleCleanupInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
     "com.example.worlddomination.game.rendering.InfantryRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SatelliteRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
@@ -49,6 +50,7 @@
     "com.example.worlddomination.game.rendering.SourceBattlePhaseRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBattleReentryInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBiologicalCarriersInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceInterceptedAircraftInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceAircraftAudioInstrumentedTest",
@@ -224,6 +226,7 @@
         "com.example.worlddomination.game.rendering.EconomyWarningsInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattleRecordClockInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattleCleanupInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
         "com.example.worlddomination.game.rendering.InfantryRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SatelliteAudioInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattleDepthRenderingInstrumentedTest",
@@ -233,6 +236,7 @@
         "com.example.worlddomination.game.rendering.SourceSuicideDepthRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattlePhaseRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBiologicalCarriersInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceInterceptedAircraftInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceAircraftAudioInstrumentedTest",
@@ -300,6 +304,22 @@
     [
       "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
       "promptsWarnRearmAndExpireOnlyOnGameplayTicks"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "spyMoneyOnlyReportUsesSourceLinesBeforeResearch"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "propagandaFooterKeepsGenuineTransfersAndOmitsZero"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "defenseInterceptionPreservesTheOriginalBattleReport"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "mixedActionFooterShowsPropagandaBeforeSpyInBothSlots"
     ],
     [
       "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest",
@@ -391,11 +411,19 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "spyWarningKeepsMapAndSurvivesUntilItsOwnOk"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "allNinePhoneNavigationRowsOpenTheirSourceViews"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "disabledResourcesTapKeepsProductionOpenAndAcceptable"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "spyWarningDrawsOnlyTheTwoAuthoredVisibleLines"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
@@ -420,6 +448,10 @@
     [
       "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
       "modalAnswersWaitForNextTurnWhileDemandReservesMoney"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
+      "acceptedHumanDemandAppearsInTheBattlefieldResults"
     ],
     [
       "com.example.worlddomination.game.rendering.CarrierSortieInstrumentedTest",
@@ -478,6 +510,14 @@
       "acceptedTurnWaitsForFullFlashAtlasBeforePresentationClock"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
+      "recipientRetainsDustThroughTheSourceForwardFrameSeek"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
+      "targetDropsDustOnTheSourceBackwardFrameSeek"
+    ],
+    [
       "com.example.worlddomination.game.rendering.InfantryRenderingInstrumentedTest",
       "realInfantryBodiesAndColorOverlaysMatchExportedLeaves"
     ],
@@ -488,6 +528,10 @@
     [
       "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
       "satelliteAndConcurrentChinookKeepSourceOrderThroughCleanup"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
+      "satelliteLaunchKeepsSecondSlotAndReleasesFirstForResources"
     ],
     [
       "com.example.worlddomination.game.rendering.SatelliteAudioInstrumentedTest",
@@ -562,12 +606,24 @@
       "secondLegalBattleStartsWithFreshActionBuildingClipsAndSourceRng"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
+      "originalGlyphsKeepBothActionPositionsAndTheStockColorPulse"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
+      "realTurnFreezesTheMarkersThroughPlaybackAndRestartsTheirCycle"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
       "legalSubmarineBattleMatchesSourceThroughCanonicalHandoff"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
       "legalSubmarineIdleAndNextConfirmKeepCanonicalCloudsAbsent"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+      "incomingContaminationKeepsTheLockAndOriginalFooter"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalCarriersInstrumentedTest",
@@ -835,6 +891,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
+      "mixedProductionShowsTheSourceReportAndScrollsToItsRefund"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
       "sourceSliderLatchesTrackAndSettlesTheLastMotionValue"
     ],
     [
@@ -1026,6 +1086,10 @@
       "worldRevealsSourceOneShotsAndClosesOnlyBattleVoices"
     ],
     [
+      "com.example.worlddomination.game.rendering.ActionRevealAudioInstrumentedTest",
+      "attackRevealPlaysTheHatchCueInBothShipQueueOrders"
+    ],
+    [
       "com.example.worlddomination.game.assets.BitmapPixmapTransferInstrumentedTest",
       "exactTransferForPremultipliedAndUnpremultipliedPixels"
     ],
@@ -1044,6 +1108,14 @@
     [
       "com.example.worlddomination.game.rendering.MessageWholeLineInstrumentedTest",
       "liveWorldRetainsFullHistoryAndReachableLastRow"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.MessageWholeLineInstrumentedTest",
+      "researchAndIncomeAppearInTheOriginalFooterOrder"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.MessageWholeLineInstrumentedTest",
+      "quickConfirmShowsTurnResultsWhileWelcomeWouldStillBeActive"
     ],
     [
       "com.example.worlddomination.game.rendering.SourcePhonePanelInstrumentedTest",

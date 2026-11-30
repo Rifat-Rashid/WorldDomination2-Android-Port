@@ -15,9 +15,11 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
+import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
@@ -203,6 +205,218 @@ public final class SourceActionInstructionsInstrumentedTest {
             assertTrue("Source action instruction integration timed out", done.await(90, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Source action instructions", failure.get());
         }
+    }
+
+    @Test public void spyMoneyOnlyReportUsesSourceLinesBeforeResearch() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(129L);
+            setup.setDifficulty(0);
+            for (int leader = 0; leader < 4; leader++) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState game = new GameState(setup);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            game.selectAction(GameState.Action.ATTACK);
+            assertTrue(game.configureAttack(1, 4, "spy1"));
+            assertTrue(game.selectSpyBuilding("factory"));
+            assertTrue(game.acceptSelectedAction());
+            game.selectAction(GameState.Action.RESEARCH);
+            assertTrue(game.selectResearchTechnology("spy3"));
+            assertTrue(game.acceptSelectedAction());
+
+            invoke(app, "synchronizeTurnControls");
+            advance(app, 11);
+            tap(app, (Rectangle) field("confirmButton").get(app));
+            for (int tick = 0; tick < 40 && game.getTurn() == 0; tick++) advance(app, 1);
+            assertEquals(1, game.getTurn());
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
+            assertFalse("Battle must hand off to its settled results", cities.isBattleActive());
+
+            capture(app, "source-spy-money-only-result.png");
+            String history = (String) field("cachedMessageText").get(app);
+            String spyReport = "YOUR SPY STOLE \n $8.000.000,\n ";
+            assertTrue(history, history.startsWith(spyReport));
+            assertTrue(history, history.indexOf("invented") >= spyReport.length());
+            assertFalse(history, history.contains("Spy operation completed"));
+            assertEquals(73, game.getHuman().moneyMillions);
+
+            MessageHistoryScrollState scroll = (MessageHistoryScrollState) field("messageHistoryScroll").get(app);
+            assertTrue("The remaining result lines can be revealed", scroll.scrollTo(scroll.getMaxScroll()));
+            capture(app, "source-spy-money-only-research.png");
+        });
+    }
+
+    @Test public void propagandaFooterKeepsGenuineTransfersAndOmitsZero() throws Exception {
+        for (boolean constrained : new boolean[]{false, true}) {
+            SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+                GameSetup setup = new GameSetup(157L);
+                setup.setDifficulty(0);
+                for (int leader = 1; leader <= 4; leader++) {
+                    assertTrue(setup.toggleOpponent(leader));
+                }
+                GameState game = new GameState(setup);
+                if (constrained) {
+                    GameState.PlayerState rival = game.getPlayerState(1);
+                    CityState city = rival.getCity(4);
+                    rival.populationMillions -= city.populationMillions - 1;
+                    city.populationMillions = 1;
+                }
+                SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+                navigation(app, GameState.Action.PROPAGANDA);
+                city(app, 1, 4);
+                Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
+                tap(app, footer[2]);
+                assertEquals(GameState.Action.PROPAGANDA, game.getQueuedAction(0));
+                navigation(app, GameState.Action.RESOURCES);
+                tap(app, (Rectangle) field("modalAccept").get(app));
+                advance(app, 11);
+                tap(app, (Rectangle) field("confirmButton").get(app));
+                for (int tick = 0; tick < 40 && game.getTurn() == 0; tick++) advance(app, 1);
+                assertEquals(1, game.getTurn());
+                BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+                for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
+                assertFalse("Battle must hand off to its settled report", cities.isBattleActive());
+
+                GameState.PropagandaEvent mission = game.getLastTurnPropagandaEvents().stream()
+                        .filter(event -> event.attackerPlayerId == 0).findFirst().orElseThrow();
+                assertEquals(constrained ? 0 : 17, mission.transferredMillions);
+                capture(app, constrained ? "source-propaganda-zero-footer.png" : "source-propaganda-gain-footer.png");
+                String summary = (String) field("cachedMessageText").get(app);
+                String report = constrained ? "You lost 12.000.000 citizens from propaganda"
+                        : "You gained 17.000.000 citizens from propaganda";
+                assertTrue(summary, summary.startsWith(report + "\nYou GAINED $ 56.000.000 from resources"));
+                assertFalse(summary, summary.contains("Propaganda had no effect"));
+            });
+        }
+    }
+
+    @Test public void defenseInterceptionPreservesTheOriginalBattleReport() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            // Source SetupMenu Easy seed 189, with the same five legal turns.
+            GameSetup setup = new GameSetup(189L);
+            setup.setDifficulty(0);
+            for (int leader = 3; leader >= 0; leader--) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState game = new GameState(setup);
+            game.selectAction(GameState.Action.PRODUCTION);
+            assertTrue(game.configureProductionSlider("planes", 30));
+            assertTrue(game.configureProductionSlider("warhead", 30));
+            assertTrue(game.configureProductionSlider("defense", 40));
+            assertTrue(game.acceptSelectedAction());
+            queueResources(game);
+            game.confirmTurn();
+
+            queuePreparation(game, "plane2");
+            queueResources(game);
+            game.confirmTurn();
+            assertEquals("plane2", game.getHuman().getPreparedCarrierName());
+            assertEquals("You GAINED $ 56.000.000 from resources", game.getMessages().get(0));
+
+            queueLaunch(game, 3, 0, "warhead2");
+            queueResources(game);
+            game.confirmTurn();
+            GameState.DiplomacyProposal offer = game.getPendingHumanDiplomacyProposal();
+            assertNotNull(offer);
+            assertEquals(1, offer.proposerId);
+            assertEquals(2, offer.optionIndex);
+            assertTrue(game.respondToDiplomacyProposal(false));
+
+            queuePreparation(game, "plane1");
+            queueDefense(game, "antiAir");
+            game.confirmTurn();
+            assertEquals("plane1", game.getHuman().getPreparedCarrierName());
+
+            queueLaunch(game, 1, 1, "warhead1");
+            queueDefense(game, "antiRocket");
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            advance(app, 11);
+            tap(app, (Rectangle) field("confirmButton").get(app));
+            for (int tick = 0; tick < 40 && game.getTurn() == 4; tick++) advance(app, 1);
+            assertEquals(5, game.getTurn());
+            assertTrue(game.getLastTurnCombatEvents().stream().anyMatch(event ->
+                    event.type == GameState.CombatEventType.STRIKE_INTERCEPTED
+                            && event.attackerPlayerId == 3 && event.defenderPlayerId == 0));
+            assertEquals(0.39067642451607565, game.createPresentationRandomCopy().nextDouble(), 0d);
+
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
+            assertFalse("Private playback must hand off", cities.isBattleActive());
+            capture(app, "source-prepared-defense-result-footer.png");
+            String history = (String) field("cachedMessageText").get(app);
+            assertTrue(history, history.startsWith("You KILLED 10.000.000 citizens in battle."));
+            assertFalse(history, history.contains("intercepted") || history.contains("defense"));
+        });
+    }
+
+    private static void queueResources(GameState game) {
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+    }
+
+    private static void queuePreparation(GameState game, String weapon) {
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedCarrier(weapon));
+        assertTrue(game.acceptSelectedAction());
+    }
+
+    private static void queueLaunch(GameState game, int target, int city, String payload) {
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedLaunch(target, city, payload));
+        assertTrue(game.acceptSelectedAction());
+    }
+
+    private static void queueDefense(GameState game, String counter) {
+        game.selectAction(GameState.Action.DEFENSE);
+        assertTrue(game.configureDefense(counter));
+        assertTrue(game.acceptSelectedAction());
+    }
+
+    @Test public void mixedActionFooterShowsPropagandaBeforeSpyInBothSlots() throws Exception {
+        for (boolean propagandaFirst : new boolean[]{false, true}) {
+            SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+                GameSetup setup = new GameSetup(129L);
+                setup.setDifficulty(0);
+                for (int leader = 0; leader < 4; leader++) {
+                    assertTrue(setup.toggleOpponent(leader));
+                }
+                GameState game = new GameState(setup);
+                SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+                if (propagandaFirst) queueMixedReportPropaganda(app);
+                game.selectAction(GameState.Action.ATTACK);
+                assertTrue(game.configureAttack(1, 4, "spy1"));
+                assertTrue(game.selectSpyBuilding("factory"));
+                assertTrue(game.acceptSelectedAction());
+                if (!propagandaFirst) queueMixedReportPropaganda(app);
+                assertEquals(propagandaFirst ? GameState.Action.PROPAGANDA : GameState.Action.ATTACK,
+                        game.getQueuedAction(0));
+
+                advance(app, 11);
+                tap(app, (Rectangle) field("confirmButton").get(app));
+                for (int tick = 0; tick < 40 && game.getTurn() == 0; tick++) advance(app, 1);
+                assertEquals(1, game.getTurn());
+                BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+                for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
+                assertFalse("Private playback must hand off to the footer", cities.isBattleActive());
+
+                capture(app, propagandaFirst ? "source-mixed-footer-propaganda-first.png"
+                        : "source-mixed-footer-spy-first.png");
+                String history = (String) field("cachedMessageText").get(app);
+                assertTrue(history, history.startsWith("You gained 12.000.000 citizens from propaganda"));
+                int spyLine = history.indexOf("YOUR SPY STOLE");
+                assertTrue(history, spyLine > 0 && history.indexOf("$8.000.000") > spyLine);
+                assertEquals(88, game.getHuman().moneyMillions);
+                assertEquals(510, game.getHuman().populationMillions);
+                assertEquals(0.40503046871963455, game.createPresentationRandomCopy().nextDouble(), 0d);
+            });
+        }
+    }
+
+    private static void queueMixedReportPropaganda(WorldDominationGame app) throws Exception {
+        navigation(app, GameState.Action.PROPAGANDA);
+        city(app, 1, 4);
+        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
     }
 
     private static byte[] readInstructionStrip(WorldDominationGame app) throws Exception {

@@ -11,6 +11,7 @@ public final class SourceActionMenuState {
     private boolean weaponChosen, cityChosen, leaderChosen, optionChosen, cancelling;
     private boolean pendingError;
     private boolean economyWarning;
+    private boolean spyReadinessWarning;
     private boolean mapCancelAttached;
     private String equipment;
     private int shipStrikeCount;
@@ -26,6 +27,11 @@ public final class SourceActionMenuState {
     }
 
     public void reset() {
+        spyReadinessWarning = false;
+        resetDraft();
+    }
+
+    private void resetDraft() {
         action = null;
         weaponChosen = cityChosen = leaderChosen = optionChosen = cancelling = false;
         equipment = payload = error = key = null;
@@ -37,7 +43,7 @@ public final class SourceActionMenuState {
     }
 
     public void begin(GameState game) {
-        reset();
+        resetDraft();
         action = game.getSelectedAction();
         if (supports(action)) game.clearBattlefieldCitySelection();
         refresh(game);
@@ -71,7 +77,10 @@ public final class SourceActionMenuState {
 
     public String getKey() { return key; }
     public int getRevision() { return revision; }
-    public String getError() { return error; }
+    public String getError() { return showsSpyReadinessWarning() ? "spy" : error; }
+    public boolean showsSpyReadinessWarning() {
+        return action == GameState.Action.ATTACK && spyReadinessWarning;
+    }
     public boolean hasPendingError() { return pendingError; }
     public boolean hasLeader() { return leaderChosen; }
     public boolean hasOption() { return optionChosen; }
@@ -88,20 +97,25 @@ public final class SourceActionMenuState {
         return game.isPreparedAttackEquipmentChoice(name) ? GameState.Action.PREPARED_ATTACK : null;
     }
 
+    /** The source records the warning even when this menu cannot select the spy. */
+    public void recordSpyReadinessWarning(GameState game, String name) {
+        GameState.WeaponState stock = game.getHuman().getWeapons().get(name);
+        if (stock != null && "spy".equals(stock.definition.type) && stock.inStock > 0
+                && game.getSpyReadiness() < stock.definition.level * 25) {
+            spyReadinessWarning = true;
+        }
+    }
+
     public boolean chooseEquipment(GameState game, String name) {
-        WeaponCatalog.Definition weapon = WeaponCatalog.byName(name);
-        if (weapon == null || game.getSelectedAction() != action || cancelling) return false;
+        if (WeaponCatalog.byName(name) == null) return false;
+        recordSpyReadinessWarning(game, name);
+        if (game.getSelectedAction() != action || !supports(action) || cancelling) return false;
         cityChosen = false;
         game.clearBattlefieldCitySelection();
         if (availableStock(game, name) <= 0) { refresh(game); return false; }
         boolean selected = false;
         if (action == GameState.Action.ATTACK) {
             selected = game.previewAttackWeapon(name);
-            if (!selected && "spy".equals(weapon.type)) {
-                GameState.WeaponState stock = game.getHuman().getWeapons().get(name);
-                if (stock != null && stock.active && stock.inStock > 0
-                        && game.getSpyReadiness() < weapon.level * 25) error = "spy";
-            }
         } else if (action == GameState.Action.DEFENSE) {
             selected = game.configureDefense(name);
             // The authored Defense frames retain the Cancel clip even after deselecting stock.
@@ -150,7 +164,7 @@ public final class SourceActionMenuState {
     }
 
     public boolean chooseCity(GameState game, int player, int city) {
-        if (cancelling || error != null || player <= 0 || player >= 5 || city < 0 || city >= 5)
+        if (cancelling || getError() != null || player <= 0 || player >= 5 || city < 0 || city >= 5)
             return false;
         boolean selected = false;
         if (action == GameState.Action.ATTACK && weaponChosen) {
@@ -201,7 +215,7 @@ public final class SourceActionMenuState {
     }
 
     public boolean isAcceptVisible() {
-        if (error != null) return false;
+        if (getError() != null) return false;
         if (cancelling) return true;
         if (action == GameState.Action.SKIP || action == GameState.Action.MASS_MEDIA) return true;
         if (action == GameState.Action.DIPLOMACY) return leaderChosen && optionChosen;
@@ -231,7 +245,7 @@ public final class SourceActionMenuState {
 
     private boolean hasMapFooterCallbacks(GameState game) {
         // The source ship target-selection frame has no authored controls, even with queued strikes.
-        return action != null && action == game.getSelectedAction() && error == null
+        return action != null && action == game.getSelectedAction() && getError() == null
                 && !"preAttack4-ship".equals(key);
     }
 
@@ -281,12 +295,15 @@ public final class SourceActionMenuState {
 
     public void dismissError(GameState game) {
         if (economyWarning) { clearEconomyWarning(); return; }
+        if (!pendingError && game.getSelectedAction() == GameState.Action.ATTACK)
+            spyReadinessWarning = false;
         error = null; pendingError = false; refresh(game);
     }
 
     private void refresh(GameState game) {
         shipStrikeCount = game.getSelectedShipStrikeCount();
-        if (error != null) key = "spy".equals(error) ? "spy_error" : "diplomacy_error";
+        if (showsSpyReadinessWarning()) key = "spy_error";
+        else if (error != null) key = "diplomacy_error";
         else if (cancelling) key = "preCancel";
         else if (action == GameState.Action.SKIP) key = "skip_action";
         else if (action == GameState.Action.MASS_MEDIA) key = "religion-" + game.getHuman().getReligionCode();

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import copy
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -89,6 +90,11 @@ class NativeGroupTests(unittest.TestCase):
                 if evidence == "beta-ui-evidence":
                     for selected, required in (
                             (groups.ACTION_MENUS, groups.ACTION_MENUS_EVIDENCE),
+                            (groups.SPY_REPORT, groups.SPY_REPORT_EVIDENCE),
+                            (groups.PROPAGANDA_REPORT, groups.PROPAGANDA_REPORT_EVIDENCE),
+                            (groups.CARRIER_REPORT, groups.CARRIER_REPORT_EVIDENCE),
+                            (groups.MIXED_ACTION_REPORT, groups.MIXED_ACTION_REPORT_EVIDENCE),
+                            (groups.DIPLOMACY_RESULTS, groups.DIPLOMACY_RESULTS_EVIDENCE),
                             (groups.ACTION_MENUS, groups.PREPARED_SHIP_TUBE_EVIDENCE),
                             (groups.STOCK_CONTROLS, groups.PREPARED_STOCK_EVIDENCE),
                             (groups.LEGAL_TERMINAL, groups.LEGAL_TERMINAL_EVIDENCE),
@@ -112,6 +118,7 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.EQUIPMENT_CARDS, groups.EQUIPMENT_CARDS_EVIDENCE),
                             (groups.SCORE_PANEL, groups.SCORE_PANEL_EVIDENCE),
                             (groups.MASS_MEDIA_FIELDS, groups.MASS_MEDIA_FIELDS_EVIDENCE),
+                            (groups.PRODUCTION_REPORT, groups.PRODUCTION_REPORT_EVIDENCE),
                             (groups.PHONE_TOOLBAR_AUDIO, groups.PHONE_TOOLBAR_AUDIO_EVIDENCE),
                             (groups.MESSAGE_WHOLE_LINES, groups.MESSAGE_WHOLE_LINES_EVIDENCE),
                             (groups.PHONE_PANELS, groups.PHONE_PANELS_EVIDENCE),
@@ -119,15 +126,28 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.RESOURCE_MODAL_CONTEXT,
                              groups.RESOURCE_MODAL_CONTEXT_EVIDENCE),
                             (groups.TECHNOLOGY_FIELDS, groups.TECHNOLOGY_FIELDS_EVIDENCE),
+                            (groups.BIOLOGICAL_PLAYBACK,
+                             groups.CONTAMINATION_REPORT_EVIDENCE),
+                            (groups.CONTROL_HAZARDS, groups.CONTROL_HAZARDS_EVIDENCE),
                             (groups.ENDGAME_FAILURE, groups.ENDGAME_FAILURE_EVIDENCE),
+                            (groups.PROPAGANDA_CITIES, groups.PROPAGANDA_CITY_EVIDENCE),
                             (groups.RIVAL_CEASEFIRE, groups.RIVAL_CEASEFIRE_EVIDENCE)):
                         if selected in group["classes"]:
                             for name in required:
                                 (folder / name).write_bytes(PNG)
 
     def test_manifest_is_exact_closed_inventory_and_both_groups_make_beta(self):
-        self.assertEqual(125, len(self.manifest["requiredClasses"]))
-        self.assertEqual(213, len(self.manifest["expectedCases"]))
+        self.assertEqual(127, len(self.manifest["requiredClasses"]))
+        java_root = Path(__file__).resolve().parents[2] / "app/src/androidTest/java"
+        test_declaration = re.compile(
+            r"@Test\b(?:\s*\([^)]*\))?\s*(?:@\w+(?:\([^)]*\))?\s*)*"
+            r"(?:public\s+)?void\s+(\w+)\s*\(")
+        source_cases = set()
+        for name in self.manifest["requiredClasses"]:
+            source = java_root.joinpath(*name.split(".")).with_suffix(".java")
+            source_cases.update((name, method) for method in
+                                test_declaration.findall(source.read_text(encoding="utf-8")))
+        self.assertEqual(source_cases, {tuple(case) for case in self.manifest["expectedCases"]})
         self.assertEqual({"a", "b"}, {g["id"] for g in self.manifest["groups"]})
         self.assertEqual({"beta-ui-evidence", "propaganda-evidence"},
                          {e for g in self.manifest["groups"] for e in g["evidence"]})
@@ -140,7 +160,9 @@ class NativeGroupTests(unittest.TestCase):
         name = groups.MESSAGE_WHOLE_LINES
         self.assertIn(name, groups.group_by_id(self.manifest, "a")["classes"])
         self.assertEqual({"completeRowsMatchIndependentVisibleTextAtBothSizes",
-                          "liveWorldRetainsFullHistoryAndReachableLastRow"},
+                          "liveWorldRetainsFullHistoryAndReachableLastRow",
+                          "researchAndIncomeAppearInTheOriginalFooterOrder",
+                          "quickConfirmShowsTurnResultsWhileWelcomeWouldStillBeActive"},
                          {method for selected, method in self.manifest["expectedCases"]
                           if selected == name})
         self.fixture()
@@ -271,6 +293,31 @@ class NativeGroupTests(unittest.TestCase):
                 groups.verify_artifacts(self.manifest, self.root)
             image.write_bytes(PNG)
 
+    def test_incoming_contamination_requires_source_footer_evidence(self):
+        name = groups.BIOLOGICAL_PLAYBACK
+        self.assertIn(name, groups.group_by_id(self.manifest, "b")["classes"])
+        self.assertIn([name, "incomingContaminationKeepsTheLockAndOriginalFooter"],
+                      self.manifest["expectedCases"])
+        self.fixture()
+        folder = self.root / "android-native-b-results/reports/androidTests/beta-ui-evidence"
+        (folder / "source-incoming-contamination-footer.png").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing required contamination report screenshots"):
+            groups.verify_artifacts(self.manifest, self.root)
+
+    def test_control_hazards_require_both_cases_and_renders(self):
+        name = groups.CONTROL_HAZARDS
+        self.assertIn(name, groups.group_by_id(self.manifest, "b")["classes"])
+        self.assertEqual(2, sum(pair[0] == name for pair in self.manifest["expectedCases"]))
+        self.fixture()
+        folder = self.root / "android-native-b-results/reports/androidTests/beta-ui-evidence"
+        for filename in groups.CONTROL_HAZARDS_EVIDENCE:
+            image = folder / filename
+            image.unlink()
+            with self.subTest(image=filename), self.assertRaisesRegex(
+                    ValueError, "Missing required control hazard screenshots"):
+                groups.verify_artifacts(self.manifest, self.root)
+            image.write_bytes(PNG)
+
     def test_biological_idle_handoff_case_is_required(self):
         name = "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest"
         method = "legalSubmarineIdleAndNextConfirmKeepCanonicalCloudsAbsent"
@@ -343,9 +390,10 @@ class NativeGroupTests(unittest.TestCase):
     def test_downloaded_groups_require_exact_junit_sets_and_valid_png_headers(self):
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(125, sum(row["classes"] for row in result.values()))
-        self.assertEqual(213, sum(row["executed"] for row in result.values()))
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(127, sum(row["classes"] for row in result.values()))
+        self.assertEqual(len(self.manifest["expectedCases"]),
+                         sum(row["executed"] for row in result.values()))
+        self.assertEqual(267, sum(row["requiredPngs"] for row in result.values()))
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
         self.fixture()
@@ -392,16 +440,19 @@ class NativeGroupTests(unittest.TestCase):
                 groups.verify_artifacts(self.manifest, self.root)
             image.write_bytes(PNG)
 
-    def test_missing_zero_budget_action_menu_capture_is_rejected(self):
+    def test_missing_source_action_menu_capture_is_rejected(self):
         self.fixture()
         group = next(g for g in self.manifest["groups"]
                      if groups.ACTION_MENUS in g["classes"])
         folder = (self.root / ("android-native-" + group["id"] + "-results")
                   / "reports/androidTests/beta-ui-evidence")
-        missing = folder / "source-diplomacy-zero-budget.png"
-        missing.unlink()
-        with self.assertRaisesRegex(ValueError, "Missing required action menu zero budget screenshots"):
-            groups.verify_artifacts(self.manifest, self.root)
+        for name in ("source-diplomacy-zero-budget.png", "source-spy-warning-text.png"):
+            image = folder / name
+            image.unlink()
+            with self.subTest(image=name), self.assertRaisesRegex(
+                    ValueError, "Missing required source action menus screenshots"):
+                groups.verify_artifacts(self.manifest, self.root)
+            image.write_bytes(PNG)
 
     def test_missing_prepared_ship_tube_reselection_capture_is_rejected(self):
         self.fixture()
@@ -538,7 +589,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(267, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

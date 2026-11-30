@@ -79,6 +79,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     public static final int PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID = 4456;
     /** Leaf of the original rival badge's active frame (3196 -> 3195 -> 3194). */
     public static final int RIVAL_CONTAMINATION_BADGE_SHAPE_ID = 3194;
+    public static final int CONTROL_HAZARD_SHAPE_ID = 4484;
+    public static final String CONTROL_HAZARD_TIMELINE = "control_hazard";
     private static final int[] DIPLOMACY_PORTRAIT_CORNERS = {3900, 3897, 3906, 3903};
     private static final int[] RIVAL_COLOR_STRIPS = {3060, 3062, 3066, 3068, 3058};
     static final int RIVAL_REGARD_MASK = 3104;
@@ -442,6 +444,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             earlyShapeIds.add(RIVAL_CEASEFIRE_BADGE_SHAPE_ID);
             earlyShapeIds.add(PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
             earlyShapeIds.add(RIVAL_CONTAMINATION_BADGE_SHAPE_ID);
+            earlyShapeIds.add(CONTROL_HAZARD_SHAPE_ID);
             earlyShapeIds.removeAll(loadedPortraitIds);
             earlyUiPacker = new PixmapPacker(1024, 1024,
                     Pixmap.Format.RGBA8888, 2, true);
@@ -801,6 +804,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                 loadTimelineBySymbolId(scene, LEADER_PORTRAITS_SYMBOL_ID));
         result.put(DEFEATED_LEADER_PORTRAITS_TIMELINE,
                 loadTimelineBySymbolId(scene, DEFEATED_LEADER_PORTRAITS_SYMBOL_ID));
+        result.put(CONTROL_HAZARD_TIMELINE, loadTimelineBySymbolId(scene, 4486));
         result.put(HIDDEN_ORCA_TIMELINE, loadTimelineBySymbolId(scene, 5765));
         result.put(HIDDEN_NESSY_TIMELINE, loadTimelineBySymbolId(scene, 5720));
         return result;

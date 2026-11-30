@@ -292,13 +292,18 @@ public final class GameState {
         public final int artworkFrame;
         public final boolean bioloaded;
         public final boolean bioloadInBattle;
+        public final int propagandaGainMillions;
+        public final boolean propagandaExcluded;
 
         private BattleCitySnapshot(int populationMillions, int artworkFrame,
-                                   boolean bioloaded, boolean bioloadInBattle) {
+                                   boolean bioloaded, boolean bioloadInBattle,
+                                   int propagandaGainMillions, boolean propagandaExcluded) {
             this.populationMillions = populationMillions;
             this.artworkFrame = artworkFrame;
             this.bioloaded = bioloaded;
             this.bioloadInBattle = bioloadInBattle;
+            this.propagandaGainMillions = propagandaGainMillions;
+            this.propagandaExcluded = propagandaExcluded;
         }
     }
 
@@ -344,6 +349,7 @@ public final class GameState {
         private final Set<Action> bioloadedActions = new LinkedHashSet<>();
         private String preparedCarrierName;
         private int preparedLaunchSlot = -1;
+        private boolean expiredShipPreparation;
         private boolean bioloaded;
         private int turnBattleCasualties;
         private int turnBattleKills;
@@ -541,6 +547,11 @@ public final class GameState {
             return preparedCarrierName;
         }
 
+        /** Model.getTarget can still see the ship type after an unlaunched preparation expires. */
+        public boolean hasExpiredShipPreparation() {
+            return expiredShipPreparation;
+        }
+
         public boolean isBioloaded() {
             return bioloaded;
         }
@@ -708,14 +719,9 @@ public final class GameState {
         }
     }
 
-    private static final class PlayerMessage {
-        final int playerId;
-        final String text;
-
-        PlayerMessage(int playerId, String text) {
-            this.playerId = playerId;
-            this.text = text;
-        }
+    private static final class ProductionResult {
+        final Map<String, Integer> purchases = new LinkedHashMap<>();
+        long refundMillions;
     }
 
     private static final class SpyOutcome {
@@ -964,7 +970,7 @@ public final class GameState {
                 ? ((ReferenceRandom) random).copy() : null;
     }
 
-    private GameState(DataInput input) throws IOException {
+    private GameState(DataInput input, boolean hasExpiredShipState) throws IOException {
         difficulty = readCheckpointInt(input, 0, 2, "difficulty");
         opponentTurnsEnabled = input.readBoolean();
         initialPlayerCount = readCheckpointInt(input, 2, players.length, "nation count");
@@ -978,7 +984,7 @@ public final class GameState {
         hiddenCommands.restore(flags, scoreCorrupt);
         boolean hasLivingOpponent = false;
         for (int playerId = 0; playerId < players.length; playerId++) {
-            players[playerId] = readCheckpointPlayer(input, playerId);
+            players[playerId] = readCheckpointPlayer(input, playerId, hasExpiredShipState);
             hasLivingOpponent |= playerId != 0 && players[playerId].alive;
         }
         if (!getHuman().alive || !hasLivingOpponent) {
@@ -1032,7 +1038,12 @@ public final class GameState {
 
     /** Reconstructs a new match directly from a validated save payload. */
     public static GameState readCheckpoint(DataInput input) throws IOException {
-        return new GameState(input);
+        return readCheckpoint(input, true);
+    }
+
+    /** Version-one payloads did not record expired ship preparation. */
+    public static GameState readCheckpoint(DataInput input, boolean hasExpiredShipState) throws IOException {
+        return new GameState(input, hasExpiredShipState);
     }
 
     private static void writeCheckpointPlayer(DataOutput output, PlayerState player)
@@ -1090,9 +1101,11 @@ public final class GameState {
         output.writeInt(player.turnBattleCasualties);
         output.writeInt(player.turnBattleKills);
         output.writeInt(player.turnResourcesGained);
+        output.writeBoolean(player.expiredShipPreparation);
     }
 
-    private PlayerState readCheckpointPlayer(DataInput input, int playerId) throws IOException {
+    private PlayerState readCheckpointPlayer(DataInput input, int playerId, boolean hasExpiredShipState)
+            throws IOException {
         int leaderId = readCheckpointInt(input, -1, GameSetup.leaders().size() - 1, "leader");
         String religionCode = input.readUTF();
         if (!Arrays.asList("bhu", "chr", "com", "jew", "mus").contains(religionCode)) {
@@ -1178,6 +1191,10 @@ public final class GameState {
         player.turnBattleCasualties = input.readInt();
         player.turnBattleKills = input.readInt();
         player.turnResourcesGained = input.readInt();
+        player.expiredShipPreparation = hasExpiredShipState && input.readBoolean();
+        if (player.expiredShipPreparation && player.preparedCarrierName != null) {
+            throw new IOException("A ready carrier cannot also have an expired ship preparation");
+        }
         return player;
     }
 
@@ -2218,21 +2235,20 @@ public final class GameState {
     }
 
     /** Settles a committed proposal whose budget was checked before combat. */
-    private boolean submitResolvedDiplomacyProposal(int proposerPlayerId,
-                                                     int targetPlayerId,
-                                                     int optionIndex) {
-        validateDiplomacyOption(optionIndex);
+    private void resolveDiplomacy(ActionOrder order) {
+        int proposerPlayerId = order.playerId;
+        int targetPlayerId = order.targetPlayerId;
+        validateDiplomacyOption(order.diplomacyOption);
         if (proposerPlayerId == targetPlayerId || proposerPlayerId < 0
                 || proposerPlayerId >= players.length || targetPlayerId < 0
                 || targetPlayerId >= players.length) {
-            return false;
+            return;
         }
         PlayerState proposer = players[proposerPlayerId];
         PlayerState target = players[targetPlayerId];
         // Settle the committed record even if this battle eliminated either
         // nation or an earlier answer established a ceasefire.
-        recordDiplomacyProposal(proposer, target, optionIndex);
-        return true;
+        recordDiplomacyProposal(proposer, target, order.diplomacyOption);
     }
 
     private void recordDiplomacyProposal(PlayerState proposer, PlayerState target,
@@ -3279,10 +3295,6 @@ public final class GameState {
         player.shortMessages.add(message);
     }
 
-    private void addMessage(int playerId, String message) {
-        addMessage(playerById(playerId), message);
-    }
-
     /** Returns the combat outcomes from the most recently resolved turn. */
     public List<CombatEvent> getLastTurnCombatEvents() {
         return Collections.unmodifiableList(lastTurnCombatEvents);
@@ -3549,8 +3561,8 @@ public final class GameState {
         ActionOrder[] carrierPreparations = new ActionOrder[players.length];
         List<BiologicalEffect> biologicalEffects = new ArrayList<>();
         TurnPopulationChanges populationChanges = new TurnPopulationChanges();
-        List<PlayerMessage> spyResultMessages = new ArrayList<>();
         List<SpyOutcome> spyOutcomes = new ArrayList<>();
+        Map<Integer, Set<String>> newlyInvented = new LinkedHashMap<>();
         for (ActionOrder order : turnOrders) {
             if (order.action == Action.DEFENSE) {
                 resolveDefense(order, resolvedDefenses);
@@ -3581,21 +3593,13 @@ public final class GameState {
         }
         // turnResults expires old ready carriers even when defeat later
         // prevents updatePlayerVars_2 from settling this turn's preparations.
-        List<PlayerMessage> expiredPreparationMessages = new ArrayList<>();
-        expirePreparedAttacks(turnOrders, expiredPreparationMessages);
+        expirePreparedAttacks();
         // The source calculates strike casualties and their immediate score
         // draws during turnResults, then creates the battle script and consumes
         // its 15 presentation timer values before later result scoring.
         consumeSourceBattleTimerDraws();
-        // Battle.createBattleScriptVars replays spy results in reverse order.
-        // Build every theft first; only then clamp transfers to live balances.
-        for (int index = spyOutcomes.size() - 1; index >= 0; index--) {
-            applySpyOutcome(spyOutcomes.get(index), spyResultMessages);
-        }
-        // Battle.createBattleScriptVars builds its result list in action order,
-        // then replays that list backwards. Its score/event order is therefore
-        // propaganda, religion (Mass Media), resources. These calls consume the
-        // same random stream as later production and research.
+        // Battle.createBattleScriptVars walks the sorted result list backwards:
+        // propaganda, battle (including spy theft), religion, then resources.
         for (int playerIndex = players.length - 1; playerIndex >= 0; playerIndex--) {
             PlayerState actor = players[playerIndex];
             if (!actor.alive) {
@@ -3608,6 +3612,10 @@ public final class GameState {
                     resolvePropaganda(order, populationChanges, 0);
                 }
             }
+        }
+        // Roll every theft before settlement, then transfer and report in source order.
+        for (int index = spyOutcomes.size() - 1; index >= 0; index--) {
+            applySpyOutcome(spyOutcomes.get(index), newlyInvented);
         }
         for (int playerIndex = players.length - 1; playerIndex >= 0; playerIndex--) {
             PlayerState actor = players[playerIndex];
@@ -3640,7 +3648,9 @@ public final class GameState {
                 CityState city = players[playerId].getCity(cityIndex);
                 lastTurnBattleCities[playerId * 5 + cityIndex] =
                         new BattleCitySnapshot(city.populationMillions, city.getArtworkFrame(),
-                                city.bioloaded, city.bioloadInBattle);
+                                city.bioloaded, city.bioloadInBattle,
+                                populationChanges.propagandaGainFor(city),
+                                populationChanges.isPropagandaExcluded(city));
             }
         }
         hasLastTurnBattleCities = true;
@@ -3694,7 +3704,7 @@ public final class GameState {
                     PlayerState defender = playerById(order.targetPlayerId);
                     applyPropagandaHostilityEffects(actor, defender);
                 } else if (order.action == Action.RESEARCH) {
-                    resolveResearch(order, settledResearch);
+                    resolveResearch(order, settledResearch, newlyInvented);
                 } else if (order.action == Action.DIPLOMACY) {
                     resolveDiplomacy(order);
                 }
@@ -3716,12 +3726,16 @@ public final class GameState {
         for (int playerIndex = 0; humanSurvivedBattle
                 && playerIndex < players.length; playerIndex++) {
             PlayerState actor = players[playerIndex];
+            ProductionResult production = null;
             for (ActionOrder order : turnOrders) {
                 if (order.playerId != actor.id) {
                     continue;
                 }
                 if (order.action == Action.PRODUCTION) {
-                    resolveProduction(order);
+                    if (production == null) {
+                        production = new ProductionResult();
+                    }
+                    resolveProduction(order, production);
                 } else if (order.action != Action.RESOURCES
                         && order.action != Action.MASS_MEDIA
                         && order.action != Action.ATTACK
@@ -3735,16 +3749,14 @@ public final class GameState {
                             + order.action);
                 }
             }
+            if (production != null) {
+                appendProductionMessages(actor, production);
+            }
         }
         // Sub_presenter.turnResults clears both answered arrays even when the
         // human died and updatePlayerVars_2 did not run.
         acceptedHumanDiplomacy.clear();
         rejectedHumanDiplomacy.clear();
-        if (humanSurvivedBattle) {
-            for (PlayerMessage message : expiredPreparationMessages) {
-                addMessage(message.playerId, message.text);
-            }
-        }
         for (PlayerState player : players) {
             player.religion = Math.min(100, Math.max(0, player.religion));
             // resetPlayersForNewturn is reached only after a surviving human's
@@ -3758,7 +3770,10 @@ public final class GameState {
             tickCeasefires();
         }
         refreshMatchStatus();
-        appendTurnSummaryMessages();
+        // Presenter.updatePlayerVars_1 skips the later summaries on human defeat.
+        if (humanSurvivedBattle) {
+            appendTurnSummaryMessages(newlyInvented);
+        }
         for (PlayerState player : players) {
             // Presenter.updatePlayerVars_4 clears this comparison value after
             // all turn results have been applied. Keep the attacker itself.
@@ -3771,10 +3786,6 @@ public final class GameState {
         }
         collectActionBuildingEvents(turnOrders);
         turn++;
-        addMessage(getHuman(), "Turn " + turn + " complete.");
-        for (PlayerMessage message : spyResultMessages) {
-            addMessage(message.playerId, message.text);
-        }
         queuedActions.clear();
         invalidateResearchChoices();
         cancelSelection();
@@ -3804,8 +3815,21 @@ public final class GameState {
     }
 
     /** Adds the per-player economy and battle summaries built by Presenter.updatePlayerVars_4. */
-    private void appendTurnSummaryMessages() {
+    private void appendTurnSummaryMessages(Map<Integer, Set<String>> newlyInvented) {
+        List<TechnologyCatalog.Definition> catalog = TechnologyCatalog.all();
         for (PlayerState player : players) {
+            Set<String> inventions = newlyInvented.get(player.id);
+            if (inventions != null) {
+                // TechTree.shortMSG scans the original technology array in descending key order.
+                List<String> labels = new ArrayList<>(inventions.size());
+                for (int index = catalog.size() - 1; index >= 0; index--) {
+                    TechnologyCatalog.Definition technology = catalog.get(index);
+                    if (inventions.contains(technology.name)) {
+                        labels.add(technology.prettyName);
+                    }
+                }
+                addMessage(player, "Technologies invented: " + String.join(", ", labels));
+            }
             if (player.turnBattleCasualties > 0) {
                 addMessage(player, "You LOST " + player.turnBattleCasualties
                         + ".000.000 citizens in battle.");
@@ -3819,19 +3843,6 @@ public final class GameState {
                         + ".000.000 from resources");
             }
         }
-    }
-
-    private void resolveDiplomacy(ActionOrder order) {
-        PlayerState proposer = playerById(order.playerId);
-        if (!submitResolvedDiplomacyProposal(proposer.id, order.targetPlayerId,
-                order.diplomacyOption)) {
-            addMessage(proposer, "Diplomacy proposal could not be sent.");
-            return;
-        }
-        String type = order.diplomacyOption < 3 ? "offer" : "demand";
-        addMessage(proposer, "Nation " + proposer.id + " sent a diplomacy " + type
-                + " to nation " + order.targetPlayerId
-                + " for " + DIPLOMACY_DURATION[order.diplomacyOption] + " turns.");
     }
 
     void initializeAiTurnMoney() {
@@ -3943,8 +3954,10 @@ public final class GameState {
             proposer.ceasefireTurns[target.id] = duration;
             target.ceasefireAtZero[proposerId] = false;
             proposer.ceasefireAtZero[target.id] = false;
-            addMessage(target, "Nation " + target.id + " accepted diplomacy with nation "
-                    + proposer.id + ".");
+            // Presenter.updatePlayerVars_2 appends the answer to the proposer.
+            addMessage(proposer, optionIndex < 3 ? "Diplomacy was accepted."
+                    : "Diplomacy was accepted. $ " + amount
+                            + ".000.000 was added to you bank account.");
         } else {
             target.regardToward[proposerId] -= DIPLOMACY_BONUS;
             proposer.regardToward[target.id] -= DIPLOMACY_BONUS;
@@ -3954,8 +3967,7 @@ public final class GameState {
                     proposer.turnMoneyMillions += amount;
                 }
             }
-            addMessage(target, "Nation " + target.id + " rejected diplomacy with nation "
-                    + proposer.id + ".");
+            addMessage(proposer, "Diplomacy was rejected.");
         }
     }
 
@@ -4161,9 +4173,9 @@ public final class GameState {
         addToHighscore(player, 6, gain);
     }
 
-    private void resolveResearch(ActionOrder order, Set<String> settledResearch) {
+    private void resolveResearch(ActionOrder order, Set<String> settledResearch,
+                                 Map<Integer, Set<String>> newlyInvented) {
         PlayerState researcher = playerById(order.playerId);
-        List<String> invented = new ArrayList<>();
         for (String technologyName : order.technologies) {
             TechnologyCatalog.Definition technology = TechnologyCatalog.byName(technologyName);
             if (technology == null) {
@@ -4182,7 +4194,10 @@ public final class GameState {
                     && !researcher.hasTechnology(technology.prerequisite))) {
                 continue;
             }
-            researcher.inventedTechnologies.add(technology.name);
+            if (researcher.inventedTechnologies.add(technology.name)) {
+                newlyInvented.computeIfAbsent(researcher.id, id -> new LinkedHashSet<>())
+                        .add(technology.name);
+            }
             if (researcher.id == 0) {
                 invalidateResearchChoices();
             }
@@ -4192,13 +4207,6 @@ public final class GameState {
             }
             researcher.moneyMillions -= technology.costMillions;
             settledResearch.add(technology.name);
-            invented.add(technology.name.toUpperCase(java.util.Locale.US));
-        }
-        if (invented.isEmpty()) {
-            addMessage(researcher, "Nation " + researcher.id + " could not complete research.");
-        } else {
-            addMessage(researcher, "Nation " + researcher.id + " invented technologies: "
-                    + String.join(", ", invented) + ".");
         }
     }
 
@@ -4248,7 +4256,6 @@ public final class GameState {
                     order.actionBuildingFrameName == null
                             ? order.spyBuilding : order.actionBuildingFrameName,
                     attacker.religionCode));
-            addMessage(attacker, "Spy operation completed against nation " + defender.id + ".");
             return;
         }
         if (defender.hasCeasefireWith(attacker.id)) {
@@ -4283,12 +4290,20 @@ public final class GameState {
 
     /** Assigns source action-building frames and the two per-player Flash positions. */
     private void assignActionBuildingSlots(List<ActionOrder> turnOrders) {
+        boolean[] shipPreparation = new boolean[players.length];
+        ActionOrder[] firstInitialVisit = new ActionOrder[players.length];
         for (ActionOrder order : turnOrders) {
             if (order.playerId < 0 || order.playerId >= players.length) {
                 continue;
             }
             WeaponState weapon = playerById(order.playerId).weapons.get(order.weaponName);
             order.actionBuildingFrameName = sourceActionBuildingFrame(order, weapon);
+            boolean blankShipVisit = isShipPreparation(order);
+            if (blankShipVisit) shipPreparation[order.playerId] = true;
+            if (order.actionBuildingFrameName != null && firstInitialVisit[order.playerId] == null
+                    && (blankShipVisit || sourceActionBuildingPriority(order) == 0)) {
+                firstInitialVisit[order.playerId] = order;
+            }
         }
 
         // Presenter.initBattle replaces a duplicate selected spy frame with the
@@ -4311,13 +4326,12 @@ public final class GameState {
         @SuppressWarnings("unchecked")
         Map<String, Integer>[] slotsByPlayer = new Map[players.length];
         int[] nextSlotByPlayer = new int[players.length];
-        // A ready rocket or plane retains its prepared physical building location.
-        // Reserve it before visiting other frames, regardless of their queue order.
+        // The source's fixed-location launch reuses the previous preparation clip.
+        // Reserve it before visiting the companion action's frame.
         for (ActionOrder order : turnOrders) {
             if (order.playerId < 0 || order.playerId >= players.length
                     || order.action != Action.PREPARED_ATTACK || order.prepareCarrier
-                    || !("silo".equals(order.actionBuildingFrameName)
-                    || "airfield".equals(order.actionBuildingFrameName))) continue;
+                    || !usesFixedPreparedLaunchSlot(order.actionBuildingFrameName)) continue;
             PlayerState player = playerById(order.playerId);
             if (!order.weaponName.equals(player.preparedCarrierName)
                     || player.preparedLaunchSlot < 1 || player.preparedLaunchSlot > 2) continue;
@@ -4328,6 +4342,13 @@ public final class GameState {
         for (ActionOrder order : sourceActionBuildingOrder(turnOrders)) {
             if (order.playerId < 0 || order.playerId >= players.length
                     || order.actionBuildingFrameName == null) {
+                continue;
+            }
+            if (shipPreparation[order.playerId]) {
+                // The ship's dummy battle record visits an empty frame in the
+                // init queue. Later visits reuse slot two until the next turn.
+                order.actionBuildingSlot = order == firstInitialVisit[order.playerId]
+                        && !isShipPreparation(order) ? 1 : 2;
                 continue;
             }
             Map<String, Integer> slots = slotsByPlayer[order.playerId];
@@ -4346,6 +4367,10 @@ public final class GameState {
                 order.actionBuildingSlot = slot;
             }
         }
+    }
+
+    private static boolean isShipPreparation(ActionOrder order) {
+        return order.prepareCarrier && "ship".equals(order.actionBuildingFrameName);
     }
 
     private static String sourceActionBuildingFrame(ActionOrder order, WeaponState weapon) {
@@ -4518,17 +4543,19 @@ public final class GameState {
                 // Spy previews come from spawned records after Resources and Media.
                 return isSpyWeapon(order) ? 9 : 0;
             case PREPARED_ATTACK:
-                // Battle appends preparation records before the other last
-                // buildings. Presenter previews that queue in reverse order.
-                return order.prepareCarrier ? 4 : 0;
+                // Submarine preparation emits a dummy battle record, so the
+                // init queue assigns its building before the last queue.
+                return !order.prepareCarrier || "sub".equals(order.actionBuildingFrameName)
+                        ? 0 : 4;
             case PRODUCTION:
             case RESEARCH:
             case DEFENSE:
                 return 3;
             case PROPAGANDA:
-                return 5;
             case DIPLOMACY:
-                return 6;
+                // Both frames share the in-battle queue. Its reverse traversal
+                // restores the original slot order within each nation.
+                return 5;
             case RESOURCES:
                 return 7;
             case MASS_MEDIA:
@@ -4585,7 +4612,6 @@ public final class GameState {
         }
         battleStockUses.add(counter);
         resolvedDefenses.add(order);
-        addMessage(defender, "Nation " + defender.id + " used " + order.weaponName + " defense.");
     }
 
     private void resolvePreparedAttack(ActionOrder order,
@@ -4603,7 +4629,6 @@ public final class GameState {
             }
             battleStockUses.add(carrier);
             carrierPreparations[attacker.id] = order;
-            addMessage(attacker, "Nation " + attacker.id + " prepared " + order.weaponName + ".");
             return;
         }
 
@@ -4649,7 +4674,6 @@ public final class GameState {
                     attacker.id, defender.id, city.index, carrier.definition.name,
                     payload.definition.name, 0, counterName, order.actionBuildingSlot,
                     counterDefense.actionBuildingSlot, -1, order.battleStartNum));
-            addMessage(defender, "Nation " + defender.id + " intercepted the prepared strike.");
             return;
         }
 
@@ -4730,11 +4754,11 @@ public final class GameState {
                     order.shipStrikes.size() - 1 - strikeIndex));
         }
 
-        // Sub_presenter.turnResults builds a second bioHazardDeactivateArray
-        // for every entry in the ship's attack array after it has generated
-        // the strike results. Preserve those source random draws and the
-        // additional deactivation pass before scoring the ship casualties.
-        for (ShipStrike strike : order.shipStrikes) {
+        // Sub_presenter.turnResults enumerates the ship's attack array with
+        // for-in for the second deactivation pass. Flash visits the indexes
+        // backward, so mixed payload levels consume different slices of RNG.
+        for (int index = order.shipStrikes.size() - 1; index >= 0; index--) {
+            ShipStrike strike = order.shipStrikes.get(index);
             if (!strike.payloadName.startsWith("bioload")) {
                 continue;
             }
@@ -4745,6 +4769,7 @@ public final class GameState {
         }
 
         attacker.preparedCarrierName = null;
+        attacker.preparedLaunchSlot = -1;
         for (ShipStrike strike : order.shipStrikes) {
             battleStockUses.add(attacker.weapons.get(strike.payloadName));
         }
@@ -4761,7 +4786,6 @@ public final class GameState {
                         counterName, -1, counterDefense.actionBuildingSlot,
                         result.sourcePlaneIndex, order.battleStartNum,
                         result.payloadName.startsWith("bioload")));
-                addMessage(defender, "Nation " + defender.id + " intercepted one ship payload.");
             } else {
                 casualties = populationChanges.addBattleCasualties(city,
                         result.rolledCasualties);
@@ -4877,14 +4901,15 @@ public final class GameState {
                     weapon.bioloaded = true;
                 }
             }
-            addMessage(target, "Biological agents contaminated nation " + target.id
-                    + " after a bioload strike.");
         }
     }
 
-    /** The source clears last turn's temporary action/weapon contamination before resolving. */
+    /** Sub_presenter.turnResults clears last turn's contamination on active players. */
     private void clearPreviousBiologicalEffects() {
         for (PlayerState player : players) {
+            if (!player.alive) {
+                continue;
+            }
             player.bioloadedActions.clear();
             player.bioloaded = false;
             for (WeaponState weapon : player.weapons.values()) {
@@ -4899,37 +4924,34 @@ public final class GameState {
         }
     }
 
+    private static boolean usesFixedPreparedLaunchSlot(String frame) {
+        return "silo".equals(frame) || "airfield".equals(frame)
+                || "ship".equals(frame) || "space".equals(frame);
+    }
+
     private void publishCarrierPreparations(ActionOrder[] carrierPreparations) {
         for (ActionOrder preparation : carrierPreparations) {
             if (preparation == null) {
                 continue;
             }
             PlayerState player = playerById(preparation.playerId);
-            WeaponState carrier = player.weapons.get(preparation.weaponName);
             player.preparedCarrierName = preparation.weaponName;
-            player.preparedLaunchSlot = ("rocket".equals(carrier.definition.type)
-                    || "plane".equals(carrier.definition.type)) ? preparation.actionBuildingSlot : -1;
+            player.expiredShipPreparation = false;
+            player.preparedLaunchSlot = usesFixedPreparedLaunchSlot(preparation.actionBuildingFrameName)
+                    ? preparation.actionBuildingSlot : -1;
         }
     }
 
-    private void expirePreparedAttacks(List<ActionOrder> turnOrders, List<PlayerMessage> expiredMessages) {
+    private void expirePreparedAttacks() {
         for (PlayerState player : players) {
             if (!player.alive || player.preparedCarrierName == null) {
                 continue;
             }
+            // Sub_presenter.turnResults cancels an unused carrier by changing
+            // its status. A completed launch has already cleared the ready slot.
+            player.expiredShipPreparation = "ship".equals(player.preparedCarrierName);
             player.preparedCarrierName = null;
             player.preparedLaunchSlot = -1;
-            boolean usedPreparedAttackAction = false;
-            for (ActionOrder order : turnOrders) {
-                if (order.playerId == player.id && order.action == Action.PREPARED_ATTACK) {
-                    usedPreparedAttackAction = true;
-                    break;
-                }
-            }
-            if (!usedPreparedAttackAction) {
-                expiredMessages.add(new PlayerMessage(player.id,
-                        "Nation " + player.id + " cancelled its unused prepared strike."));
-            }
         }
     }
 
@@ -4966,8 +4988,8 @@ public final class GameState {
             }
         }
         if (!availableSpyActions.isEmpty()) {
-            // The recovered model chooses a spy objective here; it controls the
-            // mission report while the stolen technologies/stock are resolved below.
+            // Flash records a nonempty objective in _spyArr[1] even when
+            // the mission steals nothing. Preserve its draw before item selection.
             random.nextInt(availableSpyActions.size());
         }
 
@@ -4997,71 +5019,50 @@ public final class GameState {
         outcomes.add(new SpyOutcome(attacker, defender, moneyAmount, stolenWeapons));
     }
 
-    private void applySpyOutcome(SpyOutcome outcome, List<PlayerMessage> resultMessages) {
+    private void applySpyOutcome(SpyOutcome outcome, Map<Integer, Set<String>> newlyInvented) {
         PlayerState attacker = outcome.attacker;
         PlayerState defender = outcome.defender;
         int stolenMoney = (int) Math.min(defender.moneyMillions, outcome.money);
         defender.moneyMillions -= stolenMoney;
         attacker.moneyMillions += stolenMoney;
-        List<String> attackerDetails = new ArrayList<>(outcome.weapons.size());
-        List<String> defenderDetails = new ArrayList<>();
+        StringBuilder attackerDetails = new StringBuilder();
+        StringBuilder defenderDetails = new StringBuilder();
         for (WeaponState targetWeapon : outcome.weapons) {
             WeaponState matchingWeapon = attacker.weapons.get(targetWeapon.definition.name);
-            String prettyName = getTechnologyLabel(targetWeapon.definition.technology);
+            String prettyName = targetWeapon.definition.sourceDisplayName();
             if (matchingWeapon.active) {
                 matchingWeapon.inStock++;
                 if (targetWeapon.inStock > 0) {
                     targetWeapon.inStock--;
                 }
-                attackerDetails.add("WEAPON: " + prettyName);
-                defenderDetails.add("STOLEN: " + prettyName);
+                attackerDetails.append("WEAPON: ").append(prettyName).append(" <br/> ");
+                defenderDetails.append("STOLEN: ").append(prettyName).append(" <br/> ");
             } else {
                 matchingWeapon.active = true;
-                attacker.inventedTechnologies.add(targetWeapon.definition.technology);
+                String technology = targetWeapon.definition.technology;
+                if (attacker.inventedTechnologies.add(technology)) {
+                    newlyInvented.computeIfAbsent(attacker.id, id -> new LinkedHashSet<>())
+                            .add(technology);
+                }
                 if (attacker.id == 0) {
                     invalidateResearchChoices();
                 }
-                attackerDetails.add("TECHNOLOGY: " + prettyName);
+                attackerDetails.append(" TECHNOLOGY: ").append(prettyName).append(" <br/> ");
             }
         }
-        resultMessages.add(new PlayerMessage(attacker.id,
-                formatSpyMissionResult(true, false, stolenMoney,
-                        attackerDetails, defenderDetails)));
-        resultMessages.add(new PlayerMessage(defender.id,
-                formatSpyMissionResult(false, true, stolenMoney,
-                        attackerDetails, defenderDetails)));
+        // doTR_from_battle publishes both messages before later turn summaries.
+        addMessage(attacker, formatSpyMissionResult(true, stolenMoney, attackerDetails));
+        addMessage(defender, formatSpyMissionResult(false, stolenMoney, defenderDetails));
     }
 
-    static String formatSpyMissionResult(boolean attackerIsHuman, boolean defenderIsHuman,
-                                         int stolenMoneyMillions,
-                                         List<String> attackerDetails,
-                                         List<String> defenderDetails) {
-        if (attackerIsHuman) {
-            if (stolenMoneyMillions > 0) {
-                return appendSpyDetails("YOUR SPY STOLE $" + stolenMoneyMillions
-                        + ".000.000", attackerDetails, ", ");
-            }
-            if (!attackerDetails.isEmpty()) {
-                return "YOUR SPY STOLE " + String.join(", ", attackerDetails);
-            }
-            return "YOUR SPY DID NOT STEAL ANYTHING";
+    static String formatSpyMissionResult(boolean sentMission, int stolenMoneyMillions, CharSequence details) {
+        if (stolenMoneyMillions > 0) {
+            String intro = sentMission ? "YOUR SPY STOLE" : "AN ENEMY SPY STOLE";
+            return intro + " <br/> $" + stolenMoneyMillions + ".000.000,<br/> " + details;
         }
-        if (defenderIsHuman) {
-            if (stolenMoneyMillions > 0) {
-                return appendSpyDetails("AN ENEMY SPY STOLE $" + stolenMoneyMillions
-                        + ".000.000", defenderDetails, "; ");
-            }
-            if (!attackerDetails.isEmpty()) {
-                return appendSpyDetails("A ENEMY SPY STOLE", defenderDetails, "; ");
-            }
-            return "AN ENEMY SPY WAS STOPPED";
-        }
-        return null;
-    }
-
-    private static String appendSpyDetails(String message, List<String> details,
-                                           String separator) {
-        return details.isEmpty() ? message : message + separator + String.join(", ", details);
+        // The source still has an objective string when nothing was stolen.
+        String intro = sentMission ? "YOUR SPY STOLE" : "A ENEMY SPY STOLE";
+        return intro + " <br/>" + details;
     }
 
     private static String spyActionCategory(Action action) {
@@ -5139,11 +5140,9 @@ public final class GameState {
         }
         if (transfer > 0) {
             addMessage(attacker, "You gained " + transfer
-                    + ".000.000 citizens from propaganda.");
+                    + ".000.000 citizens from propaganda");
             addMessage(defender, "You lost " + transfer
-                    + ".000.000 citizens from propaganda.");
-        } else {
-            addMessage(attacker, "Propaganda had no effect in the selected city.");
+                    + ".000.000 citizens from propaganda");
         }
     }
 
@@ -5320,7 +5319,6 @@ public final class GameState {
         if (!getHuman().alive) {
             matchStatus = MatchStatus.DEFEAT;
             captureFinalScore();
-            addMessage(getHuman(), "Your nation has been defeated.");
             return;
         }
         for (int playerId = 1; playerId < players.length; playerId++) {
@@ -5330,12 +5328,13 @@ public final class GameState {
         }
         matchStatus = MatchStatus.VICTORY;
         captureFinalScore();
-        addMessage(getHuman(), "Victory. All rival nations have fallen.");
     }
 
     /** Matches Model.killPlayer cleanup without changing prior victims' flag credit. */
     private void eliminatePlayer(PlayerState eliminated) {
-        addMessage(eliminated, "Nation " + eliminated.id + " has been eliminated.");
+        // Player.kill discards this nation's early battle reports. If the
+        // human survived, updatePlayerVars_4 can still append fresh summaries.
+        eliminated.shortMessages.clear();
         for (CityState city : eliminated.cities) {
             city.setPopulationMillions(0);
             city.bioloaded = false;
@@ -5361,7 +5360,7 @@ public final class GameState {
                 getHuman().satellitesUsed, humanCreditedFlags);
     }
 
-    private void resolveProduction(ActionOrder order) {
+    private void resolveProduction(ActionOrder order, ProductionResult result) {
         PlayerState producer = playerById(order.playerId);
         Map<String, Double> amounts = new LinkedHashMap<>();
         if (order.sliderProductionBudgets != null) amounts.putAll(order.sliderProductionBudgets);
@@ -5373,16 +5372,38 @@ public final class GameState {
                 sourceProductionInvestmentOrder(right.getKey())));
         // The Flash's productionInvestmentArr has a fixed display order that
         // differs from weapon group numbers. Turn results preserve that order.
-        long sourceReturned = 0;
         for (Map.Entry<String, Double> investment : investments) {
-            long returned = resolveProductionInvestment(producer, investment.getKey(),
-                    investment.getValue());
-            if (order.sliderProductionBudgets != null) sourceReturned += returned;
-            else if (returned > 0) addMessage(producer, "Money returned from nation "
-                    + producer.id + " production: " + returned + ".000.000");
+            result.refundMillions += resolveProductionInvestment(producer, investment.getKey(),
+                    investment.getValue(), result.purchases);
         }
-        if (order.sliderProductionBudgets != null && sourceReturned > 0)
-            addMessage(producer, "Money returned from production: " + sourceReturned + ".000.000");
+    }
+
+    private void appendProductionMessages(PlayerState producer, ProductionResult result) {
+        if (!result.purchases.isEmpty()) {
+            StringBuilder summary = new StringBuilder("Weapons produced:  <br />");
+            List<WeaponCatalog.Definition> catalog = WeaponCatalog.all();
+            // WeaponStock.boughtMSG scans regular stock backward and appends the counters.
+            for (int index = catalog.size() - 1; index >= 0; index--) {
+                WeaponCatalog.Definition weapon = catalog.get(index);
+                if (weapon.productionGroup != 8) {
+                    appendProductionPurchase(summary, result.purchases, weapon);
+                }
+            }
+            appendProductionPurchase(summary, result.purchases, WeaponCatalog.byName("antiAir"));
+            appendProductionPurchase(summary, result.purchases, WeaponCatalog.byName("antiRocket"));
+            addMessage(producer, summary.toString());
+        }
+        if (result.refundMillions > 0) {
+            addMessage(producer, "Money returned from production: " + result.refundMillions + ".000.000");
+        }
+    }
+
+    private static void appendProductionPurchase(StringBuilder summary, Map<String, Integer> purchases,
+                                                  WeaponCatalog.Definition weapon) {
+        Integer count = purchases.get(weapon.name);
+        if (count != null) {
+            summary.append(" -- ").append(weapon.productionLabel()).append(" x").append(count).append(" <br />");
+        }
     }
 
     private static int sourceProductionInvestmentOrder(String category) {
@@ -5399,8 +5420,8 @@ public final class GameState {
         }
     }
 
-    private long resolveProductionInvestment(PlayerState producer, String category,
-                                             double budget) {
+    private long resolveProductionInvestment(PlayerState producer, String category, double budget,
+                                             Map<String, Integer> purchases) {
         int group = productionGroup(category);
         // A positive allocation visits the source candidate loop even when
         // its budget floors to zero. Its empty draw still advances the RNG.
@@ -5444,7 +5465,6 @@ public final class GameState {
         }
         double remaining = budget;
         int attempts = 0;
-        Map<String, Integer> bought = new LinkedHashMap<>();
         while (!candidates.isEmpty()) {
             WeaponState weapon = candidates.get(random.nextInt(candidates.size()));
             if (weapon.inStock <= PLAYER_STOCK_CAP) {
@@ -5459,8 +5479,7 @@ public final class GameState {
                             && unitsBought < 15) {
                         weapon.inStock++;
                         weapon.investmentMillions -= weapon.definition.costMillions;
-                        Integer count = bought.get(weapon.definition.name);
-                        bought.put(weapon.definition.name, count == null ? 1 : count + 1);
+                        purchases.merge(weapon.definition.name, 1, Integer::sum);
                         unitsBought++;
                     }
                 } else if (weapon.definition.costMillions <= remaining) {
@@ -5473,8 +5492,7 @@ public final class GameState {
                         weapon.inStock++;
                         producer.moneyMillions -= weapon.definition.costMillions;
                         remaining -= weapon.definition.costMillions;
-                        Integer count = bought.get(weapon.definition.name);
-                        bought.put(weapon.definition.name, count == null ? 1 : count + 1);
+                        purchases.merge(weapon.definition.name, 1, Integer::sum);
                     }
                     addToHighscore(producer, 3, weapon.definition.level);
                 }
@@ -5484,15 +5502,6 @@ public final class GameState {
                 break;
             }
             attempts++;
-        }
-        if (!bought.isEmpty()) {
-            StringBuilder summary = new StringBuilder("Nation ")
-                    .append(producer.id).append(" produced:");
-            for (Map.Entry<String, Integer> entry : bought.entrySet()) {
-                summary.append(' ').append(entry.getKey()).append(" x")
-                        .append(entry.getValue()).append(';');
-            }
-            addMessage(producer, summary.toString());
         }
         return remaining > 0 && !candidates.isEmpty() ? Math.round(remaining) : 0;
     }

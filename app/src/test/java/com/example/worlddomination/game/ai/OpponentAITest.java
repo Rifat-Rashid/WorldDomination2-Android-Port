@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.ai;
 
 import com.example.worlddomination.game.simulation.CityState;
+import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.TechnologyCatalog;
 import org.junit.Test;
@@ -47,12 +48,46 @@ public final class OpponentAITest {
     }
 
     @Test
-    public void researchTurnBonusStopsGrowingAtTheSourceSixtyTurnCap() {
+    public void researchTurnBonusUsesFullTurnNumberPastSixty() {
         assertEquals(0.0, OpponentAI.researchTurnRatio(0, 5), 0.0);
         assertEquals(54.0, OpponentAI.researchTurnRatio(30, 5), 0.0);
         assertEquals(108.0, OpponentAI.researchTurnRatio(60, 5), 0.0);
-        assertEquals(108.0, OpponentAI.researchTurnRatio(120, 5), 0.0);
-        assertEquals(54.0, OpponentAI.researchTurnRatio(120, 10), 0.0);
+        assertEquals(117.0, OpponentAI.researchTurnRatio(65, 5), 0.0);
+        assertEquals(216.0, OpponentAI.researchTurnRatio(120, 5), 0.0);
+        assertEquals(108.0, OpponentAI.researchTurnRatio(120, 10), 0.0);
+    }
+
+    @Test
+    public void lateResearchRanksAboveProductionInTheSourceCampaign() {
+        GameSetup setup = new GameSetup(101L);
+        setup.setDifficulty(1);
+        for (int leader = 0; leader < 4; leader++) {
+            assertTrue(setup.toggleOpponent(leader));
+        }
+        GameState game = new GameState(setup);
+        for (int turn = 1; turn <= 66; turn++) {
+            while (game.getPendingHumanDiplomacyProposal() != null) {
+                assertTrue(game.respondToDiplomacyProposal(false));
+            }
+            game.selectAction(GameState.Action.RESOURCES);
+            assertTrue("source Resources at turn " + turn, game.acceptSelectedAction());
+            game.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue("source Mass Media at turn " + turn, game.acceptSelectedAction());
+            game.confirmTurn();
+
+            if (turn == 64) {
+                assertEquals(0.795718442038492, game.createPresentationRandomCopy().nextDouble(), 0d);
+            } else if (turn == 65) {
+                GameState.PlayerState rival = game.getPlayerState(2);
+                assertEquals(Arrays.asList(GameState.Action.RESEARCH, GameState.Action.PRODUCTION),
+                        rival.getLastTurnActions());
+                assertTrue(rival.hasTechnology("sub"));
+                assertEquals(114, rival.moneyMillions);
+                assertEquals(0.8366960553160943, game.createPresentationRandomCopy().nextDouble(), 0d);
+            }
+        }
+        assertEquals(66, game.getTurn());
+        assertEquals(0.03452176860717093, game.createPresentationRandomCopy().nextDouble(), 0d);
     }
 
     @Test
@@ -193,6 +228,53 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void directAttackResetConsumesTheDuplicatedCompanionAttempt() throws Exception {
+        assertNewAttackConsumesDuplicateCompanion(true);
+    }
+
+    @Test
+    public void carrierPreparationResetConsumesTheDuplicatedCompanionAttempt() throws Exception {
+        assertNewAttackConsumesDuplicateCompanion(false);
+    }
+
+    private static void assertNewAttackConsumesDuplicateCompanion(boolean direct) throws Exception {
+        GameState state = gameWithRegularFirstOpponent(7402L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, "rocket1");
+        if (direct) {
+            GameState.WeaponState soldier = actor.getWeapons().get("soldier1");
+            soldier.active = true;
+            soldier.inStock = 1;
+        }
+        actor.moneyMillions = 100;
+        actor.turnMoneyMillions = 100;
+        setRegardToward(actor, state.getHuman().id, 50);
+        int eligibleTargets = 0;
+        for (GameState.PlayerState target : state.getPlayers()) {
+            if (target.alive && target.id != actor.id && !actor.hasCeasefireWith(target.id)) {
+                target.moneyMillions = 20;
+                target.populationMillions = 100;
+                eligibleTargets++;
+            }
+        }
+
+        SequenceRandom random = new SequenceRandom(0, direct ? 1 : 0);
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor,
+                random, Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 200),
+                        new OpponentAI.ScoredAction(GameState.Action.DIPLOMACY, 90),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 80)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(direct ? GameState.Action.ATTACK : GameState.Action.PREPARED_ATTACK,
+                decisions.get(0).action);
+        assertEquals(!direct, decisions.get(0).prepareCarrier);
+        assertEquals(GameState.Action.RESOURCES, decisions.get(1).action);
+        assertEquals("Four attack draws and one rejected diplomacy scan",
+                4 + eligibleTargets, random.getDrawCount());
+    }
+
+    @Test
     public void duplicateWithoutConventionalStockConsumesCompanionAttempt() throws Exception {
         assertRejectedCompanionConsumesAttempt(0, false);
     }
@@ -265,6 +347,35 @@ public final class OpponentAITest {
         assertEquals(GameState.Action.RESOURCES, decisions.get(0).action);
         assertEquals(GameState.Action.MASS_MEDIA, decisions.get(1).action);
         assertEquals("Both rejected attacks draw a city", 2, random.getDrawCount());
+    }
+
+    @Test
+    public void readyCarrierWithoutPayloadRejectsSpyAfterConsumingItsDraws() throws Exception {
+        GameState state = gameWithRegularFirstOpponent(135L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        clearWeaponStock(actor);
+        actor.moneyMillions = 0;
+        actor.spyReadiness = 100;
+        setFriendlyRelationsAndNoPrimaryEnemy(actor);
+        setRegardToward(actor, state.getHuman().id, 0);
+        setPreparedCarrier(actor, "rocket1");
+        GameState.WeaponState spy = actor.getWeapons().get("spy2");
+        spy.active = true;
+        spy.inStock = 1;
+        state.getHuman().moneyMillions = 500;
+
+        SequenceRandom random = new SequenceRandom();
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state,
+                actor, random, Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 100),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 90),
+                        new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 80)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.RESOURCES, decisions.get(0).action);
+        assertEquals(GameState.Action.MASS_MEDIA, decisions.get(1).action);
+        assertEquals("Both attempts draw a carrier city, cash alert, spy city and building",
+                8, random.getDrawCount());
     }
 
     @Test
@@ -839,6 +950,20 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void attackTargetConsumesSourceFallbackDrawWhenEveryRivalHasACeasefire()
+            throws Exception {
+        GameState state = new GameState(0, 137L);
+        GameState.PlayerState attacker = state.getPlayerState(1);
+        setCeasefireTurns(attacker, 1);
+
+        SequenceRandom random = new SequenceRandom(0, 0);
+        assertNull(OpponentAI.attackTarget(state, attacker, random));
+        assertEquals(1, random.getDrawCount());
+        assertNull(OpponentAI.attackTarget(state, attacker, random));
+        assertEquals(2, random.getDrawCount());
+    }
+
+    @Test
     public void attackTargetUsesSourcePopulationFallbackWhenHostilityIsZero() throws Exception {
         GameState state = new GameState(1, 912L);
         GameState.PlayerState attacker = state.getPlayerState(1);
@@ -870,6 +995,49 @@ public final class OpponentAITest {
         // Source ASArray key iteration visits players in reverse order, so the
         // seeded fallback index 3 resolves to player 0 in [4, 3, 2, 0].
         assertEquals(0, target.id);
+    }
+
+    @Test
+    public void rejectedLeadingAttackKeepsItsRandomTargetForRetry() throws Exception {
+        assertAttackRetryKeepsTarget(false);
+    }
+
+    @Test
+    public void rejectedSecondSlotAttackKeepsItsRandomTargetForRetry() throws Exception {
+        assertAttackRetryKeepsTarget(true);
+    }
+
+    private static void assertAttackRetryKeepsTarget(boolean secondSlot) throws Exception {
+        GameState state = gameWithRegularFirstOpponent(913L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, "rocket1");
+        setFriendlyRelationsAndNoPrimaryEnemy(actor);
+        for (GameState.PlayerState player : state.getPlayers()) {
+            if (player.id != actor.id) {
+                setRegardToward(actor, player.id, 120);
+            }
+        }
+        state.getPlayerState(4).alive = false;
+        GameState.WeaponState soldier = actor.getWeapons().get("soldier1");
+        soldier.active = true;
+        soldier.inStock = 1;
+
+        // Random target (human), optional duplicate coin, direct route, city,
+        // missing soldier index, then the retry's carrier route and two draws.
+        SequenceRandom random = secondSlot ? new SequenceRandom(2, 1, 0, 2, 0, 0, 0)
+                : new SequenceRandom(2, 0, 1, 0, 2, 0, 0, 0);
+        OpponentAI.ScoredAction attack = new OpponentAI.ScoredAction(GameState.Action.ATTACK, 200);
+        OpponentAI.ScoredAction resources = new OpponentAI.ScoredAction(
+                GameState.Action.RESOURCES, secondSlot ? 250 : 100);
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor, random,
+                secondSlot ? Arrays.asList(resources, attack) : Arrays.asList(attack, resources));
+
+        assertEquals(2, decisions.size());
+        OpponentAI.Decision retry = decisions.get(secondSlot ? 1 : 0);
+        assertEquals(GameState.Action.PREPARED_ATTACK, retry.action);
+        assertEquals("rocket1", retry.weaponName);
+        assertEquals(state.getHuman().id, retry.targetPlayerId);
+        assertEquals(secondSlot ? 7 : 8, random.getDrawCount());
     }
 
     @Test
@@ -1838,6 +2006,82 @@ public final class OpponentAITest {
         assertFalse(decisions.get(0).prepareCarrier);
         assertEquals("the rejected cash-alert attack falls through to Resources",
                 GameState.Action.RESOURCES, decisions.get(1).action);
+    }
+
+    @Test
+    public void shipFillingTheFirstSlotSkipsTheRankedOrderItReplaced() throws Exception {
+        assertCompanionAfterFailedDefense("ship", GameState.Action.MASS_MEDIA);
+    }
+
+    @Test
+    public void readyRocketFillingTheFirstSlotKeepsTheRankedCompanion() throws Exception {
+        assertCompanionAfterFailedDefense("rocket1", GameState.Action.RESOURCES);
+    }
+
+    @Test
+    public void thirdRankedShipFillingTheFirstSlotSkipsItsReplacedCompanion() throws Exception {
+        GameState state = gameWithRegularFirstOpponent(1, 90L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, "ship");
+        setPreparedCarrier(actor, "ship");
+
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor,
+                new SequenceRandom(), Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.DEFENSE, 498),
+                        new OpponentAI.ScoredAction(GameState.Action.RESEARCH, 490),
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 486),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 172),
+                        new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 42)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
+        assertEquals("ship", decisions.get(0).weaponName);
+        assertEquals(GameState.Action.MASS_MEDIA, decisions.get(1).action);
+    }
+
+    @Test
+    public void thirdRankedShipFillingTheSecondSlotReplacesTheAcceptedCompanion() throws Exception {
+        GameState state = gameWithRegularFirstOpponent(1, 90L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, "ship");
+        setPreparedCarrier(actor, "ship");
+        GameState.WeaponState soldier = actor.getWeapons().get("soldier1");
+        soldier.active = true;
+        soldier.inStock = 1;
+
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor,
+                new SequenceRandom(), Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 520),
+                        new OpponentAI.ScoredAction(GameState.Action.DEFENSE, 498),
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 486),
+                        new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 42)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.ATTACK, decisions.get(0).action);
+        assertEquals("soldier1", decisions.get(0).weaponName);
+        assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(1).action);
+        assertEquals("ship", decisions.get(1).weaponName);
+    }
+
+    private static void assertCompanionAfterFailedDefense(String carrier,
+                                                          GameState.Action expectedCompanion)
+            throws Exception {
+        GameState state = gameWithRegularFirstOpponent(1, 90L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        configureSourcePreparationScenario(actor, carrier);
+        setPreparedCarrier(actor, carrier);
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor,
+                new SequenceRandom(), Arrays.asList(
+                        new OpponentAI.ScoredAction(GameState.Action.DEFENSE, 498),
+                        new OpponentAI.ScoredAction(GameState.Action.ATTACK, 486),
+                        new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 172),
+                        new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 42)));
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
+        assertEquals(carrier, decisions.get(0).weaponName);
+        assertFalse(decisions.get(0).prepareCarrier);
+        assertEquals(expectedCompanion, decisions.get(1).action);
     }
 
     @Test

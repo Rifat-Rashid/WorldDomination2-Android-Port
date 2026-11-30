@@ -12,6 +12,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.testing.GameActivityScenario;
@@ -19,7 +20,6 @@ import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -111,10 +111,13 @@ public final class HumanDiplomacyResponseInstrumentedTest {
                     assertTrue(game.getHuman().hasCeasefireWith(1));
                     assertFalse(game.getHuman().hasCeasefireWith(2));
                     assertTrue(game.getHuman().hasCeasefireWith(3));
-                    List<String> messages = game.getMessages(0);
-                    assertTrue(messages.contains("Nation 0 rejected diplomacy with nation 2."));
-                    assertTrue(messages.contains("Nation 0 accepted diplomacy with nation 1."));
-                    assertTrue(messages.contains("Nation 0 accepted diplomacy with nation 3."));
+                    assertTrue(game.getMessages(2).contains("Diplomacy was rejected."));
+                    assertTrue(game.getMessages(1).contains("Diplomacy was accepted."));
+                    assertTrue(game.getMessages(3).contains(
+                            "Diplomacy was accepted. $ 90.000.000 was added to you bank account."));
+                    assertFalse(game.getMessages(0).stream()
+                            .anyMatch(message -> message.toLowerCase(java.util.Locale.ROOT)
+                                    .contains("diplomacy")));
                     capture(app, "source-diplomacy-answers-settled.png");
                 } catch (Throwable error) {
                     failure.set(error);
@@ -123,6 +126,55 @@ public final class HumanDiplomacyResponseInstrumentedTest {
             assertTrue("Diplomacy UI integration timed out", done.await(120, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Diplomacy UI integration", failure.get());
         }
+    }
+
+    @Test public void acceptedHumanDemandAppearsInTheBattlefieldResults() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(129L);
+            setup.setDifficulty(0);
+            for (int leader = 0; leader < 4; leader++) assertTrue(setup.toggleOpponent(leader));
+            GameState game = new GameState(setup);
+            game.selectAction(GameState.Action.ATTACK);
+            assertTrue(game.configureAttack(1, 4, "spy1"));
+            assertTrue(game.selectSpyBuilding("factory"));
+            assertTrue(game.acceptSelectedAction());
+            game.selectAction(GameState.Action.RESEARCH);
+            assertTrue(game.selectResearchTechnology("spy3"));
+            assertTrue(game.acceptSelectedAction());
+            game.confirmTurn();
+
+            queue(game, GameState.Action.RESOURCES);
+            game.selectAction(GameState.Action.DIPLOMACY);
+            assertTrue(game.selectDiplomacyTarget(2));
+            assertTrue(game.selectDiplomacyOption(5));
+            assertTrue(game.acceptSelectedAction());
+            game.confirmTurn();
+            assertEquals(129, game.getHuman().moneyMillions);
+            assertNotNull(game.getPendingDiplomacyProposal(2));
+
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            queue(game, GameState.Action.SKIP);
+            queue(game, GameState.Action.SKIP);
+            invoke(app, "synchronizeTurnControls");
+            advance(app, 10);
+            Rectangle confirm = (Rectangle) field("confirmButton").get(app);
+            tap(app, confirm.x + confirm.width / 2, confirm.y + confirm.height / 2);
+            assertTrue(((ConfirmTurnAnimation) field("confirmTurnAnimation").get(app)).isPending());
+            advance(app, 225);
+            assertEquals(3, game.getTurn());
+            assertEquals(219, game.getHuman().moneyMillions);
+            assertTrue(game.getHuman().hasCeasefireWith(2));
+            String answer = "Diplomacy was accepted. $ 90.000.000 was added to you bank account.";
+            assertTrue(game.getMessages().contains(answer));
+            assertFalse(game.getMessages(2).contains(answer));
+            capture(app, "source-diplomacy-demand-answer-footer.png");
+            assertTrue(((String) field("cachedMessageText").get(app)).contains(answer));
+        });
+    }
+
+    private static void queue(GameState game, GameState.Action action) {
+        game.selectAction(action);
+        assertTrue(game.acceptSelectedAction());
     }
 
     private static void sourceTap(WorldDominationGame app, float x, float y) throws Exception {

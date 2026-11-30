@@ -122,6 +122,8 @@ public final class GameStateBattleRecordTest {
         assertRecord(preparation.get(1), 2, 0, GameState.Action.PREPARED_ATTACK, false);
         assertTrue(preparation.get(1).prepareCarrier);
         assertEquals("ship", preparation.get(1).weaponName);
+        assertBuilding(state.getLastTurnActionBuildings().get(0), "ship", 2);
+        assertBuilding(state.getLastTurnActionBuildings().get(1), "resources", 2);
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(state.configurePreparedShipStrike(1, 0, "warhead1"));
@@ -139,6 +141,48 @@ public final class GameStateBattleRecordTest {
         assertEquals(2, payloads.get(1).battleStartNum);
         assertEquals(1, payloads.get(0).shipPayloadIndex);
         assertEquals(0, payloads.get(1).shipPayloadIndex);
+    }
+
+    @Test
+    public void shipPreparationBlankVisitRespectsDirectAttackQueueOrder() {
+        for (boolean shipFirst : new boolean[]{true, false}) {
+            GameState state = new GameState(0, 101L, false);
+            GameState.WeaponState ship = state.getHuman().getWeapons().get("ship");
+            ship.active = true;
+            ship.inStock = 1;
+            GameState.WeaponState soldier = state.getHuman().getWeapons().get("soldier4");
+            soldier.active = true;
+            soldier.inStock = 1;
+            if (shipFirst) queueShipPreparation(state);
+            state.selectAction(GameState.Action.ATTACK);
+            assertTrue(state.configureAttack(1, 0, "soldier4"));
+            assertTrue(state.acceptSelectedAction());
+            if (!shipFirst) queueShipPreparation(state);
+
+            state.confirmTurn();
+            List<GameState.ActionBuildingEvent> buildings = state.getLastTurnActionBuildings();
+            assertEquals(2, buildings.size());
+            // Seed 101, turn 13 through the original phone callbacks: the
+            // unlabelled visit can precede or follow the direct attack hatch.
+            int hatchSlot = shipFirst ? 2 : 1;
+            assertBuilding(buildings.get(0), "hatch", hatchSlot);
+            assertBuilding(buildings.get(1), "ship", 2);
+            assertEquals(1, state.getLastTurnCombatEvents().size());
+            assertEquals(hatchSlot, state.getLastTurnCombatEvents().get(0).actionBuildingSlot);
+        }
+    }
+
+    private static void queueShipPreparation(GameState state) {
+        state.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(state.configurePreparedCarrier("ship"));
+        assertTrue(state.acceptSelectedAction());
+    }
+
+    private static void assertBuilding(GameState.ActionBuildingEvent building,
+                                       String frame, int slot) {
+        assertEquals(0, building.playerId);
+        assertEquals(frame, building.frameName);
+        assertEquals(slot, building.slot);
     }
 
     @Test
