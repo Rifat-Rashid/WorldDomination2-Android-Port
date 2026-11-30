@@ -94,6 +94,7 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.PROPAGANDA_REPORT, groups.PROPAGANDA_REPORT_EVIDENCE),
                             (groups.CARRIER_REPORT, groups.CARRIER_REPORT_EVIDENCE),
                             (groups.MIXED_ACTION_REPORT, groups.MIXED_ACTION_REPORT_EVIDENCE),
+                            (groups.PLANNING_REPORT, groups.PLANNING_REPORT_EVIDENCE),
                             (groups.DIPLOMACY_RESULTS, groups.DIPLOMACY_RESULTS_EVIDENCE),
                             (groups.ACTION_MENUS, groups.PREPARED_SHIP_TUBE_EVIDENCE),
                             (groups.STOCK_CONTROLS, groups.PREPARED_STOCK_EVIDENCE),
@@ -396,7 +397,20 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(131, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(281, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(283, sum(row["requiredPngs"] for row in result.values()))
+
+    def test_planning_report_requires_settled_and_queued_captures(self):
+        self.fixture()
+        group = next(g for g in self.manifest["groups"] if groups.PLANNING_REPORT in g["classes"])
+        folder = (self.root / ("android-native-" + group["id"] + "-results")
+                  / "reports/androidTests/beta-ui-evidence")
+        for filename in groups.PLANNING_REPORT_EVIDENCE:
+            image = folder / filename
+            image.unlink()
+            with self.subTest(image=filename), self.assertRaisesRegex(
+                    ValueError, "Missing required report during order planning screenshots"):
+                groups.verify_artifacts(self.manifest, self.root)
+            image.write_bytes(PNG)
 
     def test_diplomacy_offer_requires_map_and_details_captures(self):
         self.fixture()
@@ -636,7 +650,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(281, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(283, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

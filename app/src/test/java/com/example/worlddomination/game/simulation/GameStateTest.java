@@ -47,31 +47,37 @@ public final class GameStateTest {
     }
 
     @Test
-    public void messageHistoryKeepsCurrentEntriesUntilTurnResultsThenResets() {
+    public void planningActionsKeepsTurnReportsUntilTheNextSettlement() {
         GameState state = new GameState(1, 734L, false);
         assertTrue(state.getMessages(1).isEmpty());
+        List<String> initialReports = List.copyOf(state.getMessages());
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.MASS_MEDIA);
         assertTrue(state.acceptSelectedAction());
+        assertEquals(initialReports, state.getMessages());
 
+        int estimatedIncome = state.getResourceIncomeMillions();
+        state.confirmTurn();
+        List<String> reports = List.of("You GAINED $ " + estimatedIncome
+                + ".000.000 from resources");
+        assertEquals(reports, state.getMessages());
+
+        state.selectAction(GameState.Action.SKIP);
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(state.acceptSelectedAction());
         for (int i = 0; i < 6; i++) {
             state.removeQueuedAction(1);
+            assertEquals(reports, state.getMessages());
             state.selectAction(GameState.Action.MASS_MEDIA);
             assertTrue(state.acceptSelectedAction());
+            assertEquals(reports, state.getMessages());
         }
-        String removedActionMessage = "Mass Media removed.";
-        assertTrue(state.getMessages().size() > 4);
-        assertTrue(state.getMessages().contains(removedActionMessage));
-        int estimatedIncome = state.getResourceIncomeMillions();
 
         state.confirmTurn();
 
-        assertFalse(state.getMessages().contains(removedActionMessage));
-        assertFalse(state.getMessages().contains(
-                "Welcome, commander. Select two actions."));
-        assertEquals(List.of("You GAINED $ " + estimatedIncome + ".000.000 from resources"),
-                state.getMessages());
+        assertTrue(state.getMessages().isEmpty());
     }
 
     @Test

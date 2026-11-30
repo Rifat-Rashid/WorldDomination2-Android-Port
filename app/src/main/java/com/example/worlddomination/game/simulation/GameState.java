@@ -3057,7 +3057,6 @@ public final class GameState {
             invalidateResearchChoices();
         }
         getHuman().turnMoneyMillions -= reserved;
-        addMessage(selectedAction.label + " queued.");
         selectedAction = null;
         selectedActionTargetConfirmed = false;
         selectedResearchTechnologies.clear();
@@ -3129,7 +3128,6 @@ public final class GameState {
             }
             getHuman().turnMoneyMillions = Math.min(getHuman().moneyMillions,
                     getHuman().turnMoneyMillions + removed.reservedMillions);
-            addMessage(removed.action.label + " removed.");
         }
     }
 
