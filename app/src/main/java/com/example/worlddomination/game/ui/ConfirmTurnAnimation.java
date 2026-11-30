@@ -10,10 +10,12 @@ public final class ConfirmTurnAnimation {
     private int frame = CLOSED_FRAME;
     private int target = CLOSED_FRAME;
     private boolean pending;
+    private boolean returningFromPlayback;
     private double elapsed;
 
     /** Returns true when an opening/closing sound should be played. */
     public boolean synchronize(int queuedActions, boolean playbackBlocking) {
+        if (returningFromPlayback) return false;
         int next = !pending && !playbackBlocking && queuedActions == 2 ? OPEN_FRAME : CLOSED_FRAME;
         if (next == target) return false;
         target = next;
@@ -21,7 +23,8 @@ public final class ConfirmTurnAnimation {
     }
 
     public boolean press(int queuedActions, boolean playbackBlocking) {
-        if (pending || playbackBlocking || queuedActions != 2 || frame != OPEN_FRAME) return false;
+        if (pending || returningFromPlayback || playbackBlocking
+                || queuedActions != 2 || frame != OPEN_FRAME) return false;
         pending = true;
         elapsed = 0;
         frame = PRESSED_FRAME;
@@ -33,6 +36,7 @@ public final class ConfirmTurnAnimation {
     public boolean tick(float seconds) {
         if (!Float.isFinite(seconds) || seconds <= 0f) return false;
         frame += Integer.compare(target, frame);
+        if (returningFromPlayback && frame == CLOSED_FRAME) returningFromPlayback = false;
         if (!pending) return false;
         elapsed += seconds;
         if (elapsed + 0.000001 < TURN_DELAY_SECONDS || frame != CLOSED_FRAME) return false;
@@ -46,16 +50,27 @@ public final class ConfirmTurnAnimation {
     public float getElapsedSeconds() { return (float) elapsed; }
     public boolean isAnimating() { return pending || frame != target; }
 
+    /** Releases the held handset face without dispatching another confirmation. */
+    public void beginPlaybackReturn() {
+        frame = OPEN_FRAME;
+        target = CLOSED_FRAME;
+        pending = false;
+        elapsed = 0;
+        returningFromPlayback = true;
+    }
+
     /** Restores the source result artwork after playback, without starting a new animation. */
     public void showMatchResult(boolean defeated) {
         frame = target = defeated ? OPEN_FRAME : CLOSED_FRAME;
         pending = false;
+        returningFromPlayback = false;
         elapsed = 0;
     }
 
     public void reset() {
         frame = target = CLOSED_FRAME;
         pending = false;
+        returningFromPlayback = false;
         elapsed = 0;
     }
 }

@@ -485,6 +485,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final ActionSlotAnimation actionSlotAnimation =
             new ActionSlotAnimation(this::playActionSlotFrameCue);
     private final ConfirmTurnAnimation confirmTurnAnimation = new ConfirmTurnAnimation();
+    private boolean retainedPlaybackTurnControls;
     private final TurnActionDisplay turnActionDisplay = new TurnActionDisplay();
     private TurnControlRenderer turnControlRenderer;
     private TechnologyArtworkAssets technologyArtwork;
@@ -1203,6 +1204,15 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         // while the separate battle host is active.
         if (game != null && !turnPlaybackSequence.isBlockingInput()) controlHazard.tick();
         ReferenceRandom frameRandom = battlePresentationRandom;
+        // The handset draws the canonical controls while the private host ticks.
+        // The handoff frame is still held until the first canonical tick.
+        if (frameRandom == null && retainedPlaybackTurnControls) {
+            retainedPlaybackTurnControls = false;
+            if (game != null && !MatchOutcomePresentation.isFinished(game.getMatchStatus())) {
+                actionSlotAnimation.beginPlaybackReturn();
+                confirmTurnAnimation.beginPlaybackReturn();
+            }
+        }
         boolean sourceFrameReady = frameRandom == null
                 || (flashAnimationAssets != null && flashAnimationAssets.isLoaded());
         if (frameRandom != null && sourceFrameReady) {
@@ -2487,7 +2497,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 actionSlots[0].width, actionSlots[0].height);
         batch.draw(actionTubeAssets.getFrame(actionSlotAnimation.getFrame(1)), actionSlots[1].x, actionSlots[1].y,
                 actionSlots[1].width, actionSlots[1].height);
-        turnControlRenderer.drawConfirm(batch, confirmButton, confirmTurnAnimation.getFrame());
+        turnControlRenderer.drawConfirm(batch, confirmButton, retainedPlaybackTurnControls
+                ? ConfirmTurnAnimation.OPEN_FRAME : confirmTurnAnimation.getFrame());
         portraitStripRenderer.draw(batch, flashAnimationAssets, portraitStrip);
         drawPortraitMeters();
         batch.end();
@@ -4543,6 +4554,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void resetMatchPresentation() {
+        retainedPlaybackTurnControls = false;
         populationPopupCity = -1;
         rivalRelationship.reset();
         pendingDiplomacyDetailsOpen = false;
@@ -5264,6 +5276,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         laidOutInstruction = null;
         actionSlotAnimation.reset();
         confirmTurnAnimation.reset();
+        retainedPlaybackTurnControls = false;
         turnActionDisplay.reset();
         cityRenderer.reset(game);
         flagRenderer.reset();
@@ -6046,7 +6059,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void synchronizeTurnControls() {
-        if (game == null) return;
+        if (game == null || retainedPlaybackTurnControls) return;
         boolean blocked = isOpponentPlanning() || turnPlaybackSequence.isBlockingInput();
         boolean confirming = confirmTurnAnimation.isPending();
         GameState.MatchStatus result = game.getMatchStatus();
@@ -6101,6 +6114,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         audio.beginBattleAmbient();
         audio.beginBattleActionSounds();
         queueActionBuildingAnimations();
+        actionSlotAnimation.showPlaybackOrders(game);
+        retainedPlaybackTurnControls = true;
         audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
         battlePresentationRecords = game.getLastTurnBattleRecords();
         boolean hasPendingBuilding = false;
