@@ -168,7 +168,7 @@ final class CityBioloadCloudRenderer {
         if (activeState.sourceAttached[address]) return;
         List<BioloadCloudAnimation> retained = activeState.retainedClouds.get(address);
         BioloadCloudAnimation attached = BioloadCloudAnimation.fromSource(random);
-        // A frame seek drops the old container but does not clear city.bioCloud_arr.
+        // A backward frame seek drops the container and leaves city.bioCloud_arr intact.
         // View's reverse for-in spawns the new cohort, then every retained orphan.
         for (int index = retained.size() - 1; index >= 0; index--)
             retained.get(index).respawnSource();

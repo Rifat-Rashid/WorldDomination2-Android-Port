@@ -53,6 +53,7 @@ public final class BattlefieldCityRenderer {
     private static final int CITY_COUNT = BattlefieldCityLayout.PLAYER_COUNT
             * BattlefieldCityLayout.CITIES_PER_PLAYER;
     private static final FlashColorTransform[] PLAYER_TINTS = createPlayerTints();
+    private static final int LAST_DUST_FRAME = 49; // explosion_dust stops at frame 50.
 
     private final OriginalCityAssets cityAssets;
     private final OriginalFlashAnimationAssets flashAssets;
@@ -66,13 +67,11 @@ public final class BattlefieldCityRenderer {
     private CityPropagandaBeamSequence[] propagandaSequences = canonicalState.propagandaSequences;
     private int[] trackedTargets = canonicalState.trackedTargets;
     private SourceCityImpactState[] sourceImpacts = canonicalState.sourceImpacts;
-    private boolean[] sourcePropagandaTransitions = canonicalState.sourcePropagandaTransitions;
     private List<List<CityDust>> sourceDust = canonicalState.sourceDust;
     private int[] sourceDustNames = canonicalState.sourceDustNames;
     private int[] nextChildDepth = canonicalState.nextChildDepth;
     private int[] hiddenExplosionFrames = canonicalState.hiddenExplosionFrames;
     private int[] hiddenExplosionDepths = canonicalState.hiddenExplosionDepths;
-    private boolean[] hiddenDestroyedCities = canonicalState.hiddenDestroyedCities;
     private List<CityDust> dustCleanupQueue = canonicalState.dustCleanupQueue;
     private final Rectangle[] hitBounds = new Rectangle[CITY_COUNT];
     private final boolean[] hitVisible = new boolean[CITY_COUNT];
@@ -103,13 +102,11 @@ public final class BattlefieldCityRenderer {
                 new CityPropagandaBeamSequence[CITY_COUNT];
         final int[] trackedTargets = new int[CITY_COUNT];
         final SourceCityImpactState[] sourceImpacts = new SourceCityImpactState[CITY_COUNT];
-        final boolean[] sourcePropagandaTransitions = new boolean[CITY_COUNT];
         final List<List<CityDust>> sourceDust = new ArrayList<>(CITY_COUNT);
         final int[] sourceDustNames = new int[CITY_COUNT];
         final int[] nextChildDepth = new int[CITY_COUNT];
         final int[] hiddenExplosionFrames = new int[CITY_COUNT];
         final int[] hiddenExplosionDepths = new int[CITY_COUNT];
-        final boolean[] hiddenDestroyedCities = new boolean[CITY_COUNT];
         final List<CityDust> dustCleanupQueue = new ArrayList<>();
 
         PresentationState() {
@@ -132,13 +129,11 @@ public final class BattlefieldCityRenderer {
         propagandaSequences = state.propagandaSequences;
         trackedTargets = state.trackedTargets;
         sourceImpacts = state.sourceImpacts;
-        sourcePropagandaTransitions = state.sourcePropagandaTransitions;
         sourceDust = state.sourceDust;
         sourceDustNames = state.sourceDustNames;
         nextChildDepth = state.nextChildDepth;
         hiddenExplosionFrames = state.hiddenExplosionFrames;
         hiddenExplosionDepths = state.hiddenExplosionDepths;
-        hiddenDestroyedCities = state.hiddenDestroyedCities;
         dustCleanupQueue = state.dustCleanupQueue;
     }
 
@@ -313,7 +308,6 @@ public final class BattlefieldCityRenderer {
         // A second transition before onEnterFrame replaces the unattached dust callback.
         if (!dust.isEmpty() && dust.get(dust.size() - 1).depth < 0) dust.remove(dust.size() - 1);
         applySourceTransition(address, transition);
-        sourcePropagandaTransitions[address] = true;
     }
 
     /** Mirrors Presenter.endBattle, which resets the two city clips after turn playback. */
@@ -384,13 +378,11 @@ public final class BattlefieldCityRenderer {
         beginSourceTankCity(game, address);
         hiddenExplosionDepths[address] = allocateChildDepth(game, address);
         hiddenExplosionFrames[address] = 0;
-        hiddenDestroyedCities[address] = true;
         applySourceTransition(address, sourceImpacts[address].destroyHidden(random));
     }
 
     private void applySourceTransition(int address, SourceCityImpactState.Transition transition) {
         if (transition == null) return;
-        sourcePropagandaTransitions[address] = false;
         citySequences[address].target(transition.targetFrame);
         trackedTargets[address] = transition.targetFrame;
         sourceDustNames[address] = transition.randomName;
@@ -446,11 +438,9 @@ public final class BattlefieldCityRenderer {
                 }
             }
             sequence.tick();
-            if (sequence.getFrameNumber() != previousFrame
-                    && ((!hiddenDestroyedCities[address] && !sourcePropagandaTransitions[address])
-                    || sequence.getFrameNumber() < previousFrame)) {
-                // The source keeps dynamically attached children on forward
-                // Propaganda and hidden death seeks. Backward seeks rebuild them.
+            if (sequence.getFrameNumber() < previousFrame) {
+                // The source host rebuilds the city display list on a backward seek.
+                // Forward city timeline operations stay below dynamically attached children.
                 dust.clear();
                 bioloadCloudRenderer.detachSourceCloud(address);
                 hiddenExplosionFrames[address] = -1;
@@ -459,7 +449,7 @@ public final class BattlefieldCityRenderer {
             } else {
                 for (int index = 0; index < dust.size(); index++) {
                     CityDust child = dust.get(index);
-                    if (!hiddenDestroyedCities[address] || child.frame < 49) child.frame++;
+                    if (child.frame < LAST_DUST_FRAME) child.frame++;
                 }
             }
             if (hiddenExplosionFrames[address] >= 0 && hiddenExplosionFrames[address] < 90)
@@ -484,13 +474,11 @@ public final class BattlefieldCityRenderer {
         dustCleanupQueue.clear();
         for (int address = 0; address < CITY_COUNT; address++) {
             sourceImpacts[address] = null;
-            sourcePropagandaTransitions[address] = false;
             sourceDust.get(address).clear();
             sourceDustNames[address] = -1;
             nextChildDepth[address] = Integer.MIN_VALUE;
             hiddenExplosionFrames[address] = -1;
             hiddenExplosionDepths[address] = -1;
-            hiddenDestroyedCities[address] = false;
         }
     }
 
