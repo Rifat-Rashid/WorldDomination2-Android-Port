@@ -844,6 +844,10 @@
       "tapsUseDrawnRivalCardsAndRespectGesturesAndOverlays"
     ],
     [
+      "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest",
+      "regardMeterAndPortraitHoverMatchOriginalWithoutSelectingAnAction"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest",
       "authoredCeasefireBadgesFollowAcceptedTermsAndPeerOrder"
     ],

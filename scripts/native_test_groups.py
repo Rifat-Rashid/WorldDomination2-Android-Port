@@ -276,6 +276,8 @@ INFANTRY_CITY_HIT_EVIDENCE = {
     for variant in ("actual", "oracle", "without", "battlefield")
 }
 RIVAL_CEASEFIRE = "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest"
+RIVAL_REGARD = "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest"
+RIVAL_REGARD_EVIDENCE = {"source-rival-regard-hover.png", "source-rival-regard-expired.png"}
 RIVAL_CEASEFIRE_EVIDENCE = {"source-rival-ceasefire-peers.png"} | {
     f"source-rival-ceasefire-turn-{turn}.png" for turn in (2, 7, 8)
 }
@@ -463,7 +465,8 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (CONTROL_HAZARDS, CONTROL_HAZARDS_EVIDENCE, "control hazard"),
                     (ENDGAME_FAILURE, ENDGAME_FAILURE_EVIDENCE, "unsaved score"),
                     (INFANTRY_CITY_HITS, INFANTRY_CITY_HIT_EVIDENCE, "infantry city hit"),
-                    (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire")):
+                    (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire"),
+                    (RIVAL_REGARD, RIVAL_REGARD_EVIDENCE, "rival regard")):
                 if selected_class in group["classes"]:
                     missing = required - names
                     if missing:
