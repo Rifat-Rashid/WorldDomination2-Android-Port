@@ -78,10 +78,12 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
                 // Source IslandCamera.tree at 1200 x 600. The untracked turret starts at depth 5.
                 checkRoot(units, batch, buffer, roles[2], false, 5, 0f, 200f);
                 checkRoot(units, batch, buffer, roles[0], true, 22513, 420f, 220f);
+                checkTankMarker(units, batch, buffer, roles[1], 22511, 0f);
                 invoke(app, "fixedUpdate", float.class, 1f / 24f);
                 checkRoot(units, batch, buffer, roles[0], false, 22512, 386.25f, 186.25f);
                 checkRoot(units, batch, buffer, roles[0], true, 22513, 386.25f, 186.25f);
                 checkRoot(units, batch, buffer, roles[2], false, 22511, 388.25f, 188.25f);
+                checkTankMarker(units, batch, buffer, roles[1], 5, 200f);
                 for (int tick = 2; tick <= 288; tick++) invoke(app, "fixedUpdate", float.class, 1f / 24f);
                 checkRoot(units, batch, buffer, roles[1], false, 22510, 184.25f, 0f);
                 invoke(app, "fixedUpdate", float.class, 1f / 24f);
@@ -92,6 +94,20 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
                 batch.dispose();
             }
         });
+    }
+
+    /** The turret swaps into the tank marker's old depth on the first source tick. */
+    private static void checkTankMarker(FlashBattleUnitRenderer units, SpriteBatch batch,
+            FrameBuffer buffer, SourceChinookDisplayDepths.Binding tank, int expectedDepth,
+            float expectedTranslation) throws Exception {
+        int depth = tank.dot().getDepth();
+        assertEquals(expectedDepth, depth);
+        Rectangle phone = new Rectangle(40, -50, 1200, HEIGHT);
+        Rectangle stage = new Rectangle(40 + expectedTranslation, -50, WIDTH, HEIGHT);
+        byte[] actual = render(buffer, batch, () -> units.drawTargetDot(batch, phone, "green", depth));
+        byte[] expected = render(buffer, batch, () -> units.drawTargetDot(batch, stage, "green", depth));
+        assertArrayEquals("retained tank marker at depth " + depth, expected, actual);
+        assertTrue("marker must paint at its source origin", hasPaintedPixel(expected));
     }
 
     private static void checkRoot(FlashBattleUnitRenderer units, SpriteBatch batch, FrameBuffer buffer,
@@ -112,12 +128,16 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
             writeEvidence("source-chinook-wide-flight-actual.png", actual);
             writeEvidence("source-chinook-wide-flight-expected.png", expected);
         }
-        boolean painted = false;
-        for (int pixel = 3; pixel < expected.length; pixel += 4) {
-            if (expected[pixel] != 0) { painted = true; break; }
-        }
-        assertTrue("source clip must be visible at depth " + depth, painted);
+        assertTrue("source clip must be visible at depth " + depth, hasPaintedPixel(expected));
         assertArrayEquals("source camera pixels at depth " + depth, expected, actual);
+    }
+
+    private static boolean hasPaintedPixel(byte[] image) {
+        for (int pixel = 0; pixel < image.length; pixel += 4) {
+            if (image[pixel] != (byte) 255 || image[pixel + 1] != (byte) 255
+                    || image[pixel + 2] != (byte) 255) return true;
+        }
+        return false;
     }
 
     private static void verify(WorldDominationGame app) throws Exception {

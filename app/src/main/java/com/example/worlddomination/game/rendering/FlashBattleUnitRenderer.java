@@ -650,8 +650,7 @@ public final class FlashBattleUnitRenderer {
     // IslandCamera.tree leaves low-depth, ungrouped root clips in the centered stage.
     static float deploymentCropOffset(Rectangle mapBounds, FlashChinookTankAnimation.Actor actor,
                                       int occupiedDepth) {
-        float screenX = occupiedDepth > 300 ? BattlefieldCityLayout.movingClipX(mapBounds, actor.renderX)
-                : BattlefieldCityLayout.sourceX(mapBounds, actor.renderX, 0);
+        float screenX = BattlefieldCityLayout.rootClipX(mapBounds, actor.renderX, occupiedDepth);
         return screenX - BattlefieldCityLayout.sourceX(mapBounds, actor.renderX, actor.islandPlayerId);
     }
 
