@@ -10,6 +10,7 @@ from zipfile import ZipFile, BadZipFile
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 DIST = "{http://schemas.android.com/apk/distribution}"
+PLAY_APPLICATION_ID = "com.rashid.worlddomination2"
 QWEN_PACK = "qwen_model_pack"
 QWEN_MODEL_ENTRY = f"{QWEN_PACK}/assets/wd2-local-ai/opponent.gguf"
 QWEN_MODEL_PIN = Path(__file__).resolve().parents[1] / QWEN_PACK / "model.properties"
@@ -58,7 +59,7 @@ def verify_elf64(data):
         raise ValueError("Native library has no LOAD segments")
 
 
-def verify_manifest(text, require_upload=False):
+def verify_manifest(text):
     manifest = ET.fromstring(text)
     application = manifest.find("application")
     if application is None or application.get(ANDROID + "debuggable", "false") != "false":
@@ -67,8 +68,9 @@ def verify_manifest(text, require_upload=False):
         raise ValueError("Missing positive release version code")
     if not manifest.get(ANDROID + "versionName"):
         raise ValueError("Missing release version name")
-    if require_upload and manifest.get("package", "com.example.").startswith("com.example."):
-        raise ValueError("Choose the permanent Play application ID before upload")
+    application_id = manifest.get("package")
+    if application_id != PLAY_APPLICATION_ID:
+        raise ValueError(f"Release package must be {PLAY_APPLICATION_ID}, found {application_id or 'none'}")
     if any(p.get(ANDROID + "name") == "android.permission.INTERNET"
            for p in manifest.findall("uses-permission")):
         if application.get(ANDROID + "usesCleartextTraffic") != "false":
@@ -173,7 +175,7 @@ def main():
                         help="XML produced by bundletool dump manifest --module=qwen_model_pack")
     args = parser.parse_args()
     try:
-        verify_manifest(args.manifest.read_text(encoding="utf-8-sig"), args.require_upload)
+        verify_manifest(args.manifest.read_text(encoding="utf-8-sig"))
         if args.model_pack_manifest is not None:
             verify_model_delivery_manifest(args.model_pack_manifest.read_text(encoding="utf-8-sig"))
         elif args.require_upload:
