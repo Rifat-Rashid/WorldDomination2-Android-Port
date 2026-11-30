@@ -281,7 +281,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final List<BattleAnimationSequence> battleAnimations = new ArrayList<>();
     private final List<FlashActionBuildingAnimation> actionBuildingAnimations =
             new ArrayList<>();
-    private final String[] actionSoundSlotFrames = new String[10];
     private final TurnPlaybackSequence turnPlaybackSequence = new TurnPlaybackSequence();
     private final SourceBattleRecordClock battleRecordClock = new SourceBattleRecordClock();
     private final SourceBattleInterfaceFrames battleInterfaceFrames = new SourceBattleInterfaceFrames();
@@ -1247,13 +1246,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             turnActionDisplay.reveal(revealedAction, game.getLastTurnActionBuildings());
             int mediaVariant = battleActionFrames.onActionRevealed(
                     revealedAction, audio.isSoundEnabled());
-            Arrays.fill(actionSoundSlotFrames, null);
-            for (FlashActionBuildingAnimation building : actionBuildingAnimations) {
-                // Keep the occupied physical slot's authored label, not a later
-                // combat frame override or an overwritten all-turn record.
-                actionSoundSlotFrames[building.playerId * 2 + building.slot - 1] = building.frameName;
-            }
-            audio.playActionReveal(revealedAction, actionSoundSlotFrames, mediaVariant);
+            audio.playActionReveal(revealedAction, game.getLastTurnActionBuildings(), mediaVariant);
         } else if (!turnPlaybackSequence.isWaitingForActionLabels()) {
             turnActionDisplay.hide();
         }

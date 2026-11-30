@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -338,10 +339,10 @@ public final class OriginalAudio {
     public void beginBattleActionSounds() { finishBattleActionSounds(); }
 
     /** Called at each action-building label, with the private religion draw already resolved. */
-    public void playActionReveal(GameState.Action action, String[] physicalSlots,
+    public void playActionReveal(GameState.Action action, List<GameState.ActionBuildingEvent> buildings,
                                  int mediaVariant) {
         if (!soundEnabled) return;
-        ActionRevealSounds.play(action, physicalSlots, mediaVariant, actionRevealSink);
+        ActionRevealSounds.play(action, buildings, mediaVariant, actionRevealSink);
     }
 
     /** Stop each retained id, without stopping another owner's voice of the same sample. */

@@ -1026,6 +1026,10 @@
       "worldRevealsSourceOneShotsAndClosesOnlyBattleVoices"
     ],
     [
+      "com.example.worlddomination.game.rendering.ActionRevealAudioInstrumentedTest",
+      "attackRevealPlaysTheHatchCueInBothShipQueueOrders"
+    ],
+    [
       "com.example.worlddomination.game.assets.BitmapPixmapTransferInstrumentedTest",
       "exactTransferForPremultipliedAndUnpremultipliedPixels"
     ],
