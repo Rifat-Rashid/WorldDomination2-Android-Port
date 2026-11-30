@@ -28,6 +28,9 @@ PROPAGANDA = "com.example.worlddomination.game.ui.PropagandaUiInstrumentedTest"
 ACTION_MENUS = "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest"
 ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png"}
 PREPARED_SHIP_TUBE_EVIDENCE = {"source-ship-tube-reselected.png"}
+MIXED_ACTION_REPORT = (
+    "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest")
+MIXED_ACTION_REPORT_EVIDENCE = {"source-mixed-footer-propaganda-first.png", "source-mixed-footer-spy-first.png"}
 STOCK_CONTROLS = "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest"
 LEGAL_TERMINAL = "com.example.worlddomination.game.rendering.SourceLegalTerminalPlaybackInstrumentedTest"
 LEGAL_TERMINAL_EVIDENCE = {
@@ -382,6 +385,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
             names = {image.name for image in images}
             for selected_class, required, label in (
                     (ACTION_MENUS, ACTION_MENUS_EVIDENCE, "action menu zero budget"),
+                    (MIXED_ACTION_REPORT, MIXED_ACTION_REPORT_EVIDENCE, "mixed action results"),
                     (ACTION_MENUS, PREPARED_SHIP_TUBE_EVIDENCE, "prepared ship tube reselection"),
                     (STOCK_CONTROLS, PREPARED_STOCK_EVIDENCE, "prepared stock counts"),
                     (LEGAL_TERMINAL, LEGAL_TERMINAL_EVIDENCE, "legal terminal playback"),
