@@ -115,6 +115,7 @@ import com.example.worlddomination.game.rendering.SourceBattleTicker;
 import com.example.worlddomination.game.rendering.SourceEndgameRenderer;
 import com.example.worlddomination.game.rendering.SourceRivalCeasefireRenderer;
 import com.example.worlddomination.game.rendering.SourcePortraitInstructionStrip;
+import com.example.worlddomination.game.rendering.SourceControlHazard;
 import com.example.worlddomination.game.rendering.SourceRivalContaminationBadge;
 import com.example.worlddomination.game.assets.OriginalEndgameAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
@@ -443,6 +444,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private SourceHiddenHelpRenderer hiddenHelpRenderer;
     private BitmapFont hiddenHelpCommandFont, hiddenHelpWarningFont;
     private TextureRegion hiddenHelpCaretPixel;
+    private final SourceControlHazard controlHazard = new SourceControlHazard();
     private long sourcePresentationTicks;
     private final GlyphLayout hiddenHelpCommandGlyph = new GlyphLayout();
     private final GlyphLayout[] hiddenHelpWarningGlyphs = {
@@ -1183,6 +1185,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void fixedUpdate(float seconds) {
         sourcePresentationTicks++;
+        // The phone adapter holds its canonical HUD at the first hazard frame
+        // while the separate battle host is active.
+        if (game != null && !turnPlaybackSequence.isBlockingInput()) controlHazard.tick();
         ReferenceRandom frameRandom = battlePresentationRandom;
         boolean sourceFrameReady = frameRandom == null
                 || (flashAnimationAssets != null && flashAnimationAssets.isLoaded());
@@ -2725,16 +2730,22 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             font.setColor(ACTIONS[i].isPorted() ? Color.WHITE : DISABLED_TEXT);
             drawCentered(ACTIONS[i].label.toUpperCase(), row.x + row.width / 2f,
                     row.y + row.height / 2f + 4f, 10f);
-            if (game.isHumanActionControlBioloaded(ACTIONS[i])) {
-                float markerY = row.y + row.height / 2f;
-                drawBioloadMarker(row.x + 11f, markerY, 14f, 12f);
-                drawBioloadMarker(row.x + row.width - 11f, markerY, 14f, 12f);
-            }
         }
+        drawNavigationHazards();
         batch.end();
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
         drawScrollbar(navViewport, navigationScroll,
                 ACTIONS.length * (NAV_ROW_HEIGHT + NAV_ROW_GAP) - NAV_ROW_GAP);
+    }
+
+    private void drawNavigationHazards() {
+        if (!game.getHuman().isBioloaded() || !controlHazard.begin(batch, flashAnimationAssets)) return;
+        for (int index = 0; index < ACTIONS.length; index++) {
+            if (game.isHumanActionControlBioloaded(ACTIONS[index]) && navRows[index].overlaps(navViewport)) {
+                controlHazard.drawAction(batch, navRows[index]);
+            }
+        }
+        controlHazard.end(batch);
     }
 
     private void drawOriginalButton(Rectangle rectangle) {
@@ -3070,12 +3081,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     equipmentWeaponName(rowIndex));
             drawCentered(stock >= 0 ? Integer.toString(stock) : "-",
                     countX + countWidth / 2f, row.y + row.height / 2f + 3f, 9f);
-            if (isEquipmentBioloaded(rowIndex)) {
-                drawBioloadMarker(countX + countWidth - 1f,
-                        row.y + row.height / 2f + 7f, 10f, 9f);
-            }
         }
         font.getData().setScale(originalTextScale);
+        drawEquipmentHazards();
         batch.end();
 
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
@@ -3115,20 +3123,17 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return weaponName != null && game.isWeaponBioloaded(0, weaponName);
     }
 
-    /** Draws the recovered Flash contamination artwork over the affected control. */
-    private void drawBioloadMarker(float centerX, float centerY, float width, float height) {
-        TextureRegion marker = flashAnimationAssets == null ? null
-                : flashAnimationAssets.getShape(OriginalFlashAnimationAssets.BIO_CLOUD_SHAPE_ID);
-        if (marker == null) {
-            font.setColor(GREEN);
-            font.draw(batch, "BIO", centerX - width / 2f,
-                    centerY + font.getLineHeight() * 0.28f);
-            font.setColor(Color.WHITE);
-            return;
+    private void drawEquipmentHazards() {
+        if (!game.getHuman().isBioloaded() || !controlHazard.begin(batch, flashAnimationAssets)) return;
+        for (int index = 0; index < equipmentRows.length; index++) {
+            Rectangle row = equipmentRows[index];
+            if (!row.overlaps(equipmentViewport) || !isEquipmentBioloaded(index)) continue;
+            float height = Math.min(19f, row.height - 5f);
+            float countLeft = row.x + row.width - height * 62f / 26f - 5f;
+            float countTop = row.y + (row.height + height) / 2f;
+            controlHazard.drawStock(batch, countLeft, countTop, height);
         }
-        batch.setColor(1f, 1f, 1f, 0.9f);
-        batch.draw(marker, centerX - width / 2f, centerY - height / 2f, width, height);
-        batch.setColor(Color.WHITE);
+        controlHazard.end(batch);
     }
 
     private static String equipmentWeaponName(int rowIndex) {
@@ -5081,6 +5086,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         initializeGameplayAssets();
         game = nextGame;
+        controlHazard.restart();
         sourceActionMenu.reset();
         resetProductionSliderControls();
         cachedMessageCount = -1; // A different match can have the same turn and latest message.
@@ -5842,6 +5848,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void prepareTurnPlayback() {
+        controlHazard.restart();
         SourceHiddenCommands hidden = game.getHiddenCommands();
         hiddenBattleEffects.begin(hidden.isActive(SourceHiddenCommands.Flag.ORCA),
                 hidden.isActive(SourceHiddenCommands.Flag.NESSY),
@@ -6701,6 +6708,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             actionTubeAssets.dispose();
         }
         centerUiRenderer.dispose();
+        controlHazard.dispose();
         if (technologyArtwork != null) {
             technologyArtwork.dispose();
         }

@@ -262,6 +262,11 @@ PHONE_TOOLBAR_AUDIO_EVIDENCE = {
 BIOLOGICAL_PLAYBACK = "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest"
 CONTAMINATION_REPORT_EVIDENCE = {"source-incoming-contamination-footer.png"}
 
+CONTROL_HAZARDS = "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest"
+CONTROL_HAZARDS_EVIDENCE = {"source-control-hazard-phone.png"} | {
+    f"source-control-hazard-frame-{frame}.png" for frame in (2, 16, 44)
+}
+
 ENDGAME_FAILURE = "com.example.worlddomination.game.rendering.SourceEndgameInstrumentedTest"
 ENDGAME_FAILURE_EVIDENCE = {"source-endgame-unsaved-score.png"}
 RIVAL_CEASEFIRE = "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest"
@@ -449,6 +454,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                      "resource modal context recovery"),
                     (TECHNOLOGY_FIELDS, TECHNOLOGY_FIELDS_EVIDENCE, "technology fields"),
                     (BIOLOGICAL_PLAYBACK, CONTAMINATION_REPORT_EVIDENCE, "contamination report"),
+                    (CONTROL_HAZARDS, CONTROL_HAZARDS_EVIDENCE, "control hazard"),
                     (ENDGAME_FAILURE, ENDGAME_FAILURE_EVIDENCE, "unsaved score"),
                     (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire")):
                 if selected_class in group["classes"]:

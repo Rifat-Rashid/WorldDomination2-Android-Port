@@ -222,6 +222,8 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             assertEquals(TurnPlaybackSequence.Phase.IDLE, playback.getPhase());
             assertEquals(20, game.getTurn());
             assertTrue("The original locked control remains disabled", game.isHumanActionControlBioloaded(action));
+            // Wait for the bright authored phase before sampling the actual row.
+            for (int tick = 0; tick < 14; tick++) advance(app);
             renderStill(app);
             byte[] locked = readLeftLockMarker(row, viewport);
             int changed = newLimePixels(unlocked, locked);
@@ -255,8 +257,9 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
 
     private static byte[] readLeftLockMarker(Rectangle row, Viewport viewport) {
         float center = row.y + row.height / 2f;
-        Vector2 lower = viewport.project(new Vector2(row.x + 4f, center - 6f));
-        Vector2 upper = viewport.project(new Vector2(row.x + 18f, center + 6f));
+        float xCenter = row.x + row.width * 21.95f / 135f;
+        Vector2 lower = viewport.project(new Vector2(xCenter - 17f, center - 12f));
+        Vector2 upper = viewport.project(new Vector2(xCenter + 17f, center + 12f));
         int x = Math.round(lower.x), y = Math.round(lower.y);
         return ScreenUtils.getFrameBufferPixels(x, y,
                 Math.round(upper.x) - x, Math.round(upper.y) - y, false);
