@@ -1,6 +1,6 @@
 # Local Qwen opponents
 
-Qwen is optional and starts off. Open Settings and enable **qwen3 0.6b ai** on Android 13 or newer with an arm64-v8a process or an x86_64 process with AVX2, FMA, and F16C support. The game downloads the official 639 MB model over HTTPS on first use. It reports the transferred bytes, verifies the model, reports llama.cpp's weight-loader fraction, and then prepares the inference context. Ordinary opponents remain available until Qwen is ready. Once the model is cached, opponent inference works in airplane mode.
+Qwen is optional and starts off. Open Settings and enable **qwen3 0.6b ai** on Android 13 or newer with an arm64-v8a process or an x86_64 process with AVX2, FMA, and F16C support. Standard developer builds download the official 639 MB model over HTTPS on first use. The game reports the transferred bytes, verifies the model, reports llama.cpp's weight-loader fraction, and then prepares the inference context. Ordinary opponents remain available until Qwen is ready. Once the model is cached, opponent inference works in airplane mode.
 
 Turning Qwen off cancels work and releases the native engine when the worker stops. The verified model remains in app-private, backup-excluded storage. If the app reports a damaged file or interrupted transfer, use Retry in Settings. Uninstalling the app or clearing its app data also clears the model.
 
@@ -57,6 +57,14 @@ On Android 12L or earlier, run the separate QA class `com.example.worlddominatio
 
 For a self-contained offline APK, pass `-Pwd2QwenPackagedModel=<absolute GGUF path>` and `-Pwd2QwenPackagedSha256=<lowercase SHA-256>` to the Gradle wrapper. It verifies the weights and packages an uncompressed asset. Enabling the switch copies the asset to private storage with byte progress, verifies it, then loads the native model. Use this option for distributing a tested local candidate directly to a phone. It adds roughly the GGUF file size to the APK. The ordinary build acquires the stock model on demand.
 
-Set both `-Pwd2QwenDebugModelSha256=<lowercase SHA-256>` and `-Pwd2QwenDebugModelSize=<bytes>` when assembling a debug APK. Provision the file with `scripts/provision-qwen-model.py` using matching `--debug-sha256` and `--debug-size` options in addition to `--provision`. A separate debug application ID keeps the game and model caches isolated. The instrumented runtime uses the same architecture, embedded non-thinking template, context, constraint, and checksum validation as stock. Release builds use the official stock model.
+Set both `-Pwd2QwenDebugModelSha256=<lowercase SHA-256>` and `-Pwd2QwenDebugModelSize=<bytes>` when assembling a debug APK. Provision the file with `scripts/provision-qwen-model.py` using matching `--debug-sha256` and `--debug-size` options in addition to `--provision`. A separate debug application ID keeps the game and model caches isolated. The instrumented runtime uses the same architecture, embedded non-thinking template, context, constraint, and checksum validation as stock. Routine CI release builds default to the stock model.
 
 The smoke-trained Q8_0 export completed an offline, one-opponent Android round in 11.1 seconds at 898 prompt tokens. Disabling it during the following decision reproduced the seeded original AI settlement. The smoke run verifies that Android can execute a plan from the exported file. Model quality requires a held-out comparison.
+
+## Play release model
+
+The Play build uses the evaluated full-epoch 200,000-decision Qwen3-0.6B Q8_0
+export. Its exact size and checksum are recorded in `qwen_model_pack/model.properties`.
+The model arrives in an install-time asset pack. The existing Settings switch
+copies and verifies it locally before loading the runtime. Use the procedure in
+[Android beta release](BETA_RELEASE.md) to prepare the upload.

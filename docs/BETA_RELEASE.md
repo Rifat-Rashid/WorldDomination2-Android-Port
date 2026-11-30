@@ -37,24 +37,31 @@ keystores, passwords, or signing configuration in project files or commits.
 | `wd2UploadKeyAlias` | `WD2_UPLOAD_KEY_ALIAS` |
 | `wd2UploadKeyPassword` | `WD2_UPLOAD_KEY_PASSWORD` |
 
-With all four configured, use the confirmed ID:
+With all four configured, pass the permanent ID and the evaluated full-epoch
+200,000-decision Qwen3-0.6B Q8_0 GGUF. The build checks its size and checksum
+against `qwen_model_pack/model.properties` and delivers it in an install-time
+Play asset pack. Once installed, opponent inference works offline.
 
 ```powershell
-.\gradlew.bat --no-configuration-cache :app:preparePlayBeta -Pwd2ApplicationId=your.permanent.id
+.\gradlew.bat --no-configuration-cache :app:preparePlayBeta `
+    '-Pwd2ApplicationId=your.permanent.id' `
+    '-Pwd2QwenPlayModel=<absolute path to full-epoch/opponent-q8_0.gguf>'
 ```
 
 Back up the upload keystore securely. Android Studio's normal **Generate Signed
-App Bundle / APK** workflow is also supported.
+App Bundle / APK** workflow is also supported. Set `wd2QwenPlayModel` in
+user-level Gradle properties and sync before generating the App Bundle.
 
 Before uploading, use the official bundletool to validate the bundle and dump
-its manifest, then run:
+the base and `qwen_model_pack` manifests, then run:
 
 ```text
-python scripts/verify_android_bundle.py app/build/outputs/bundle/release/app-release.aab --manifest manifest.xml --require-upload
+python scripts/verify_android_bundle.py app/build/outputs/bundle/release/app-release.aab --manifest manifest.xml --model-pack-manifest model-pack.xml --require-upload
 ```
 
 This gate rejects an unsigned bundle, a placeholder application ID, a
-debuggable manifest, missing current UI/audio, and incompatible 64-bit native
+debuggable manifest, missing current UI/audio, incorrect model delivery or
+weights, and incompatible 64-bit native
 libraries. Signature authenticity should also be checked with JDK `jarsigner`.
 Increase the version code for each subsequent Play upload.
 
