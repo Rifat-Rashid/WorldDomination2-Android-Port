@@ -4846,8 +4846,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private boolean canInspectRivalRelationship() {
         return game != null && game.getHuman().alive
                 && game.getMatchStatus() == GameState.MatchStatus.ONGOING
-                && !isTurnInputBlocked() && !settingsMenu.isOpen() && showExitPromptSeconds <= 0f
-                && !hasPendingHumanDiplomacy();
+                && !isTurnInputBlocked() && !settingsMenu.isOpen() && showExitPromptSeconds <= 0f;
     }
 
     private boolean regardMeterAt(int playerId, float x, float y) {

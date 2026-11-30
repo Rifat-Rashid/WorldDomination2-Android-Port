@@ -20,7 +20,9 @@ import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.GameSettingsMenu;
+import com.example.worlddomination.game.ui.RivalPortraitLayout;
 import com.example.worlddomination.game.ui.SourceHelpState;
+import com.example.worlddomination.game.ui.SourceRivalRelationship;
 import com.example.worlddomination.platform.persistence.AndroidGameSaveStore;
 import com.example.worlddomination.testing.GameActivityScenario;
 import java.io.File;
@@ -109,6 +111,17 @@ public final class HumanDiplomacyResponseInstrumentedTest {
             assertFalse("The restored offer starts on the map", detailsOpen(app));
             assertArrayEquals(pendingGame, GameSaveCodec.encode(restored));
             assertEquals(2, restored.getPendingHumanDiplomacyProposal().proposerId);
+            Rectangle firstRival = ((Rectangle[]) field("portraitCards").get(app))[0];
+            Rectangle meter = new Rectangle();
+            RivalPortraitLayout.regardMeterBounds(firstRival, meter);
+            SettingsSaveLoadInstrumentedTest.tap(app, meter);
+            SourceRivalRelationship relationship = (SourceRivalRelationship) field("rivalRelationship").get(app);
+            assertEquals("The Python handset shows rival one's mood even with the offer pending",
+                    32, relationship.getTextFrame());
+            SettingsSaveLoadInstrumentedTest.tap(app, firstRival);
+            assertFalse("A rival portrait cannot replace the unanswered offer", detailsOpen(app));
+            assertEquals(2, restored.getPendingHumanDiplomacyProposal().proposerId);
+            assertArrayEquals(pendingGame, GameSaveCodec.encode(restored));
             tapFooter(app, 2);
             assertNull(restored.getPendingHumanDiplomacyProposal());
             assertFalse("The answer still settles on the next turn", restored.getHuman().hasCeasefireWith(2));
