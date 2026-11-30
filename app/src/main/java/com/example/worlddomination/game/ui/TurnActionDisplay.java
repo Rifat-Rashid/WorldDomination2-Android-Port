@@ -31,7 +31,12 @@ public final class TurnActionDisplay {
         alphaPercent = visible ? Math.min(80, alphaPercent + 20) : Math.max(0, alphaPercent - 20);
     }
 
-    public void hide() { visible = false; }
+    public void hide() {
+        // curActionText("none") seeks the empty caption before the clip fades out.
+        action = null;
+        participatingPlayers = 0;
+        visible = false;
+    }
     public GameState.Action getAction() { return action; }
     public boolean includesPlayer(int playerId) { return (participatingPlayers & (1 << playerId)) != 0; }
     public float getAlpha() { return alphaPercent / 100f; }

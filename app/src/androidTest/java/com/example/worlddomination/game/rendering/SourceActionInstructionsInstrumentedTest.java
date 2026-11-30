@@ -22,6 +22,7 @@ import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
+import com.example.worlddomination.game.ui.TurnActionDisplay;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -282,6 +283,10 @@ public final class SourceActionInstructionsInstrumentedTest {
                     assertTrue(cities.isBattleActive());
                     assertEquals("The canonical handset keeps its instruction during private playback",
                             SourceActionInstruction.SELECT_CITY, instruction.getText());
+                    TurnActionDisplay display = (TurnActionDisplay) field("turnActionDisplay").get(app);
+                    assertEquals("The source keeps the last economic announcement until handoff",
+                            GameState.Action.PROPAGANDA, display.getAction());
+                    assertEquals(0.8f, display.getAlpha(), 0f);
                     capture(app, "source-propaganda-private-instruction.png");
                 }
                 for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
