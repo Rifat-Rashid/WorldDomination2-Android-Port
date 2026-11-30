@@ -127,7 +127,7 @@ class NativeGroupTests(unittest.TestCase):
 
     def test_manifest_is_exact_closed_inventory_and_both_groups_make_beta(self):
         self.assertEqual(125, len(self.manifest["requiredClasses"]))
-        self.assertEqual(213, len(self.manifest["expectedCases"]))
+        self.assertEqual(214, len(self.manifest["expectedCases"]))
         self.assertEqual({"a", "b"}, {g["id"] for g in self.manifest["groups"]})
         self.assertEqual({"beta-ui-evidence", "propaganda-evidence"},
                          {e for g in self.manifest["groups"] for e in g["evidence"]})
@@ -344,8 +344,8 @@ class NativeGroupTests(unittest.TestCase):
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
         self.assertEqual(125, sum(row["classes"] for row in result.values()))
-        self.assertEqual(213, sum(row["executed"] for row in result.values()))
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(214, sum(row["executed"] for row in result.values()))
+        self.assertEqual(244, sum(row["requiredPngs"] for row in result.values()))
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
         self.fixture()
@@ -392,16 +392,19 @@ class NativeGroupTests(unittest.TestCase):
                 groups.verify_artifacts(self.manifest, self.root)
             image.write_bytes(PNG)
 
-    def test_missing_zero_budget_action_menu_capture_is_rejected(self):
+    def test_missing_source_action_menu_capture_is_rejected(self):
         self.fixture()
         group = next(g for g in self.manifest["groups"]
                      if groups.ACTION_MENUS in g["classes"])
         folder = (self.root / ("android-native-" + group["id"] + "-results")
                   / "reports/androidTests/beta-ui-evidence")
-        missing = folder / "source-diplomacy-zero-budget.png"
-        missing.unlink()
-        with self.assertRaisesRegex(ValueError, "Missing required action menu zero budget screenshots"):
-            groups.verify_artifacts(self.manifest, self.root)
+        for name in ("source-diplomacy-zero-budget.png", "source-spy-warning-text.png"):
+            image = folder / name
+            image.unlink()
+            with self.subTest(image=name), self.assertRaisesRegex(
+                    ValueError, "Missing required source action menus screenshots"):
+                groups.verify_artifacts(self.manifest, self.root)
+            image.write_bytes(PNG)
 
     def test_missing_prepared_ship_tube_reselection_capture_is_rejected(self):
         self.fixture()
@@ -538,7 +541,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(244, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD
