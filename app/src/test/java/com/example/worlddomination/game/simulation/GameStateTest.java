@@ -2513,6 +2513,8 @@ public final class GameStateTest {
         completeTurnWithResourcesAndMedia(state);
         assertEquals(afterOfferAndIncome + 10 + 41, state.getHuman().moneyMillions);
         assertFalse(state.getHuman().hasCeasefireWith(1));
+        assertTrue(state.getMessages(0).contains("Diplomacy was rejected."));
+        assertFalse(state.getMessages(1).contains("Diplomacy was rejected."));
     }
 
     @Test
@@ -2575,7 +2577,8 @@ public final class GameStateTest {
     }
 
     @Test
-    public void threeIncomingAiDemandsReserveFundsInReverseArrivalOrder() {
+    public void threeIncomingAiDemandsReserveFundsInReverseArrivalOrder()
+            throws ReflectiveOperationException {
         GameState state = new GameState(1, 23L, false);
         GameState.PlayerState receiver = state.getPlayerState(1);
         receiver.moneyMillions = 20;
@@ -2589,6 +2592,7 @@ public final class GameStateTest {
             setRegard(receiver, proposerId, 80);
         }
 
+        List<String> feedback = DiplomacyFeedbackTrace.observe(state, 1, 2, 3, 4);
         completeTurnWithResourcesAndMedia(state);
 
         assertFalse(receiver.hasCeasefireWith(2));
@@ -2600,13 +2604,10 @@ public final class GameStateTest {
         assertEquals(1_010, state.getPlayerState(4).moneyMillions);
         // Executed Presenter.updatePlayerVars_2 applies this fixture as
         // rejected 2, accepted 4, accepted 3 after the source's two reversals.
-        List<String> messages = state.getMessages(receiver.id);
-        int secondRejected = messages.indexOf("Nation 1 rejected diplomacy with nation 2.");
-        int fourthAccepted = messages.indexOf("Nation 1 accepted diplomacy with nation 4.");
-        int thirdAccepted = messages.indexOf("Nation 1 accepted diplomacy with nation 3.");
-        assertTrue(secondRejected >= 0);
-        assertTrue(fourthAccepted > secondRejected);
-        assertTrue(thirdAccepted > fourthAccepted);
+        assertEquals(List.of("2: Diplomacy was rejected.",
+                        "4: Diplomacy was accepted. $ 10.000.000 was added to you bank account.",
+                        "3: Diplomacy was accepted. $ 10.000.000 was added to you bank account."),
+                feedback);
     }
 
     @Test
