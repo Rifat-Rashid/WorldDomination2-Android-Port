@@ -36,6 +36,9 @@ ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png", "source-spy-warning
 DIPLOMACY_RESULTS = "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest"
 DIPLOMACY_RESULTS_EVIDENCE = {"source-diplomacy-demand-answer-footer.png"}
 PREPARED_SHIP_TUBE_EVIDENCE = {"source-ship-tube-reselected.png"}
+SPY_REPORT = (
+    "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest")
+SPY_REPORT_EVIDENCE = {"source-spy-money-only-result.png", "source-spy-money-only-research.png"}
 STOCK_CONTROLS = "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest"
 LEGAL_TERMINAL = "com.example.worlddomination.game.rendering.SourceLegalTerminalPlaybackInstrumentedTest"
 LEGAL_TERMINAL_EVIDENCE = {
@@ -400,6 +403,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
             for selected_class, required, label in (
                     (ACTION_MENUS, ACTION_MENUS_EVIDENCE, "source action menus"),
                     (DIPLOMACY_RESULTS, DIPLOMACY_RESULTS_EVIDENCE, "diplomacy result"),
+                    (SPY_REPORT, SPY_REPORT_EVIDENCE, "spy result"),
                     (ACTION_MENUS, PREPARED_SHIP_TUBE_EVIDENCE, "prepared ship tube reselection"),
                     (STOCK_CONTROLS, PREPARED_STOCK_EVIDENCE, "prepared stock counts"),
                     (LEGAL_TERMINAL, LEGAL_TERMINAL_EVIDENCE, "legal terminal playback"),

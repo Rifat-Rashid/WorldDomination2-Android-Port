@@ -3575,7 +3575,6 @@ public final class GameState {
         ActionOrder[] carrierPreparations = new ActionOrder[players.length];
         List<BiologicalEffect> biologicalEffects = new ArrayList<>();
         TurnPopulationChanges populationChanges = new TurnPopulationChanges();
-        List<PlayerMessage> spyResultMessages = new ArrayList<>();
         List<SpyOutcome> spyOutcomes = new ArrayList<>();
         Map<Integer, Set<String>> newlyInvented = new LinkedHashMap<>();
         for (ActionOrder order : turnOrders) {
@@ -3617,7 +3616,7 @@ public final class GameState {
         // Battle.createBattleScriptVars replays spy results in reverse order.
         // Build every theft first; only then clamp transfers to live balances.
         for (int index = spyOutcomes.size() - 1; index >= 0; index--) {
-            applySpyOutcome(spyOutcomes.get(index), spyResultMessages, newlyInvented);
+            applySpyOutcome(spyOutcomes.get(index), newlyInvented);
         }
         // Battle.createBattleScriptVars builds its result list in action order,
         // then replays that list backwards. Its score/event order is therefore
@@ -3807,9 +3806,6 @@ public final class GameState {
         }
         collectActionBuildingEvents(turnOrders);
         turn++;
-        for (PlayerMessage message : spyResultMessages) {
-            addMessage(message.playerId, message.text);
-        }
         queuedActions.clear();
         invalidateResearchChoices();
         cancelSelection();
@@ -4280,7 +4276,6 @@ public final class GameState {
                     order.actionBuildingFrameName == null
                             ? order.spyBuilding : order.actionBuildingFrameName,
                     attacker.religionCode));
-            addMessage(attacker, "Spy operation completed against nation " + defender.id + ".");
             return;
         }
         if (defender.hasCeasefireWith(attacker.id)) {
@@ -5030,8 +5025,8 @@ public final class GameState {
             }
         }
         if (!availableSpyActions.isEmpty()) {
-            // The recovered model chooses a spy objective here; it controls the
-            // mission report while the stolen technologies/stock are resolved below.
+            // Flash records a nonempty objective in _spyArr[1] even when
+            // the mission steals nothing. Preserve its draw before item selection.
             random.nextInt(availableSpyActions.size());
         }
 
@@ -5061,25 +5056,24 @@ public final class GameState {
         outcomes.add(new SpyOutcome(attacker, defender, moneyAmount, stolenWeapons));
     }
 
-    private void applySpyOutcome(SpyOutcome outcome, List<PlayerMessage> resultMessages,
-                                 Map<Integer, Set<String>> newlyInvented) {
+    private void applySpyOutcome(SpyOutcome outcome, Map<Integer, Set<String>> newlyInvented) {
         PlayerState attacker = outcome.attacker;
         PlayerState defender = outcome.defender;
         int stolenMoney = (int) Math.min(defender.moneyMillions, outcome.money);
         defender.moneyMillions -= stolenMoney;
         attacker.moneyMillions += stolenMoney;
-        List<String> attackerDetails = new ArrayList<>(outcome.weapons.size());
-        List<String> defenderDetails = new ArrayList<>();
+        StringBuilder attackerDetails = new StringBuilder();
+        StringBuilder defenderDetails = new StringBuilder();
         for (WeaponState targetWeapon : outcome.weapons) {
             WeaponState matchingWeapon = attacker.weapons.get(targetWeapon.definition.name);
-            String prettyName = getTechnologyLabel(targetWeapon.definition.technology);
+            String prettyName = targetWeapon.definition.sourceDisplayName();
             if (matchingWeapon.active) {
                 matchingWeapon.inStock++;
                 if (targetWeapon.inStock > 0) {
                     targetWeapon.inStock--;
                 }
-                attackerDetails.add("WEAPON: " + prettyName);
-                defenderDetails.add("STOLEN: " + prettyName);
+                attackerDetails.append("WEAPON: ").append(prettyName).append(" <br/> ");
+                defenderDetails.append("STOLEN: ").append(prettyName).append(" <br/> ");
             } else {
                 matchingWeapon.active = true;
                 String technology = targetWeapon.definition.technology;
@@ -5090,47 +5084,22 @@ public final class GameState {
                 if (attacker.id == 0) {
                     invalidateResearchChoices();
                 }
-                attackerDetails.add("TECHNOLOGY: " + prettyName);
+                attackerDetails.append(" TECHNOLOGY: ").append(prettyName).append(" <br/> ");
             }
         }
-        resultMessages.add(new PlayerMessage(attacker.id,
-                formatSpyMissionResult(true, false, stolenMoney,
-                        attackerDetails, defenderDetails)));
-        resultMessages.add(new PlayerMessage(defender.id,
-                formatSpyMissionResult(false, true, stolenMoney,
-                        attackerDetails, defenderDetails)));
+        // doTR_from_battle publishes both messages before later turn summaries.
+        addMessage(attacker, formatSpyMissionResult(true, stolenMoney, attackerDetails));
+        addMessage(defender, formatSpyMissionResult(false, stolenMoney, defenderDetails));
     }
 
-    static String formatSpyMissionResult(boolean attackerIsHuman, boolean defenderIsHuman,
-                                         int stolenMoneyMillions,
-                                         List<String> attackerDetails,
-                                         List<String> defenderDetails) {
-        if (attackerIsHuman) {
-            if (stolenMoneyMillions > 0) {
-                return appendSpyDetails("YOUR SPY STOLE $" + stolenMoneyMillions
-                        + ".000.000", attackerDetails, ", ");
-            }
-            if (!attackerDetails.isEmpty()) {
-                return "YOUR SPY STOLE " + String.join(", ", attackerDetails);
-            }
-            return "YOUR SPY DID NOT STEAL ANYTHING";
+    static String formatSpyMissionResult(boolean sentMission, int stolenMoneyMillions, CharSequence details) {
+        if (stolenMoneyMillions > 0) {
+            String intro = sentMission ? "YOUR SPY STOLE" : "AN ENEMY SPY STOLE";
+            return intro + " <br/> $" + stolenMoneyMillions + ".000.000,<br/> " + details;
         }
-        if (defenderIsHuman) {
-            if (stolenMoneyMillions > 0) {
-                return appendSpyDetails("AN ENEMY SPY STOLE $" + stolenMoneyMillions
-                        + ".000.000", defenderDetails, "; ");
-            }
-            if (!attackerDetails.isEmpty()) {
-                return appendSpyDetails("A ENEMY SPY STOLE", defenderDetails, "; ");
-            }
-            return "AN ENEMY SPY WAS STOPPED";
-        }
-        return null;
-    }
-
-    private static String appendSpyDetails(String message, List<String> details,
-                                           String separator) {
-        return details.isEmpty() ? message : message + separator + String.join(", ", details);
+        // The source still has an objective string when nothing was stolen.
+        String intro = sentMission ? "YOUR SPY STOLE" : "A ENEMY SPY STOLE";
+        return intro + " <br/>" + details;
     }
 
     private static String spyActionCategory(Action action) {

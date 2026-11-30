@@ -304,6 +304,10 @@
       "promptsWarnRearmAndExpireOnlyOnGameplayTicks"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "spyMoneyOnlyReportUsesSourceLinesBeforeResearch"
+    ],
+    [
       "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest",
       "equipmentRowShowsThreeSourceSwitchFramesAndPreviewCount"
     ],

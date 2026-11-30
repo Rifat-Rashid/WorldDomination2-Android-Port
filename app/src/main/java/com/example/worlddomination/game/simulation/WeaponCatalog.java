@@ -34,15 +34,22 @@ public final class WeaponCatalog {
             this.maxKillsMillions = maxKillsMillions;
         }
 
-        /** WeaponStock.boughtMSG uses the unit labels, which can differ from the technology. */
-        String productionLabel() {
+        /** The original WeaponSlot caption, including names that differ from the technology. */
+        String sourceDisplayName() {
             switch (name) {
                 case "plane1": return "FIGHTER JET";
                 case "soldier2": return "SEAL";
                 case "soldier4": return "SPECIAL UNIT";
+                default: return TechnologyCatalog.byName(technology).prettyName;
+            }
+        }
+
+        /** Defense entries use a separate caption in the original purchase report. */
+        String productionLabel() {
+            switch (name) {
                 case "antiAir": return "Anti Aircraft";
                 case "antiRocket": return "Anti Rocket";
-                default: return TechnologyCatalog.byName(technology).prettyName;
+                default: return sourceDisplayName();
             }
         }
     }

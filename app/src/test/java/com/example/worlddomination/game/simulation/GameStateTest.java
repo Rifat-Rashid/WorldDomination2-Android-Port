@@ -1873,8 +1873,8 @@ public final class GameStateTest {
         assertEquals(0, spy.inStock);
         assertEquals(0, attacker.spyReadiness);
         assertTrue(defender.moneyMillions < 1_000);
-        assertTrue(state.getMessages().contains(
-                "Spy operation completed against nation 1."));
+        assertTrue(state.getMessages().stream()
+                .anyMatch(message -> message.startsWith("YOUR SPY STOLE <br/> $")));
     }
 
     @Test
@@ -1902,7 +1902,7 @@ public final class GameStateTest {
         assertEquals(1, defenderSoldier.inStock);
         assertEquals(0, state.getWeaponStock(0, "spy1"));
         assertTrue(attacker.score > 0);
-        assertEquals("YOUR SPY STOLE TECHNOLOGY: SOLDIER", state.getLatestMessage());
+        assertTrue(state.getMessages().contains("YOUR SPY STOLE <br/> TECHNOLOGY: SOLDIER <br/> "));
         assertTrue(state.getMessages(1).stream()
                 .anyMatch(message -> message.startsWith("A ENEMY SPY STOLE")));
         assertFalse(state.getMessages(1).stream()
@@ -1910,7 +1910,7 @@ public final class GameStateTest {
     }
 
     @Test
-    public void spyMissionWithNoFundsOrAvailableItemReportsNoTheft() {
+    public void spyMissionWithNoFundsOrAvailableItemKeepsSourceObjectiveHeading() {
         GameState state = new GameState(1, 15L, false);
         GameState.PlayerState attacker = state.getHuman();
         GameState.PlayerState defender = state.getPlayerState(1);
@@ -1926,7 +1926,8 @@ public final class GameStateTest {
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
 
-        assertEquals("YOUR SPY DID NOT STEAL ANYTHING", state.getLatestMessage());
+        assertTrue(state.getMessages().contains("YOUR SPY STOLE <br/>"));
+        assertTrue(state.getMessages(1).contains("A ENEMY SPY STOLE <br/>"));
         assertEquals(0, state.getWeaponStock(0, "spy1"));
         assertEquals(0, attacker.spyReadiness);
     }
@@ -1955,49 +1956,55 @@ public final class GameStateTest {
 
         assertEquals(2, defender.getWeapons().get("antiAir").inStock);
         assertEquals(2, defender.getWeapons().get("antiRocket").inStock);
-        assertEquals("YOUR SPY DID NOT STEAL ANYTHING", state.getLatestMessage());
+        assertTrue(state.getMessages().contains("YOUR SPY STOLE <br/>"));
+        assertTrue(state.getMessages(1).contains("A ENEMY SPY STOLE <br/>"));
     }
 
     @Test
-    public void spyMissionResultForHumanAttackerIncludesStolenMoneyAndWeapons() {
-        String result = GameState.formatSpyMissionResult(true, false, 25,
-                Collections.singletonList("WEAPON: ROCKET (10 MEG)"),
-                Collections.<String>emptyList());
-
-        assertEquals("YOUR SPY STOLE $25.000.000, WEAPON: ROCKET (10 MEG)", result);
+    public void spyMissionReportPreservesSeparateMoneyAndItemLines() {
+        assertEquals("YOUR SPY STOLE <br/> $25.000.000,<br/> WEAPON: FIGHTER JET <br/>  TECHNOLOGY: SEAL <br/> ",
+                GameState.formatSpyMissionResult(true, 25, "WEAPON: FIGHTER JET <br/>  TECHNOLOGY: SEAL <br/> "));
+        assertEquals("AN ENEMY SPY STOLE <br/> $25.000.000,<br/> STOLEN: FIGHTER JET <br/> ",
+                GameState.formatSpyMissionResult(false, 25, "STOLEN: FIGHTER JET <br/> "));
     }
 
     @Test
-    public void spyMissionResultForHumanAttackerReportsTechnologyOrNoTheft() {
-        assertEquals("YOUR SPY STOLE TECHNOLOGY: SOLDIER",
-                GameState.formatSpyMissionResult(true, false, 0,
-                        Collections.singletonList("TECHNOLOGY: SOLDIER"),
-                        Collections.<String>emptyList()));
-        assertEquals("YOUR SPY DID NOT STEAL ANYTHING",
-                GameState.formatSpyMissionResult(true, false, 0,
-                        Collections.<String>emptyList(), Collections.<String>emptyList()));
+    public void spyMissionReportShowsOnlyItemsVisibleToEachNation() {
+        assertEquals("YOUR SPY STOLE <br/> TECHNOLOGY: SEAL <br/> ",
+                GameState.formatSpyMissionResult(true, 0, " TECHNOLOGY: SEAL <br/> "));
+        assertEquals("A ENEMY SPY STOLE <br/>", GameState.formatSpyMissionResult(false, 0, ""));
     }
 
     @Test
-    public void spyMissionResultForHumanDefenderReportsMoneyAndStolenWeapons() {
-        String result = GameState.formatSpyMissionResult(false, true, 50,
-                Collections.singletonList("TECHNOLOGY: ROCKET (10 MEG)"),
-                Collections.singletonList("STOLEN: ROCKET (10 MEG)"));
-
-        assertEquals("AN ENEMY SPY STOLE $50.000.000; STOLEN: ROCKET (10 MEG)", result);
+    public void spyMissionReportOmitsTheMoneyLineWhenTheVictimRunsOutOfFunds() {
+        assertEquals("YOUR SPY STOLE <br/>WEAPON: SPECIAL UNIT <br/> ",
+                GameState.formatSpyMissionResult(true, 0, "WEAPON: SPECIAL UNIT <br/> "));
+        assertEquals("A ENEMY SPY STOLE <br/>STOLEN: SPECIAL UNIT <br/> ",
+                GameState.formatSpyMissionResult(false, 0, "STOLEN: SPECIAL UNIT <br/> "));
     }
 
     @Test
-    public void spyMissionResultForHumanDefenderReportsHiddenTechnologyAndStoppedSpies() {
-        assertEquals("A ENEMY SPY STOLE",
-                GameState.formatSpyMissionResult(false, true, 0,
-                        Collections.singletonList("TECHNOLOGY: SOLDIER"),
-                        Collections.<String>emptyList()));
-        assertEquals("AN ENEMY SPY WAS STOPPED",
-                GameState.formatSpyMissionResult(false, true, 0,
-                        Collections.<String>emptyList(), Collections.<String>emptyList()));
-        assertNull(GameState.formatSpyMissionResult(false, false, 0,
-                Collections.<String>emptyList(), Collections.<String>emptyList()));
+    public void sourceSpyAndResearchTurnPlacesTheMoneyOnlyReportBeforeSummaries() {
+        GameSetup setup = new GameSetup(129L);
+        setup.setDifficulty(0);
+        for (int leader = 0; leader < 4; leader++) {
+            assertTrue(setup.toggleOpponent(leader));
+        }
+        GameState state = new GameState(setup);
+        state.selectAction(GameState.Action.ATTACK);
+        assertTrue(state.configureAttack(1, 4, "spy1"));
+        assertTrue(state.selectSpyBuilding("factory"));
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.RESEARCH);
+        assertTrue(state.selectResearchTechnology("spy3"));
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+
+        assertEquals("YOUR SPY STOLE <br/> $8.000.000,<br/> ", state.getMessages().get(0));
+        assertEquals("AN ENEMY SPY STOLE <br/> $8.000.000,<br/> ", state.getMessages(1).get(0));
+        assertEquals(73, state.getHuman().moneyMillions);
+        assertTrue(state.getHuman().hasTechnology("spy3"));
+        assertTrue(state.getMessages().stream().anyMatch(message -> message.contains("invented")));
     }
 
     @Test
@@ -2097,8 +2104,8 @@ public final class GameStateTest {
         assertEquals(1, defender.getWeaponStockByName("warhead2"));
         assertEquals(1, defender.getWeaponStockByName("soldier3"));
         assertEquals(attackerRocketBefore + 1, attacker.getWeaponStockByName("rocket1"));
-        assertEquals("YOUR SPY STOLE $120.000.000, WEAPON: ROCKET (10 MEG)",
-                state.getLatestMessage());
+        assertTrue(state.getMessages().contains(
+                "YOUR SPY STOLE <br/> $120.000.000,<br/> WEAPON: ROCKET (10 MEG) <br/> "));
     }
 
     @Test
