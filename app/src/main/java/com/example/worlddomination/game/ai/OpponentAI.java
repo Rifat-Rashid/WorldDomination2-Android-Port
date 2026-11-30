@@ -957,13 +957,14 @@ public final class OpponentAI {
         boolean allowPre = !carriers.isEmpty();
         boolean hasSpy = hasAvailableSpy(attacker, plannedUse);
         boolean allowDir = hasAvailableSoldier(attacker, plannedUse) || hasSpy;
-        if (!duplicateAttack && !allowDir && !allowPre && !hasSpy) {
+        boolean forceRouteDraw = duplicateAttack || attacker.hasExpiredShipPreparation();
+        if (!forceRouteDraw && !allowDir && !allowPre) {
             return decisions;
         }
 
-        // A preserved duplicate chooses a route unconditionally in getTarget,
-        // including when neither route currently has an available weapon.
-        int selectedRoute = duplicateAttack || (allowPre && allowDir)
+        // Model.getTarget enters the same unconditional route draw for a
+        // preserved duplicate or an inactive ship left by an unlaunched order.
+        int selectedRoute = forceRouteDraw || (allowPre && allowDir)
                 ? randomInclusive(random, 1, 2)
                 : allowPre ? 1 : 2;
         if (selectedRoute == 1) {
