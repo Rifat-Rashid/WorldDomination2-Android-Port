@@ -76,6 +76,22 @@ public final class ConfirmTurnAnimationTest {
         for (int i = 0; i < 30; i++) assertFalse(animation.tick(STEP));
     }
 
+    @Test public void returningPlaybackFaceClosesBeforeItCanConfirmFreshOrders() {
+        ConfirmTurnAnimation animation = new ConfirmTurnAnimation();
+        animation.beginPlaybackReturn();
+        assertEquals(11, animation.getFrame());
+        for (int expected = 10; expected >= 1; expected--) {
+            assertFalse(animation.press(2, false));
+            assertFalse(animation.synchronize(2, false));
+            assertFalse(animation.tick(STEP));
+            assertFalse(animation.isPending());
+            assertEquals(expected, animation.getFrame());
+        }
+        assertTrue(animation.synchronize(2, false));
+        for (int tick = 0; tick < 10; tick++) assertFalse(animation.tick(STEP));
+        assertTrue(animation.press(2, false));
+    }
+
     @Test public void interruptedOrInvalidClockStepsDoNotAdvanceConfirmation() {
         ConfirmTurnAnimation animation = open();
         animation.press(2, false);

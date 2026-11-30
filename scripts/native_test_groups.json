@@ -367,6 +367,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "privateBattleKeepsCommittedTubeArtAndBlocksTurnControls"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
       "economyMenusRouteTouchesReserveBudgetsAndRefundTheirOwnSlots"
     ],
     [
