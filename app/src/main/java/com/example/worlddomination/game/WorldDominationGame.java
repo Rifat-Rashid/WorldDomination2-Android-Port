@@ -1211,7 +1211,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (cityRenderer != null) cityRenderer.captureSourceCityFrame(battlefieldDisplay);
         }
         if (game != null) {
-            sourceActionInstruction.tick();
+            if (sourceFrameReady) sourceActionInstruction.tick(frameRandom == null);
             if (canInspectRivalRelationship()) rivalRelationship.tick();
             else rivalRelationship.reset();
         }

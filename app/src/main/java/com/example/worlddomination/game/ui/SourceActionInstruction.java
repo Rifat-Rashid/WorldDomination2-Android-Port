@@ -51,9 +51,10 @@ public final class SourceActionInstruction {
         else if (ceasefire) show(CEASEFIRE);
     }
 
-    public void tick() {
-        if (ticksRemaining == 0) return;
-        if (--ticksRemaining == 0) text = null;
+    /** The private battle host advances time, but only the canonical host dispatches the timeout. */
+    public void tick(boolean canonicalHostActive) {
+        if (ticksRemaining > 0) ticksRemaining--;
+        if (ticksRemaining == 0 && canonicalHostActive) text = null;
     }
 
     private void show(String next) {
