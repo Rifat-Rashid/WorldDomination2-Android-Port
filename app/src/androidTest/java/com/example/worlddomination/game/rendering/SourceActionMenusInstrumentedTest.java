@@ -202,6 +202,8 @@ public final class SourceActionMenusInstrumentedTest {
             int initialFunds = state.getTurnMoneyMillions();
             Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
             Rectangle mapButton = (Rectangle) field("actionMapButton").get(app);
+            Rectangle modal = (Rectangle) field("modal").get(app);
+            assertFalse("MAP clears the authored dialog and its budget", mapButton.overlaps(modal));
             GameState.Action[] rows = GameState.Action.navigationValues();
             assertEquals(9, rows.length);
             // Seed-zero RealTest phone center frames 2, 6, 10, 14, 55, 18, 66, 72 and 79.
