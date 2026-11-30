@@ -13,7 +13,8 @@ import java.util.zip.CRC32;
 public final class GameSaveCodec {
     public static final int MAX_SAVE_BYTES = 2 * 1024 * 1024;
     private static final int MAGIC = 0x57443253; // WD2S
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
+    private static final int FIRST_VERSION = 1;
     private static final int HEADER_BYTES = 3 * Integer.BYTES;
 
     private GameSaveCodec() { }
@@ -46,14 +47,17 @@ public final class GameSaveCodec {
         }
         try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(encoded))) {
             if (input.readInt() != MAGIC) throw new IOException("Invalid saved match header");
-            if (input.readInt() != VERSION) throw new IOException("Unsupported saved match version");
+            int version = input.readInt();
+            if (version < FIRST_VERSION || version > VERSION) {
+                throw new IOException("Unsupported saved match version");
+            }
             int expectedChecksum = input.readInt();
             CRC32 checksum = new CRC32();
             checksum.update(encoded, HEADER_BYTES, encoded.length - HEADER_BYTES);
             if (expectedChecksum != (int) checksum.getValue()) {
                 throw new IOException("Saved match checksum does not match");
             }
-            GameState game = GameState.readCheckpoint(input);
+            GameState game = GameState.readCheckpoint(input, version >= 2);
             if (input.read() != -1) throw new IOException("Unexpected data after saved match");
             return game;
         }

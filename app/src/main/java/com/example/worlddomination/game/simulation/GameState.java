@@ -349,6 +349,7 @@ public final class GameState {
         private final Set<Action> bioloadedActions = new LinkedHashSet<>();
         private String preparedCarrierName;
         private int preparedLaunchSlot = -1;
+        private boolean expiredShipPreparation;
         private boolean bioloaded;
         private int turnBattleCasualties;
         private int turnBattleKills;
@@ -544,6 +545,11 @@ public final class GameState {
         /** The source's consumed carrier that is staged for a prepared strike. */
         public String getPreparedCarrierName() {
             return preparedCarrierName;
+        }
+
+        /** Model.getTarget can still see the ship type after an unlaunched preparation expires. */
+        public boolean hasExpiredShipPreparation() {
+            return expiredShipPreparation;
         }
 
         public boolean isBioloaded() {
@@ -969,7 +975,7 @@ public final class GameState {
                 ? ((ReferenceRandom) random).copy() : null;
     }
 
-    private GameState(DataInput input) throws IOException {
+    private GameState(DataInput input, boolean hasExpiredShipState) throws IOException {
         difficulty = readCheckpointInt(input, 0, 2, "difficulty");
         opponentTurnsEnabled = input.readBoolean();
         initialPlayerCount = readCheckpointInt(input, 2, players.length, "nation count");
@@ -983,7 +989,7 @@ public final class GameState {
         hiddenCommands.restore(flags, scoreCorrupt);
         boolean hasLivingOpponent = false;
         for (int playerId = 0; playerId < players.length; playerId++) {
-            players[playerId] = readCheckpointPlayer(input, playerId);
+            players[playerId] = readCheckpointPlayer(input, playerId, hasExpiredShipState);
             hasLivingOpponent |= playerId != 0 && players[playerId].alive;
         }
         if (!getHuman().alive || !hasLivingOpponent) {
@@ -1037,7 +1043,12 @@ public final class GameState {
 
     /** Reconstructs a new match directly from a validated save payload. */
     public static GameState readCheckpoint(DataInput input) throws IOException {
-        return new GameState(input);
+        return readCheckpoint(input, true);
+    }
+
+    /** Version-one payloads did not record expired ship preparation. */
+    public static GameState readCheckpoint(DataInput input, boolean hasExpiredShipState) throws IOException {
+        return new GameState(input, hasExpiredShipState);
     }
 
     private static void writeCheckpointPlayer(DataOutput output, PlayerState player)
@@ -1095,9 +1106,11 @@ public final class GameState {
         output.writeInt(player.turnBattleCasualties);
         output.writeInt(player.turnBattleKills);
         output.writeInt(player.turnResourcesGained);
+        output.writeBoolean(player.expiredShipPreparation);
     }
 
-    private PlayerState readCheckpointPlayer(DataInput input, int playerId) throws IOException {
+    private PlayerState readCheckpointPlayer(DataInput input, int playerId, boolean hasExpiredShipState)
+            throws IOException {
         int leaderId = readCheckpointInt(input, -1, GameSetup.leaders().size() - 1, "leader");
         String religionCode = input.readUTF();
         if (!Arrays.asList("bhu", "chr", "com", "jew", "mus").contains(religionCode)) {
@@ -1183,6 +1196,10 @@ public final class GameState {
         player.turnBattleCasualties = input.readInt();
         player.turnBattleKills = input.readInt();
         player.turnResourcesGained = input.readInt();
+        player.expiredShipPreparation = hasExpiredShipState && input.readBoolean();
+        if (player.expiredShipPreparation && player.preparedCarrierName != null) {
+            throw new IOException("A ready carrier cannot also have an expired ship preparation");
+        }
         return player;
     }
 
@@ -4928,6 +4945,7 @@ public final class GameState {
             }
             PlayerState player = playerById(preparation.playerId);
             player.preparedCarrierName = preparation.weaponName;
+            player.expiredShipPreparation = false;
             player.preparedLaunchSlot = usesFixedPreparedLaunchSlot(preparation.actionBuildingFrameName)
                     ? preparation.actionBuildingSlot : -1;
         }
@@ -4938,6 +4956,9 @@ public final class GameState {
             if (!player.alive || player.preparedCarrierName == null) {
                 continue;
             }
+            // Sub_presenter.turnResults cancels an unused carrier by changing
+            // its status. A completed launch has already cleared the ready slot.
+            player.expiredShipPreparation = "ship".equals(player.preparedCarrierName);
             player.preparedCarrierName = null;
             player.preparedLaunchSlot = -1;
             boolean usedPreparedAttackAction = false;
