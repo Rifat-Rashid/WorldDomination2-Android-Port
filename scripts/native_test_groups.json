@@ -494,6 +494,10 @@
       "satelliteAndConcurrentChinookKeepSourceOrderThroughCleanup"
     ],
     [
+      "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
+      "satelliteLaunchKeepsSecondSlotAndReleasesFirstForResources"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SatelliteAudioInstrumentedTest",
       "productionAudioResumesMutedSatelliteChainAfterActivityPause"
     ],
