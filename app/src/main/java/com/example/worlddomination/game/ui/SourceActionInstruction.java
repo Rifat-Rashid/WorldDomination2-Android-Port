@@ -18,8 +18,8 @@ public final class SourceActionInstruction {
     public int getTicksRemaining() { return ticksRemaining; }
 
     /** Keep the footer free for action controls and committed history. */
-    public boolean showsInPortraitStrip(boolean actionSelected, boolean battlePlaying) {
-        return text != null && (actionSelected || battlePlaying || !WELCOME.equals(text));
+    public boolean showsInPortraitStrip(boolean actionSelected, boolean hasSettledTurn) {
+        return text != null && (actionSelected || hasSettledTurn || !WELCOME.equals(text));
     }
 
     public void resetWelcome() { show(WELCOME); }
