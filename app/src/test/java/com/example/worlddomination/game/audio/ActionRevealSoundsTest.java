@@ -4,10 +4,12 @@ import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.rendering.SourceActionLabelMapping;
 import com.example.worlddomination.game.rendering.TurnPlaybackSequence;
 import org.junit.Test;
 
 import java.io.InputStreamReader;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -19,7 +21,7 @@ import java.util.Map;
 import static org.junit.Assert.*;
 
 public final class ActionRevealSoundsTest {
-    private static final String[] EMPTY = new String[10];
+    private static final List<GameState.ActionBuildingEvent> EMPTY = List.of();
 
     @Test public void legalLabelStartsMatchIndependentSourceTrace() throws Exception {
         JsonValue captured = trace();
@@ -27,7 +29,8 @@ public final class ActionRevealSoundsTest {
         JsonValue legal = captured.get("legal");
         assertEquals(10, legal.size);
         for (JsonValue caseData = legal.child; caseData != null; caseData = caseData.next) {
-            String[] slots = slotsFromCapture(caseData.get("positions").get("indexOrder"));
+            List<GameState.ActionBuildingEvent> buildings = buildingsFromCapture(
+                    caseData.get("positions").get("scanOrder"));
             List<GameState.Action> selected = new ArrayList<>();
             for (JsonValue building = caseData.get("sourceAllTurnBuildings").child;
                  building != null; building = building.next) {
@@ -46,7 +49,7 @@ public final class ActionRevealSoundsTest {
                 GameState.Action action = sequence.advance(1f / 24f);
                 if (action != null) {
                     final int sourceTick = tick;
-                    ActionRevealSounds.play(action, slots, mediaVariant,
+                    ActionRevealSounds.play(action, buildings, mediaVariant,
                             cue -> actual.add(event(sourceTick, cue)));
                 }
             }
@@ -66,19 +69,18 @@ public final class ActionRevealSoundsTest {
         }
     }
 
-    private static String[] slotsFromCapture(JsonValue positions) {
-        String[] slots = new String[10];
+    private static List<GameState.ActionBuildingEvent> buildingsFromCapture(JsonValue positions)
+            throws Exception {
+        List<GameState.ActionBuildingEvent> buildings = new ArrayList<>();
         for (JsonValue position = positions.child; position != null; position = position.next) {
+            String frame = position.getString("building", null);
+            if (frame == null || frame.isEmpty()) continue;
             String clipName = position.getString("clipName", null);
-            if (clipName == null) continue;
-            assertTrue(clipName.matches("ab[0-4]_[12]"));
-            int player = clipName.charAt(2) - '0';
-            int slot = clipName.charAt(4) - '0';
-            assertEquals(player, position.getInt("player"));
-            assertNull(slots[player * 2 + slot - 1]);
-            slots[player * 2 + slot - 1] = position.getString("building");
+            int player = position.getInt("player");
+            assertTrue(clipName == null || clipName.matches("ab" + player + "_[12]"));
+            buildings.add(building(player, clipName == null ? 0 : clipName.charAt(4) - '0', frame));
         }
-        return slots;
+        return buildings;
     }
 
     private static GameState.Action actionFromCapturedAliases(JsonValue aliases, String frame) {
@@ -110,33 +112,57 @@ public final class ActionRevealSoundsTest {
         return tick + "|" + Integer.parseInt(symbol) + "|" + name;
     }
 
-    @Test public void physicalSlotsFollowCapturedReverseOrderAndDedupRules() throws Exception {
+    @Test public void logicalRowsFollowCapturedReverseKeysAndDedupRules() throws Exception {
         JsonValue boundary = trace().get("boundary");
         JsonValue duplicated = boundary.get("duplicatePreAttack");
-        String[] slots = new String[10];
+        List<GameState.ActionBuildingEvent> buildings = new ArrayList<>();
         JsonValue names = duplicated.get("names");
-        for (int i = 0; i < names.size; i++) slots[i ^ 1] = names.getString(i);
+        for (int index = names.size - 1; index >= 0; index--) {
+            // Logical arrival order is independent of the assigned physical slots.
+            buildings.add(building(index / 2, 1 + index % 2, names.getString(index)));
+        }
         List<String> actual = new ArrayList<>();
-        ActionRevealSounds.play(GameState.Action.PREPARED_ATTACK, slots, 0,
+        ActionRevealSounds.play(GameState.Action.PREPARED_ATTACK, buildings, 0,
                 cue -> actual.add(event(3, cue)));
         assertEquals(capturedEvents(duplicated.get("starts")), actual);
         assertEquals(3, actual.size());
         actual.clear();
-        Arrays.fill(slots, null);
-        slots[0] = "hatch";
-        slots[9] = "hatch";
-        ActionRevealSounds.play(GameState.Action.ATTACK, slots, 0,
+        buildings = List.of(building(0, 1, "hatch"), building(4, 2, "hatch"));
+        ActionRevealSounds.play(GameState.Action.ATTACK, buildings, 0,
                 cue -> actual.add(event(4, cue)));
         assertEquals(capturedEvents(boundary.get("attackHatches")), actual);
         assertEquals(2, actual.size());
         actual.clear();
-        ActionRevealSounds.play(GameState.Action.PRODUCTION, slots, 0,
+        ActionRevealSounds.play(GameState.Action.PRODUCTION, buildings, 0,
                 cue -> actual.add(event(0, cue)));
         assertEquals(Arrays.asList(event(0, OriginalAudio.Cue.PRODUCTION_REVEAL)), actual);
         actual.clear();
         ActionRevealSounds.play(GameState.Action.PREPARED_ATTACK, EMPTY, 0,
                 cue -> actual.add(event(0, cue)));
         assertEquals(boundary.get("empty").size, actual.size());
+    }
+
+    @Test public void originalAttackCueStartsEvenWhenTheShipReplacesTheHatch() throws Exception {
+        for (int slot : new int[]{1, 2}) {
+            List<GameState.ActionBuildingEvent> buildings = List.of(building(0, slot, "hatch"),
+                    building(0, 2, "ship"));
+            List<String> actual = new ArrayList<>();
+            // Original seed 101, turn 13, both queue orders. The hatch and ship
+            // share ab0_2 when ship preparation was queued first.
+            ActionRevealSounds.play(GameState.Action.ATTACK, buildings, 0,
+                    cue -> actual.add(event(192, cue)));
+            assertEquals(List.of("192|8|unit_Suicide Hatch.wav"), actual);
+        }
+    }
+
+    private static GameState.ActionBuildingEvent building(int player, int slot, String frame)
+            throws Exception {
+        Constructor<GameState.ActionBuildingEvent> constructor = GameState.ActionBuildingEvent.class
+                .getDeclaredConstructor(int.class, GameState.Action.class, int.class,
+                        String.class, String.class, int.class);
+        constructor.setAccessible(true);
+        return constructor.newInstance(player, SourceActionLabelMapping.actionForFrame(frame),
+                slot, frame, "christian", 0);
     }
 
     private static List<String> capturedEvents(JsonValue starts) {
@@ -152,14 +178,13 @@ public final class ActionRevealSoundsTest {
         assertEquals("building_space_launch_2.wav",
                 boundary.get("missingSpace").get("missing").get(0).getString("linkage"));
         List<OriginalAudio.Cue> cues = new ArrayList<>();
-        String[] slots = new String[10];
-        slots[9] = "space";
-        ActionRevealSounds.play(GameState.Action.PREPARED_ATTACK, slots, 0, cues::add);
+        List<GameState.ActionBuildingEvent> buildings = List.of(building(4, 2, "space"));
+        ActionRevealSounds.play(GameState.Action.PREPARED_ATTACK, buildings, 0, cues::add);
         assertTrue(cues.isEmpty());
-        ActionRevealSounds.play(GameState.Action.MASS_MEDIA, slots, 4, cues::add);
+        ActionRevealSounds.play(GameState.Action.MASS_MEDIA, buildings, 4, cues::add);
         assertEquals(Arrays.asList(OriginalAudio.Cue.MASS_MEDIA_REVEAL_4), cues);
         cues.clear();
-        ActionRevealSounds.play(GameState.Action.MASS_MEDIA, slots, 0, cues::add);
+        ActionRevealSounds.play(GameState.Action.MASS_MEDIA, buildings, 0, cues::add);
         assertTrue(cues.isEmpty());
         assertTrue(boundary.get("disabled").getBoolean("rngUnchanged"));
     }
