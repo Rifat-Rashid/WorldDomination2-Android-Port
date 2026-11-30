@@ -95,6 +95,31 @@ final class SourceInterceptedAircraftTintPixels {
                 evidence("source-finite-intercepted-plane-t279-" + label + "-expected.png", expected);
                 evidence("source-finite-intercepted-plane-t279-" + label + "-wrongalpha.png", wrongAlpha);
                 assertPixels(label, actual, expected);
+                if (role == BattlefieldDisplayState.Kind.UNIT_DOT) {
+                    // This direct child stays at stage (0,0). IslandCamera.tree shifts a high
+                    // root to the left edge of the widened map, and leaves a low root centered.
+                    Rectangle phone = new Rectangle(0, 0, 1200, HEIGHT);
+                    byte[] wide = render(buffer, batch, () ->
+                            renderer.drawInterceptedAircraftRole(batch, phone, binding, role));
+                    assertArrayEquals("high-depth phone dot", actual, wide);
+                    BattlefieldDisplayState state = (BattlefieldDisplayState) field(app, "battlefieldDisplay");
+                    int occupied = binding.dot().getDepth();
+                    assertTrue(occupied > 300);
+                    state.clips().swapDepths(binding.dot(), 300);
+                    try {
+                        byte[] low = render(buffer, batch, () ->
+                                renderer.drawInterceptedAircraftRole(batch, phone, binding, role));
+                        Rectangle centered = new Rectangle(200, 0, WIDTH, HEIGHT);
+                        byte[] lowExpected = render(buffer, batch, () ->
+                                renderer.drawInterceptedAircraftRole(batch, centered, binding, role));
+                        assertArrayEquals("low-depth phone dot", lowExpected, low);
+                        assertTrue("low and high dot positions must differ",
+                                differingPixels(low, wide) > 0);
+                    } finally {
+                        state.clips().swapDepths(binding.dot(), occupied);
+                    }
+                    evidence("source-plane001-t279-phone-dot.png", wide);
+                }
                 assertTrue("double alpha must be visible in " + label,
                         differingPixels(expected, wrongAlpha) > 0);
             }

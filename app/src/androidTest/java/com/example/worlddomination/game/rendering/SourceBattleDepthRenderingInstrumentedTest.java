@@ -224,7 +224,7 @@ public final class SourceBattleDepthRenderingInstrumentedTest {
                     break;
                 case UNIT_DOT:
                     units.drawTargetDot(batch, bounds,
-                            command.binding.animation.getColorName());
+                            command.binding.animation.getColorName(), command.depth);
                     break;
                 default: throw new AssertionError("unexpected command " + command.kind);
             }
