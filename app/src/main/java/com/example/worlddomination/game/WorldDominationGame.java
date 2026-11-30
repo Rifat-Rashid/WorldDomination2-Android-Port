@@ -2578,7 +2578,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                                             .getPlayerColor()));
                         } else {
                             battleUnitRenderer.drawChinookActor(batch, mapBounds,
-                                    binding.animation, binding.actorIndex,
+                                    binding,
                                     item.kind == BattlefieldDisplayState.Kind.UNIT_SHADOW);
                         }
                     } else if (item.owner instanceof SourceSuicideDisplayDepths.Binding) {

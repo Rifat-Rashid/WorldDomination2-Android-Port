@@ -61,6 +61,65 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
                 SourceChinookDepthRenderingInstrumentedTest::verifyCityDust);
     }
 
+    @Test public void widescreenCameraTracksOccupiedClipDepthDuringDeployment() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = SourceChinookDepthsInstrumentedTest.gameReadyForAttack();
+            field("game").set(app, game);
+            ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
+            ((SourceBattleRecordClock) field("battleRecordClock").get(app)).reset();
+            invoke(app, "confirmTurnAndPreparePlayback");
+            SourceChinookDisplayDepths.Binding[] roles = SourceChinookDepthsInstrumentedTest.bindings(
+                    (BattlefieldDisplayState) field("battlefieldDisplay").get(app));
+            FlashBattleUnitRenderer units = (FlashBattleUnitRenderer) field("battleUnitRenderer").get(app);
+            SpriteBatch batch = new SpriteBatch();
+            FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, WIDTH, HEIGHT, false, true);
+            try {
+                batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, WIDTH, HEIGHT));
+                // Source IslandCamera.tree at 1200 x 600. The untracked turret starts at depth 5.
+                checkRoot(units, batch, buffer, roles[2], false, 5, 0f, 200f);
+                checkRoot(units, batch, buffer, roles[0], true, 22513, 420f, 220f);
+                invoke(app, "fixedUpdate", float.class, 1f / 24f);
+                checkRoot(units, batch, buffer, roles[0], false, 22512, 386.25f, 186.25f);
+                checkRoot(units, batch, buffer, roles[0], true, 22513, 386.25f, 186.25f);
+                checkRoot(units, batch, buffer, roles[2], false, 22511, 388.25f, 188.25f);
+                for (int tick = 2; tick <= 288; tick++) invoke(app, "fixedUpdate", float.class, 1f / 24f);
+                checkRoot(units, batch, buffer, roles[1], false, 22510, 184.25f, 0f);
+                invoke(app, "fixedUpdate", float.class, 1f / 24f);
+                checkRoot(units, batch, buffer, roles[1], false, 11630, 184.25f, 0f);
+                checkRoot(units, batch, buffer, roles[2], false, 11631, 184.25f, 0f);
+            } finally {
+                buffer.dispose();
+                batch.dispose();
+            }
+        });
+    }
+
+    private static void checkRoot(FlashBattleUnitRenderer units, SpriteBatch batch, FrameBuffer buffer,
+            SourceChinookDisplayDepths.Binding role, boolean shadow, int depth, float stageX,
+            float sourceCameraTranslation) throws Exception {
+        assertEquals(depth, (shadow ? role.shadow() : role.body()).getDepth());
+        assertEquals(stageX, (shadow ? role.animation.getChinookShadow()
+                : role.animation.getActor(role.actorIndex)).renderX, 0f);
+        // Compare the wide camera to the original stage translated by the captured shift.
+        // The framebuffer samples the same 800-pixel window from both renders.
+        Rectangle phone = new Rectangle(40, -50, 1200, HEIGHT);
+        Rectangle stage = new Rectangle(40 + sourceCameraTranslation, -50, WIDTH, HEIGHT);
+        byte[] actual = render(buffer, batch, () -> units.drawChinookActor(batch, phone,
+                role, shadow));
+        byte[] expected = render(buffer, batch, () -> units.drawChinookActor(batch, stage,
+                role, shadow));
+        if (depth == 22512 && !shadow) {
+            writeEvidence("source-chinook-wide-flight-actual.png", actual);
+            writeEvidence("source-chinook-wide-flight-expected.png", expected);
+        }
+        boolean painted = false;
+        for (int pixel = 3; pixel < expected.length; pixel += 4) {
+            if (expected[pixel] != 0) { painted = true; break; }
+        }
+        assertTrue("source clip must be visible at depth " + depth, painted);
+        assertArrayEquals("source camera pixels at depth " + depth, expected, actual);
+    }
+
     private static void verify(WorldDominationGame app) throws Exception {
         GameState game = SourceChinookDepthsInstrumentedTest.gameReadyForAttack();
         field("game").set(app, game);
@@ -432,12 +491,10 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
                             (FlashActionBuildingAnimation) command.item.owner);
                     break;
                 case UNIT_BODY:
-                    units.drawChinookActor(batch, bounds, command.binding.animation,
-                            command.binding.actorIndex, false);
+                    units.drawChinookActor(batch, bounds, command.binding, false);
                     break;
                 case UNIT_SHADOW:
-                    units.drawChinookActor(batch, bounds, command.binding.animation,
-                            command.binding.actorIndex, true);
+                    units.drawChinookActor(batch, bounds, command.binding, true);
                     break;
                 case UNIT_DOT:
                     units.drawTargetDot(batch, bounds,
