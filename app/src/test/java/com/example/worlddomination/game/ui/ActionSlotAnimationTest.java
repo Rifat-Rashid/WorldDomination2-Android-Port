@@ -153,7 +153,73 @@ public final class ActionSlotAnimationTest {
     }
 
     @Test
-    public void sourceBattleKeepsHumanTubesClosedAndNewTurnRestoresDefaultOpen() {
+    public void playbackRetainsTheResolvedSlotsWithoutRestartingTubeSounds() {
+        GameState state = new GameState(1, 17L);
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.RESOURCES);
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+        assertEquals(0, state.getQueuedActionCount());
+
+        List<ActionSlotAnimation.FrameCue> heard = new ArrayList<>();
+        ActionSlotAnimation animation = new ActionSlotAnimation(heard::add);
+        animation.showPlaybackOrders(state);
+        assertEquals(GameState.Action.MASS_MEDIA, animation.getDisplayedAction(0));
+        assertEquals(GameState.Action.RESOURCES, animation.getDisplayedAction(1));
+        assertEquals(ActionSlotAnimation.SET_FRAME, animation.getFrame(0));
+        assertEquals(ActionSlotAnimation.SET_FRAME, animation.getFrame(1));
+        assertEquals(1f, animation.getLabelAlpha(0), 0f);
+        assertFalse(animation.isAnimating());
+        animation.tick();
+
+        animation.beginPlaybackReturn();
+        for (int expected = 10; expected >= 1; expected--) {
+            animation.synchronize(state, false, false, 0f);
+            animation.tick();
+            assertEquals(expected, animation.getFrame(0));
+            assertEquals(expected, animation.getFrame(1));
+            assertEquals(GameState.Action.MASS_MEDIA, animation.getDisplayedAction(0));
+            assertEquals(GameState.Action.RESOURCES, animation.getDisplayedAction(1));
+        }
+        assertEquals(0f, animation.getLabelAlpha(0), 0f);
+        animation.synchronize(state, false, false, 0f);
+        animation.tick();
+        assertNull(animation.getDisplayedAction(0));
+        assertNull(animation.getDisplayedAction(1));
+        assertEquals(ActionSlotAnimation.OPEN_FRAME, animation.getFrame(0));
+        assertEquals(ActionSlotAnimation.OPEN_FRAME, animation.getFrame(1));
+        assertTrue(heard.isEmpty());
+    }
+
+    @Test
+    public void freshSelectionReplacesTheHeldLabelInItsOwnReturningSlot() {
+        GameState state = new GameState(1, 17L);
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.RESOURCES);
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+
+        ActionSlotAnimation animation = new ActionSlotAnimation();
+        animation.showPlaybackOrders(state);
+        animation.beginPlaybackReturn();
+        animation.tick();
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        animation.synchronize(state, false, false, 0f);
+        assertEquals(GameState.Action.MASS_MEDIA, animation.getDisplayedAction(0));
+        assertEquals(0f, animation.getLabelAlpha(0), 0f);
+        assertTrue(state.acceptSelectedAction());
+        animation.synchronize(state, false, false, 0f);
+        animation.tick();
+        assertEquals(GameState.Action.MASS_MEDIA, animation.getDisplayedAction(0));
+        assertEquals(ActionSlotAnimation.SET_FRAME, animation.getFrame(0));
+        assertEquals(GameState.Action.RESOURCES, animation.getDisplayedAction(1));
+        assertEquals(9, animation.getFrame(1));
+    }
+
+    @Test
+    public void planningKeepsHumanTubesClosedAndIdleRestoresDefaultOpen() {
         GameState state = new GameState(1, 17L);
         ActionSlotAnimation animation = new ActionSlotAnimation();
         animation.synchronize(state, true, false, 0);

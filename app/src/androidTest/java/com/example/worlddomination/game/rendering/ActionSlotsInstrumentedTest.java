@@ -17,6 +17,7 @@ import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.audio.OriginalAudio.Cue;
+import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.ActionSlotAnimation;
@@ -154,6 +155,104 @@ public final class ActionSlotsInstrumentedTest {
             assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(1));
             assertFooterReport(app, state, income);
         });
+    }
+
+    @Test public void privateBattleKeepsCommittedTubeArtAndBlocksTurnControls() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(157L);
+            setup.setDifficulty(0);
+            for (int leader = 1; leader <= 4; leader++) assertTrue(setup.toggleOpponent(leader));
+            GameState game = new GameState(setup);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            game.selectAction(GameState.Action.PROPAGANDA);
+            assertTrue(game.configurePropaganda(1, 4));
+            assertTrue(game.acceptSelectedAction());
+            game.selectAction(GameState.Action.RESOURCES);
+            assertTrue(game.acceptSelectedAction());
+            advance(app, 24);
+            byte[][] ready = readTurnControlPixels(app);
+
+            ConfirmTurnAnimation confirm = (ConfirmTurnAnimation) field("confirmTurnAnimation").get(app);
+            ActionSlotAnimation slots = (ActionSlotAnimation) field("actionSlotAnimation").get(app);
+            Rectangle confirmBounds = (Rectangle) field("confirmButton").get(app);
+            tap(app, confirmBounds);
+            assertEquals(ConfirmTurnAnimation.PRESSED_FRAME, confirm.getFrame());
+            advance(app, 19);
+            assertTrue("The existing close sequence still delays resolution", confirm.isPending());
+            assertEquals(0, game.getTurn());
+            assertEquals(0f, slots.getLabelAlpha(0), 0f);
+            assertEquals(0f, slots.getLabelAlpha(1), 0f);
+            advance(app, 1);
+            assertEquals(1, game.getTurn());
+            assertFalse(confirm.isPending());
+            assertEquals(0, game.getQueuedActionCount());
+
+            TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+            advance(app, 230);
+            assertTrue("The seed-157 handset is still in private playback", playback.isBlockingInput());
+            capture(app, "source-private-turn-controls.png");
+            assertEquals("The first committed tube stays visible during private playback",
+                    GameState.Action.PROPAGANDA, slots.getDisplayedAction(0));
+            assertEquals(GameState.Action.RESOURCES, slots.getDisplayedAction(1));
+            byte[][] shown = readTurnControlPixels(app);
+            assertArrayEquals("First tube and green label", ready[0], shown[0]);
+            assertArrayEquals("Second tube and green label", ready[1], shown[1]);
+            assertArrayEquals("Red confirm face", ready[2], shown[2]);
+            byte[] settledState = GameSaveCodec.encode(game);
+            tube(app, 0);
+            tube(app, 1);
+            tap(app, confirmBounds);
+            assertArrayEquals("Visible controls remain inert during playback", settledState,
+                    GameSaveCodec.encode(game));
+
+            for (int tick = 0; tick < 1500 && playback.isBlockingInput(); tick++) advance(app, 1);
+            assertFalse("The completed battle hands the screen back", playback.isBlockingInput());
+            assertEquals(GameState.Action.PROPAGANDA, slots.getDisplayedAction(0));
+            assertArrayEquals("The return frame still shows the retained red face", ready[2],
+                    readTurnControlPixels(app)[2]);
+            advance(app, 1);
+            assertEquals("The first canonical tick starts the authored shutter close",
+                    10, confirm.getFrame());
+            assertEquals(10, slots.getFrame(0));
+            assertEquals(10, slots.getFrame(1));
+            assertEquals(GameState.Action.PROPAGANDA, slots.getDisplayedAction(0));
+            assertEquals(GameState.Action.RESOURCES, slots.getDisplayedAction(1));
+            navigation(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            assertEquals("The first new order can be queued during return",
+                    GameState.Action.RESOURCES, game.getQueuedAction(0));
+            advance(app, 1);
+            assertEquals(GameState.Action.RESOURCES, slots.getDisplayedAction(0));
+            for (int expected = 8; expected >= 1; expected--) {
+                advance(app, 1);
+                assertEquals("The hatch closes once per canonical tick", expected, confirm.getFrame());
+                assertEquals(expected, slots.getFrame(1));
+            }
+            assertEquals(0f, slots.getLabelAlpha(1), 0f);
+            advance(app, 1);
+            assertEquals(ActionSlotAnimation.SET_FRAME, slots.getFrame(0));
+            assertNull("The unused tube clears into existing idle styling", slots.getDisplayedAction(1));
+            assertEquals(ActionSlotAnimation.OPEN_FRAME, slots.getFrame(1));
+            assertEquals(ConfirmTurnAnimation.CLOSED_FRAME, confirm.getFrame());
+        });
+    }
+
+    private static byte[][] readTurnControlPixels(WorldDominationGame app) throws Exception {
+        render(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Rectangle[] tubes = (Rectangle[]) field("actionSlots").get(app);
+        Rectangle[] controls = {tubes[0], tubes[1], (Rectangle) field("confirmButton").get(app)};
+        byte[][] pixels = new byte[controls.length][];
+        for (int index = 0; index < controls.length; index++) {
+            Rectangle bounds = controls[index];
+            Vector2 start = viewport.project(new Vector2(bounds.x, bounds.y));
+            Vector2 end = viewport.project(new Vector2(bounds.x + bounds.width, bounds.y + bounds.height));
+            int x = Math.round(start.x);
+            int y = Math.round(start.y);
+            pixels[index] = ScreenUtils.getFrameBufferPixels(x, y, Math.round(end.x) - x,
+                    Math.round(end.y) - y, false);
+        }
+        return pixels;
     }
 
     private static void assertFooterReport(WorldDominationGame app, GameState state, String expected)

@@ -39,6 +39,12 @@ import java.util.zip.GZIPInputStream;
 
 /** Loads original Flash timelines and caches their shapes, prioritizing setup portraits. */
 public final class OriginalFlashAnimationAssets implements Disposable {
+    private static final int PARKED_SUBMARINE_BODY = 4708;
+    private static final int PARKED_SUBMARINE_TINT = 2236;
+    private static final String PARKED_SUBMARINE_PAIR = "submarine-parked-pair";
+    private static final int PARKED_LEAF_PADDING = 2;
+    private TextureRegion parkedSubmarineBody;
+    private TextureRegion parkedSubmarineTint;
     private static final class ShapeOrigin {
         final float x;
         final float y;
@@ -235,6 +241,9 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             }
             generatedRegions.put(shapeId, region);
         }
+        TextureRegion pair = generatedAtlas.findRegion(PARKED_SUBMARINE_PAIR);
+        TextureRegion rawBody = generatedRegions.get(PARKED_SUBMARINE_BODY);
+        TextureRegion rawTint = generatedRegions.get(PARKED_SUBMARINE_TINT);
 
         synchronized (loadLock) {
             if (disposed) {
@@ -243,6 +252,13 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             }
             atlas = generatedAtlas;
             shapeRegions = Collections.unmodifiableMap(generatedRegions);
+            if (pair != null && rawBody != null && rawTint != null) {
+                int bodyWidth = rawBody.getRegionWidth();
+                parkedSubmarineBody = new TextureRegion(pair, PARKED_LEAF_PADDING,
+                        PARKED_LEAF_PADDING, bodyWidth, rawBody.getRegionHeight());
+                parkedSubmarineTint = new TextureRegion(pair, bodyWidth + PARKED_LEAF_PADDING * 3,
+                        PARKED_LEAF_PADDING, rawTint.getRegionWidth(), rawTint.getRegionHeight());
+            }
             loaded = true;
         }
         return true;
@@ -250,6 +266,17 @@ public final class OriginalFlashAnimationAssets implements Disposable {
 
     public boolean isLoaded() {
         return loaded;
+    }
+
+    /** Both frame-one leaves share an atlas page and keep their source origins. */
+    public TextureRegion getParkedSubmarineShape(int shapeId) {
+        if (shapeId == PARKED_SUBMARINE_BODY) return parkedSubmarineBody;
+        if (shapeId == PARKED_SUBMARINE_TINT) return parkedSubmarineTint;
+        return null;
+    }
+
+    public boolean hasParkedSubmarineShapes() {
+        return parkedSubmarineBody != null && parkedSubmarineTint != null;
     }
 
     /** True when all source setup portraits and the remove-leader shape are ready. */
@@ -521,6 +548,10 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             battleShapeIds.removeAll(earlyShapeIds);
             battleShapeIds.removeAll(loadedPortraitIds);
             packShapes(packer, battleShapeIds, loadedShapeOrigins);
+            if (battleShapeIds.contains(PARKED_SUBMARINE_BODY)
+                    && battleShapeIds.contains(PARKED_SUBMARINE_TINT)) {
+                packParkedSubmarineShapes(packer);
+            }
 
             synchronized (loadLock) {
                 if (disposed) {
@@ -643,6 +674,45 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                 packer.pack(regionName(shapeId), pixmap);
             } finally {
                 pixmap.dispose();
+            }
+        }
+    }
+
+    private void packParkedSubmarineShapes(PixmapPacker packer) {
+        float[] unusedOrigin = new float[2];
+        Pixmap body = decodeShape(PARKED_SUBMARINE_BODY, unusedOrigin);
+        try {
+            Pixmap tint = decodeShape(PARKED_SUBMARINE_TINT, unusedOrigin);
+            try {
+                int width = body.getWidth() + tint.getWidth() + 4 * PARKED_LEAF_PADDING;
+                int height = Math.max(body.getHeight(), tint.getHeight()) + 2 * PARKED_LEAF_PADDING;
+                Pixmap pair = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+                try {
+                    pair.setBlending(Pixmap.Blending.None);
+                    copyParkedLeaf(pair, body, PARKED_LEAF_PADDING, false);
+                    copyParkedLeaf(pair, tint, body.getWidth() + 3 * PARKED_LEAF_PADDING, true);
+                    packer.pack(PARKED_SUBMARINE_PAIR, pair);
+                } finally {
+                    pair.dispose();
+                }
+            } finally {
+                tint.dispose();
+            }
+        } finally {
+            body.dispose();
+        }
+    }
+
+    private static void copyParkedLeaf(Pixmap pair, Pixmap leaf, int left, boolean tintRed) {
+        int width = leaf.getWidth();
+        int height = leaf.getHeight();
+        for (int y = -1; y <= height; y++) {
+            for (int x = -1; x <= width; x++) {
+                int pixel = leaf.getPixel(Math.max(0, Math.min(x, width - 1)),
+                        Math.max(0, Math.min(y, height - 1)));
+                // The authored frame-one transform replaces RGB with red and preserves alpha.
+                pair.drawPixel(left + x, PARKED_LEAF_PADDING + y,
+                        tintRed ? (pixel & 255) | 0xff000000 : pixel);
             }
         }
     }
@@ -1278,6 +1348,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                 earlyUiAtlas = null;
             }
             shapeRegions = Collections.emptyMap();
+            parkedSubmarineBody = null;
+            parkedSubmarineTint = null;
             setupPortraitRegions = Collections.emptyMap();
             earlyUiRegions = Collections.emptyMap();
             portraitShapeIds = Collections.emptySet();

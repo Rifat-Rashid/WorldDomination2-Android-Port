@@ -367,6 +367,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "privateBattleKeepsCommittedTubeArtAndBlocksTurnControls"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
       "economyMenusRouteTouchesReserveBudgetsAndRefundTheirOwnSlots"
     ],
     [
@@ -668,6 +672,10 @@
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
       "legalSubmarinePreparationPaintsTheOwnHullAndCleansItsSourceSplash"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+      "originalParkedSubmarineInkSurvivesTheBattlefieldLayers"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",

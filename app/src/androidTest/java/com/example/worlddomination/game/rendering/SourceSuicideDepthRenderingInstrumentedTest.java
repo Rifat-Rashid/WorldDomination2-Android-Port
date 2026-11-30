@@ -230,6 +230,10 @@ public final class SourceSuicideDepthRenderingInstrumentedTest {
                     units.drawActionBuilding(batch, bounds,
                             (FlashActionBuildingAnimation) command.item.owner);
                     break;
+                case SUBMARINE_PREPARATION_SITE:
+                case SUBMARINE_LAUNCH_SITE:
+                    units.drawSubmarineSite(batch, bounds, (SourceSubmarineSite) command.item.owner);
+                    break;
                 case UNIT_BODY:
                 case UNIT_TINT:
                 case EFFECT:
@@ -255,7 +259,9 @@ public final class SourceSuicideDepthRenderingInstrumentedTest {
         return kind == BattlefieldDisplayState.Kind.CITY
                 || kind == BattlefieldDisplayState.Kind.CITY_MARKER
                 || kind == BattlefieldDisplayState.Kind.FLAG
-                || kind == BattlefieldDisplayState.Kind.ACTION_BUILDING;
+                || kind == BattlefieldDisplayState.Kind.ACTION_BUILDING
+                || kind == BattlefieldDisplayState.Kind.SUBMARINE_PREPARATION_SITE
+                || kind == BattlefieldDisplayState.Kind.SUBMARINE_LAUNCH_SITE;
     }
 
     private static GameState gameReadyForAttack() {

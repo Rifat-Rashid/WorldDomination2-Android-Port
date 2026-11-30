@@ -20,9 +20,9 @@ public final class SourceActionInstructionTest {
         assertEquals("You cannot target your own city...", SourceActionInstruction.OWN_CITY);
         assertEquals("You have a cease-fire treaty with this player...",
                 SourceActionInstruction.CEASEFIRE);
-        for (int i = 0; i < 107; i++) instruction.tick();
+        for (int i = 0; i < 107; i++) instruction.tick(true);
         assertEquals(SourceActionInstruction.WELCOME, instruction.getText());
-        instruction.tick();
+        instruction.tick(true);
         assertNull(instruction.getText());
     }
 
@@ -42,21 +42,21 @@ public final class SourceActionInstructionTest {
 
     @Test public void repeatRearmsButIdleQueueAndCancelDoNotReplacePrompt() {
         instruction.onSelectionUpdate(GameState.Action.DEFENSE, "defenseSelect");
-        for (int i = 0; i < 60; i++) instruction.tick();
+        for (int i = 0; i < 60; i++) instruction.tick(true);
         instruction.onSelectionUpdate(GameState.Action.DEFENSE, "defenseSelect");
         assertEquals(108, instruction.getTicksRemaining());
         instruction.onSelectionUpdate(null, null); // resetBtns after queue/cancel
         instruction.onSelectionUpdate(GameState.Action.DIPLOMACY, "diplomacy");
         assertEquals(SourceActionInstruction.SELECT_WEAPON, instruction.getText());
-        for (int i = 0; i < 107; i++) instruction.tick();
+        for (int i = 0; i < 107; i++) instruction.tick(true);
         assertEquals(SourceActionInstruction.SELECT_WEAPON, instruction.getText());
-        instruction.tick();
+        instruction.tick(true);
         assertNull(instruction.getText());
     }
 
     @Test public void completedAndUnrelatedMenusLeavePreviousTransientAlone() {
         instruction.onSelectionUpdate(GameState.Action.PREPARED_ATTACK, "preAttack2");
-        instruction.tick();
+        instruction.tick(true);
         String[] completedPrepared = {"preAttack-rocket1", "preAttack3-warhead",
                 "preAttack_space", "ship2", "preCancel"};
         for (String key : completedPrepared)
@@ -91,13 +91,13 @@ public final class SourceActionInstructionTest {
         assertEquals(SourceActionInstruction.CEASEFIRE, instruction.getText());
     }
 
-    @Test public void welcomeYieldsTheFooterToBattleHistoryAndKeepsItsDeadline() {
+    @Test public void welcomeYieldsTheFooterToSettledHistoryAndKeepsItsDeadline() {
         assertFalse(instruction.showsInPortraitStrip(false, true));
         instruction.resetWelcome();
         assertFalse(instruction.showsInPortraitStrip(false, false));
         assertTrue(instruction.showsInPortraitStrip(true, false));
 
-        instruction.tick();
+        instruction.tick(true);
         assertTrue(instruction.showsInPortraitStrip(false, true));
         assertEquals(SourceActionInstruction.WELCOME, instruction.getText());
         assertEquals(SourceActionInstruction.DURATION_TICKS - 1, instruction.getTicksRemaining());
@@ -105,6 +105,27 @@ public final class SourceActionInstructionTest {
         instruction.onCityAttempt(1, true);
         assertTrue(instruction.showsInPortraitStrip(false, false));
         assertTrue(instruction.showsInPortraitStrip(false, true));
+    }
+
+    @Test public void privateBattleHoldsAnOverdueLineUntilTheNextCanonicalTick() {
+        instruction.onSelectionUpdate(GameState.Action.PROPAGANDA, "propaganda1");
+        for (int i = 0; i < 11; i++) instruction.tick(true);
+        for (int i = 0; i < 261; i++) instruction.tick(false);
+        assertEquals(0, instruction.getTicksRemaining());
+        assertEquals(SourceActionInstruction.SELECT_CITY, instruction.getText());
+        instruction.tick(true);
+        assertNull(instruction.getText());
+    }
+
+    @Test public void shortBattleCountsAgainstTheOriginalDeadline() {
+        instruction.onCityAttempt(0, false);
+        for (int i = 0; i < 106; i++) instruction.tick(false);
+        instruction.tick(true);
+        assertEquals(SourceActionInstruction.OWN_CITY, instruction.getText());
+        instruction.tick(true);
+        assertNull(instruction.getText());
+        instruction.tick(false);
+        assertNull(instruction.getText());
     }
 
     private void prompt(GameState.Action action, String key, String expected) {
