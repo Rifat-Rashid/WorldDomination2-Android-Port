@@ -4,6 +4,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Music;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.MainActivity;
@@ -15,6 +24,7 @@ import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.testing.GameActivityScenario;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
@@ -37,7 +47,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
 
     @Test public void satelliteLaunchKeepsSecondSlotAndReleasesFirstForResources() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
-            GameState game = prepareTurn28(true);
+            GameState game = prepareTurn28(true, 0);
             // Medium seed 0, source turn 27: factory at ab0_1 and space at ab0_2.
             assertTrue(game.getLastTurnActionBuildings().stream().anyMatch(building ->
                     building.playerId == 0 && building.slot == 2 && "space".equals(building.frameName)));
@@ -84,7 +94,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
                     while (!assets.update() && System.nanoTime() < deadline) Thread.sleep(5);
                     assertTrue("Authored battle assets ready", assets.isLoaded());
 
-                    GameState game = prepareTurn28(false);
+                    GameState game = prepareTurn28(false, 0);
                     field("game").set(app, game);
                     ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
                     ((SourceBattleRecordClock) field("battleRecordClock").get(app)).reset();
@@ -259,7 +269,100 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
         }
     }
 
-    private static GameState prepareTurn28(boolean prepareWithFactory) {
+    @Test public void satelliteImpactMatchesOriginalBirthAndFirstPaintOnThePhone() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = prepareTurn28(false, 3);
+            field("game").set(app, game);
+            ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
+            ((SourceBattleRecordClock) field("battleRecordClock").get(app)).reset();
+            invoke(app, "confirmTurnAndPreparePlayback");
+            for (int tick = 1; tick <= 396; tick++) advance(app);
+            @SuppressWarnings("unchecked")
+            List<BattleAnimationSequence> active =
+                    (List<BattleAnimationSequence>) field("battleAnimations").get(app);
+            BattleAnimationSequence impact = active.stream().filter(effect ->
+                    "explosion_warhead_4".equals(effect.timeline.linkage)).findFirst().get();
+            assertTrue("unit1explosion is on authored frame one at tick 396", impact.isStarted());
+            assertNull("The first nine authored frames have no artwork", impact.getCurrentFrame());
+            for (int tick = 397; tick <= 404; tick++) {
+                advance(app);
+                assertNull("Empty explosion at tick " + tick, impact.getCurrentFrame());
+            }
+            advance(app);
+            assertNotNull("First paint is frame ten on tick 405", impact.getCurrentFrame());
+            assertEquals(1581, impact.getCurrentFrame().shapeId);
+            OriginalFlashAnimationAssets assets =
+                    (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
+            BattleExplosionRenderer renderer = new BattleExplosionRenderer(assets);
+            compareImpactArtwork(renderer, assets, impact, 1581, 405);
+            for (int tick = 406; tick <= 410; tick++) advance(app);
+            compareImpactArtwork(renderer, assets, impact, 1585, 410);
+            for (int tick = 411; tick <= 531; tick++) {
+                advance(app);
+                if (tick >= 486) {
+                    assertTrue("Impact retained at tick " + tick, active.contains(impact));
+                    assertEquals("Stopped on source frame 91", 1661, impact.getCurrentFrame().shapeId);
+                }
+            }
+            advance(app);
+            assertFalse("The owner releases its explosion on tick 532", active.contains(impact));
+        });
+    }
+
+    private static void compareImpactArtwork(BattleExplosionRenderer renderer,
+            OriginalFlashAnimationAssets assets, BattleAnimationSequence impact, int shapeId, int tick) {
+        TextureRegion leaf = assets.getShape(shapeId);
+        assertNotNull(leaf);
+        SpriteBatch batch = new SpriteBatch();
+        try {
+            for (int width : new int[]{800, 1194}) {
+                Rectangle bounds = new Rectangle(0, 0, width, 600);
+                FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, 600, false);
+                try {
+                    batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, width, 600));
+                    // The original projected unit1explosion, then registered the 200 x 206 bitmap.
+                    float rootX = width == 800 ? 251.25f : 301.73125f;
+                    byte[] expected = paintImpact(buffer, batch, () -> batch.draw(leaf,
+                            rootX - 104f, 600f - 76.85f + 135.95f - 206f, 200f, 206f));
+                    byte[] actual = paintImpact(buffer, batch, () -> renderer.draw(batch,
+                            bounds, java.util.Collections.singletonList(impact)));
+                    int visible = 0;
+                    for (int i = 0; i < expected.length; i += 4) {
+                        if ((expected[i] & 255) != 12 || (expected[i + 1] & 255) != 31
+                                || (expected[i + 2] & 255) != 54) visible++;
+                    }
+                    assertTrue("The original frame paints on-screen pixels", visible > 20);
+                    assertArrayEquals("Registered impact, width " + width + " tick " + tick,
+                            expected, actual);
+                    if (width == 1194) {
+                        File directory = InstrumentationRegistry.getInstrumentation()
+                                .getTargetContext().getExternalFilesDir("beta-ui-evidence");
+                        assertNotNull(directory);
+                        assertTrue(directory.isDirectory() || directory.mkdirs());
+                        Pixmap image = new Pixmap(width, 600, Pixmap.Format.RGBA8888);
+                        try {
+                            image.getPixels().put(actual).position(0);
+                            File png = new File(directory, "satellite-impact-t" + tick + ".png");
+                            PixmapIO.writePNG(Gdx.files.absolute(png.getAbsolutePath()), image, -1, true);
+                        } finally { image.dispose(); }
+                    }
+                } finally { buffer.dispose(); }
+            }
+        } finally { batch.dispose(); }
+    }
+
+    private static byte[] paintImpact(FrameBuffer buffer, SpriteBatch batch, Runnable draw) {
+        buffer.begin();
+        try {
+            Gdx.gl.glClearColor(12f / 255f, 31f / 255f, 54f / 255f, 1f);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+            batch.begin();
+            try { draw.run(); } finally { batch.end(); }
+            return ScreenUtils.getFrameBufferPixels(0, 0, buffer.getWidth(), buffer.getHeight(), false);
+        } finally { buffer.end(); }
+    }
+
+    private static GameState prepareTurn28(boolean prepareWithFactory, int targetCity) {
         GameSetup setup = new GameSetup(0L);
         assertTrue(setup.toggleOpponent(0));
         assertTrue(setup.toggleOpponent(1));
@@ -300,7 +403,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
         assertEquals(27, game.getTurn());
         rejected += rejectPending(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 0, "specialLoad"));
+        assertTrue(game.configurePreparedLaunch(1, targetCity, "specialLoad"));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         assertEquals(2, rejected);

@@ -538,6 +538,10 @@
       "satelliteLaunchKeepsSecondSlotAndReleasesFirstForResources"
     ],
     [
+      "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
+      "satelliteImpactMatchesOriginalBirthAndFirstPaintOnThePhone"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SatelliteAudioInstrumentedTest",
       "productionAudioResumesMutedSatelliteChainAfterActivityPause"
     ],

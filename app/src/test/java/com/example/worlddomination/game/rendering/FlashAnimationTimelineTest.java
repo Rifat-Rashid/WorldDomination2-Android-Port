@@ -372,6 +372,30 @@ public final class FlashAnimationTimelineTest {
     }
 
     @Test
+    public void satelliteImpactStopsOnAuthoredFrameUntilItsOwnerIsDetached() throws IOException {
+        FlashAnimationTimeline timeline = FlashAnimationTimeline.fromSymbol(
+                findSymbol(loadSourceScene(), "explosion_warhead_4"), 24f);
+        FlashSatelliteAnimation satellite = new FlashSatelliteAnimation(
+                FlashBattleRoutes.createSatelliteStrike(0, 1, 3, 1, "mus"), 0);
+        BattleAnimationSequence impact = BattleAnimationSequence.satelliteImpact(timeline, satellite);
+        assertTrue(impact.isStarted());
+        assertEquals(251.25f, impact.sourceX, 0f);
+        for (int frame = 1; frame < 10; frame++) {
+            assertNull(impact.getCurrentFrame());
+            impact.tick();
+        }
+        assertEquals(1581, impact.getCurrentFrame().shapeId);
+        for (int frame = 11; frame <= 150; frame++) {
+            impact.tick();
+            if (frame >= 91) assertEquals(1661, impact.getCurrentFrame().shapeId);
+        }
+        satellite.detach();
+        impact.tick();
+        assertTrue(impact.isFinished());
+        assertNull(impact.getCurrentFrame());
+    }
+
+    @Test
     public void diplomacyCoverageShapesRemainMasksAtEverySourceStyle() throws IOException {
         FlashAnimationTimeline timeline = FlashAnimationTimeline.fromSymbol(
                 findSymbolById(loadSourceScene(), 5171), 24f);
