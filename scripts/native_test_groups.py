@@ -34,7 +34,11 @@ PROPAGANDA_CITY_EVIDENCE = {
 ACTION_MENUS = "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest"
 ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png", "source-spy-warning-text.png"}
 DIPLOMACY_RESULTS = "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest"
-DIPLOMACY_RESULTS_EVIDENCE = {"source-diplomacy-demand-answer-footer.png"}
+DIPLOMACY_RESULTS_EVIDENCE = {
+    "source-diplomacy-demand-answer-footer.png",
+    "source-diplomacy-pending-map.png",
+    "source-diplomacy-pending-details.png",
+}
 PREPARED_SHIP_TUBE_EVIDENCE = {"source-ship-tube-reselected.png"}
 SPY_REPORT = (
     "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest")

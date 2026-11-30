@@ -428,7 +428,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 assertEquals(rejected.get("sourceProposal").getInt("_option"), proposal.optionIndex);
                 assertEquals(rejected.getDouble("rngBefore"), state.createPresentationRandomCopy().nextDouble(), 0d);
             }
-            render(app); sourceTap(app, 55f, 258f);
+            render(app); tap(app, ((Rectangle[]) value(app, "actionFooterButtons"))[1]);
         }
 
         private void queue(String requested) throws Exception {

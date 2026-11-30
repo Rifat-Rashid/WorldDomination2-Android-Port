@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
@@ -678,18 +679,34 @@ public final class SourceActionMenusInstrumentedTest {
                     app.keyDown(com.badlogic.gdx.Input.Keys.BACK); assertNull(state.getSelectedAction());
 
                     state = fresh(app); assertTrue(state.submitDiplomacyProposal(1, 0, 0));
+                    tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[0]);
                     capture(app, "source-diplomacy-offer.png"); sourceTap(app, 307, 258);
                     assertNull(state.getPendingHumanDiplomacyProposal());
                     assertFalse("The source settles the answer on the next turn",
                             state.getHuman().hasCeasefireWith(1));
                     state = fresh(app); assertTrue(state.submitDiplomacyProposal(1, 0, 3));
                     state.getHuman().turnMoneyMillions = 0;
-                    capture(app, "source-diplomacy-demand.png"); sourceTap(app, 307, 258);
+                    Rectangle[] pendingFooter = (Rectangle[]) field("actionFooterButtons").get(app);
+                    tap(app, pendingFooter[0]);
+                    capture(app, "source-diplomacy-demand.png");
+                    tap(app, (Rectangle) field("actionMapButton").get(app));
+                    byte[] unpaid = GameSaveCodec.encode(state);
+                    tap(app, pendingFooter[2]);
                     assertTrue(menu(app).hasPendingError());
+                    assertFalse(field("pendingDiplomacyDetailsOpen").getBoolean(app));
+                    tap(app, pendingFooter[1]);
+                    assertTrue(menu(app).hasPendingError());
+                    assertArrayEquals(unpaid, GameSaveCodec.encode(state));
+                    tap(app, pendingFooter[0]);
                     capture(app, "source-diplomacy-warning.png");
+                    tap(app, (Rectangle) field("actionMapButton").get(app));
+                    assertFalse(field("pendingDiplomacyDetailsOpen").getBoolean(app));
+                    assertTrue(menu(app).hasPendingError());
+                    tap(app, pendingFooter[0]);
                     sourceTap(app, 307, 258); assertTrue(menu(app).hasPendingError());
                     sourceControlTap(app, "diplomacy_error", "error_window/btnOK");
                     assertFalse(menu(app).hasPendingError());
+                    assertTrue(field("pendingDiplomacyDetailsOpen").getBoolean(app));
                     sourceTap(app, 55, 258); assertNull(state.getPendingHumanDiplomacyProposal());
                 } catch (Throwable error) {
                     failure.set(error);
@@ -852,7 +869,7 @@ public final class SourceActionMenusInstrumentedTest {
         ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
         render(app);
         played.clear();
-        sourceTap(app, 50f, 259f);
+        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[1]);
         assertNull(game.getPendingHumanDiplomacyProposal());
         assertFalse(game.getHuman().hasCeasefireWith(2));
         assertCancelCue("Reject incoming diplomacy", played);
