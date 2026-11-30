@@ -69,13 +69,82 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
         verifyRoles(1200, 588.5f);
     }
 
+    @Test public void interceptedBomberExplosionUsesItsOwnPhonePosition() throws Exception {
+        JsonValue oracle = fixture("intercept");
+        JsonValue row = oracle.get("rows").get(268);
+        JsonValue effect = row.get(7);
+        assertTrue(row.get(9).asBoolean());
+        assertEquals(22517, row.get(8).asInt());
+        assertEquals(232.97812668284905, effect.get(0).asDouble(), 0);
+        assertEquals(147.20742173674918, effect.get(1).asDouble(), 0);
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            SourceInterceptedAircraftDisplayDepths binding = playTo(app, oracle, 268);
+            assertEquals("explosion003", binding.getExplosionLinkage());
+            assertEquals(4, binding.getExplosionFrameIndex());
+            assertEquals(22517, binding.explosion().getDepth());
+            OriginalFlashAnimationAssets assets = (OriginalFlashAnimationAssets)
+                    field(WorldDominationGame.class, "flashAnimationAssets").get(app);
+            FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer)
+                    field(WorldDominationGame.class, "battleUnitRenderer").get(app);
+            assertEquals(1818, assets.getTimeline("explosion003").getFrame(4).layers[0].shapeId);
+            TextureRegion leaf = assets.getShape(1818);
+            assertNotNull(leaf);
+            Rectangle bounds = new Rectangle(0, 0, 1200, HEIGHT);
+            SpriteBatch batch = new SpriteBatch();
+            FrameBuffer buffer = null;
+            try {
+                buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 1200, HEIGHT, false, true);
+                batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, 1200, HEIGHT));
+                byte[] actual = render(buffer, batch, () -> renderer.drawInterceptedAircraftRole(
+                        batch, bounds, binding, BattlefieldDisplayState.Kind.EFFECT));
+                // Python IslandCamera.tree projects this legal root to 265.95625.
+                // Exported explosion003 frame 5 is shape1818 registered at (-54, -47).
+                byte[] expected = render(buffer, batch, () -> batch.draw(leaf, 265.95625f - 54f,
+                        HEIGHT - (float) effect.get(1).asDouble() + 47f - leaf.getRegionHeight()));
+                evidence("source-bomber-t268-impact-actual.png", actual);
+                assertPixels(actual, expected);
+            } finally {
+                if (buffer != null) buffer.dispose();
+                batch.dispose();
+            }
+        });
+    }
+
+    private static JsonValue fixture(String outcome) throws Exception {
+        try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext().getAssets()
+                .open("source-finite-plane002-" + outcome + ".json")) {
+            return new JsonReader().parse(input);
+        }
+    }
+
+    private static SourceInterceptedAircraftDisplayDepths playTo(WorldDominationGame app,
+            JsonValue oracle, int tickCount) throws Exception {
+        Method builder = SourceBomberPlaybackInstrumentedTest.class.getDeclaredMethod(
+                "legalGame", JsonValue.class);
+        builder.setAccessible(true);
+        GameState game = (GameState) builder.invoke(null, oracle);
+        assertEquals("source setup color", 5, game.getPlayerState(0).getPlayerColor());
+        field(WorldDominationGame.class, "game").set(app, game);
+        ((BattlefieldCityRenderer) field(WorldDominationGame.class, "cityRenderer")
+                .get(app)).reset(game);
+        ((SourceBattleRecordClock) field(WorldDominationGame.class,
+                "battleRecordClock").get(app)).reset();
+        invoke(app, "confirmTurnAndPreparePlayback");
+        for (int tick = 1; tick <= tickCount; tick++)
+            invoke(app, "fixedUpdate", float.class, 1f / 24f);
+
+        @SuppressWarnings("unchecked")
+        List<SourceInterceptedAircraftDisplayDepths> bindings =
+                (List<SourceInterceptedAircraftDisplayDepths>) field(
+                        WorldDominationGame.class,
+                        "sourceInterceptedAircraftBindings").get(app);
+        assertEquals(1, bindings.size());
+        return bindings.get(0);
+    }
+
     private static void verifyRoles(int width, float expectedRootX) throws Exception {
         Rectangle bounds = new Rectangle(0, 0, width, HEIGHT);
-        JsonValue oracle;
-        try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
-                .getAssets().open("source-finite-plane002-success.json")) {
-            oracle = new JsonReader().parse(input);
-        }
+        JsonValue oracle = fixture("success");
         assertEquals("legal unforced finite prepared plane2", oracle.getString("mode"));
         JsonValue source = oracle.get("rows").get(TICK);
         assertEquals(394.25d, source.get(2).get(0).asDouble(), 0d);
@@ -89,27 +158,7 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
         assertEquals(22, source.get(13).asInt());
 
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
-            Method builder = SourceBomberPlaybackInstrumentedTest.class.getDeclaredMethod(
-                    "legalGame", JsonValue.class);
-            builder.setAccessible(true);
-            GameState game = (GameState) builder.invoke(null, oracle);
-            assertEquals("source setup color", 5, game.getPlayerState(0).getPlayerColor());
-            field(WorldDominationGame.class, "game").set(app, game);
-            ((BattlefieldCityRenderer) field(WorldDominationGame.class, "cityRenderer")
-                    .get(app)).reset(game);
-            ((SourceBattleRecordClock) field(WorldDominationGame.class,
-                    "battleRecordClock").get(app)).reset();
-            invoke(app, "confirmTurnAndPreparePlayback");
-            for (int tick = 1; tick <= TICK; tick++)
-                invoke(app, "fixedUpdate", float.class, 1f / 24f);
-
-            @SuppressWarnings("unchecked")
-            List<SourceInterceptedAircraftDisplayDepths> bindings =
-                    (List<SourceInterceptedAircraftDisplayDepths>) field(
-                            WorldDominationGame.class,
-                            "sourceInterceptedAircraftBindings").get(app);
-            assertEquals(1, bindings.size());
-            SourceInterceptedAircraftDisplayDepths binding = bindings.get(0);
+            SourceInterceptedAircraftDisplayDepths binding = playTo(app, oracle, TICK);
             assertTrue(binding.body().isAttached());
             assertTrue(binding.shadow().isAttached());
             assertTrue(binding.tint().isAttached());

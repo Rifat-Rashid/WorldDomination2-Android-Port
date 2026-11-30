@@ -1217,17 +1217,24 @@ public final class FlashBattleUnitRenderer {
             SourceCarrierPlaneDisplayDepths binding) {
         if (!assets.isLoaded() || binding.explosion() == null
                 || !binding.explosion().isAttached()) return;
+        drawAircraftExplosion(batch, mapBounds, binding.getExplosionX(), binding.getExplosionY(),
+                binding.getExplosionFrameIndex(), binding.getExplosionLinkage(),
+                binding.animation.getRoute().targetPlayerId, binding.explosion().getDepth());
+    }
+
+    private void drawAircraftExplosion(SpriteBatch batch, Rectangle bounds, double x, double y,
+            int frame, String linkage, int island, int depth) {
         ShaderProgram shader = batch.getShader();
         float color = batch.getPackedColor();
         try {
-            sourceAircraftRoleActor.sourceX = (float) binding.getExplosionX();
-            sourceAircraftRoleActor.sourceY = (float) binding.getExplosionY();
-            sourceAircraftRoleActor.sourceFrame = binding.getExplosionFrameIndex();
-            sourceAircraftRoleActor.islandPlayerId = binding.animation.getRoute().targetPlayerId;
+            sourceAircraftRoleActor.sourceX = (float) x;
+            sourceAircraftRoleActor.sourceY = (float) y;
+            sourceAircraftRoleActor.sourceFrame = frame;
+            sourceAircraftRoleActor.islandPlayerId = island;
             sourceAircraftRoleActor.scale = 1f;
             sourceAircraftRoleActor.alpha = 1f;
-            drawApacheClip(batch, mapBounds, sourceAircraftRoleActor,
-                    binding.getExplosionLinkage(), null);
+            float offset = rootOffsetX(bounds, (float) x, island, depth);
+            drawApacheClip(batch, bounds, sourceAircraftRoleActor, linkage, null, offset);
         } finally {
             batch.setShader(shader);
             batch.setPackedColor(color);
@@ -1243,22 +1250,9 @@ public final class FlashBattleUnitRenderer {
         FlashBattleRoutes.StandalonePlaneStrike route = animation.getRoute();
         if (kind == BattlefieldDisplayState.Kind.EFFECT) {
             if (binding.explosion() != null && binding.explosion().isAttached()) {
-                ShaderProgram shader = batch.getShader();
-                float color = batch.getPackedColor();
-                try {
-                    sourceAircraftRoleActor.sourceX = (float) binding.getExplosionX();
-                    sourceAircraftRoleActor.sourceY = (float) binding.getExplosionY();
-                    sourceAircraftRoleActor.sourceFrame = binding.getExplosionFrameIndex();
-                    sourceAircraftRoleActor.islandPlayerId = route.targetPlayerId;
-                    sourceAircraftRoleActor.scale = 1f;
-                    sourceAircraftRoleActor.alpha = 1f;
-                    // This walker preserves each exported SVG's registration origin.
-                    drawApacheClip(batch, mapBounds, sourceAircraftRoleActor,
-                            binding.getExplosionLinkage(), null);
-                } finally {
-                    batch.setShader(shader);
-                    batch.setPackedColor(color);
-                }
+                drawAircraftExplosion(batch, mapBounds, binding.getExplosionX(), binding.getExplosionY(),
+                        binding.getExplosionFrameIndex(), binding.getExplosionLinkage(),
+                        route.targetPlayerId, binding.explosion().getDepth());
             }
             return;
         }
