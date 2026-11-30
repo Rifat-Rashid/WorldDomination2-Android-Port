@@ -78,6 +78,14 @@ public final class BattlefieldCityLayout {
         return mapBounds.x + marginX + sourceX * scale + islandShift(playerId, marginX);
     }
 
+    /** IslandCamera.tree shifts a moving root clip by its stage X before drawing its children. */
+    public static float movingClipX(Rectangle mapBounds, float sourceX) {
+        float scale = sourceScale(mapBounds);
+        float margin = (mapBounds.width - SOURCE_WIDTH * scale) / 2f;
+        float shift = Math.max(-1f, Math.min(1f, (sourceX - 400f) / 200f));
+        return mapBounds.x + margin + sourceX * scale + shift * margin;
+    }
+
     /** Projects a moving source-stage point between the crops used by two player islands. */
     public static float sourceXBetween(Rectangle mapBounds, float sourceX,
                                        int fromPlayerId, int toPlayerId, float progress) {

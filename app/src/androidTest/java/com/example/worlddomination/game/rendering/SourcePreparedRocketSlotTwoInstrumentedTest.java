@@ -196,9 +196,9 @@ public final class SourcePreparedRocketSlotTwoInstrumentedTest {
             px = py = 0f;
         }
         float[] v=new float[20];
-        float progress=(rocketX-route.launch.x)/(route.target.x-route.launch.x);
-        float shift=BattlefieldCityLayout.sourceXBetween(bounds,rocketX,0,1,progress)
-                - BattlefieldCityLayout.sourceX(bounds,rocketX,0);
+        // Reference camera shifts for the actual second slot and first-slot negative control.
+        float margin = (bounds.width - 800f * BattlefieldCityLayout.sourceScale(bounds)) / 2f;
+        float shift = (rocketX == 442.25f ? 0.21125f : -0.01875f) * margin;
         b.setColor(1,1,1,1); float color=b.getPackedColor();
         float[] u={r.getU(),r.getU(),r.getU2(),r.getU2()};
         float[] vv={r.getV2(),r.getV(),r.getV(),r.getV2()};

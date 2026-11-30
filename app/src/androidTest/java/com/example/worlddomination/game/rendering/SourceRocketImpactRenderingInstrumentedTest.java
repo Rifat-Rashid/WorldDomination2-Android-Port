@@ -183,16 +183,15 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
     private static void payloadLeaf(SpriteBatch batch,OriginalFlashAnimationAssets assets,
             SourceRocketDisplayDepths.Binding binding,int w,int h,int shape,float tx,float ty,float ox,float oy) {
         TextureRegion r=assets.getShape(shape);assertNotNull(r);float x=(float)binding.getExplosionX(0),y=(float)binding.getExplosionY(0);
-        FlashBattleRoutes.RocketStrike route=binding.animation.getRoute();
         float scale=Math.min(w/800f,h/600f),margin=(w-800f*scale)/2f;
-        float from=shift(route.attackerPlayerId,margin),to=shift(route.targetPlayerId,margin);
-        float base=margin+x*scale+from,target=margin+x*scale+to,crop=target-base;
+        // IslandCamera.tree's captured shift for the impact at x=212.8.
+        float cameraShift = -0.936f * margin;
         float[] xs={ox,ox,ox+r.getRegionWidth(),ox+r.getRegionWidth()};
         float[] ys={oy+r.getRegionHeight(),oy,oy,oy+r.getRegionHeight()};
         float[] us={r.getU(),r.getU(),r.getU2(),r.getU2()},vs={r.getV2(),r.getV(),r.getV(),r.getV2()};
         float[] v=new float[20];batch.setShader(null);batch.setColor(1,1,1,1);
         for(int i=0;i<4;i++){
-            v[i*5]=margin+(x+tx+xs[i])*scale+from+crop;
+            v[i*5]=margin+(x+tx+xs[i])*scale+cameraShift;
             v[i*5+1]=h-(h-600f*scale)/2f-(y+ty+ys[i])*scale;
             v[i*5+2]=batch.getPackedColor();v[i*5+3]=us[i];v[i*5+4]=vs[i];
         }batch.draw(r.getTexture(),v,0,20);
@@ -248,19 +247,16 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
         FlashBattleRoutes.RocketStrike route=binding.animation.getRoute();
         float x=(float)binding.getExplosionX(0),y=(float)binding.getExplosionY(0);
         float scale=Math.min(w/800f,h/600f),margin=(w-800f*scale)/2f;
-        float from=shift(route.attackerPlayerId,margin),to=shift(route.targetPlayerId,margin);
-        float progress=(x-route.launch.x)/(route.target.x-route.launch.x);
-        progress=Math.max(0f,Math.min(1f,progress));
-        float base=margin+x*scale+from;
-        float blend=margin+x*scale+(from+(to-from)*progress);
-        float offset=targetOnly ? to-from : blend-base;
+        // Evaluate the reference's camera on the explosion parent, including the reverse route.
+        float clippedX = Math.max(200f, Math.min(600f, x));
+        float cameraShift = targetOnly ? shift(route.targetPlayerId, margin) : (clippedX - 400f) * margin / 200f;
         float ox=assets.getShapeOriginX(1810),oy=assets.getShapeOriginY(1810);
         float[] xs={ox,ox,ox+r.getRegionWidth(),ox+r.getRegionWidth()};
         float[] ys={oy+r.getRegionHeight(),oy,oy,oy+r.getRegionHeight()};
         float[] us={r.getU(),r.getU(),r.getU2(),r.getU2()},vs={r.getV2(),r.getV(),r.getV(),r.getV2()};
         float[] v=new float[20];batch.setShader(null);batch.setColor(1,1,1,1);
         for(int i=0;i<4;i++){
-            v[i*5]=margin+(x+xs[i])*scale+from+offset;
+            v[i*5]=margin+(x+xs[i])*scale+cameraShift;
             v[i*5+1]=h-(h-600f*scale)/2f-(y+ys[i])*scale;
             v[i*5+2]=batch.getPackedColor();v[i*5+3]=us[i];v[i*5+4]=vs[i];
         }batch.draw(r.getTexture(),v,0,20);

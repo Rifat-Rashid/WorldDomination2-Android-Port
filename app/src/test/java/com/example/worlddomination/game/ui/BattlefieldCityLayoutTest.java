@@ -9,6 +9,17 @@ import static org.junit.Assert.assertTrue;
 
 public final class BattlefieldCityLayoutTest {
     @Test
+    public void movingClipsFollowThePhoneCameraAcrossTheExtraOcean() {
+        Rectangle map = new Rectangle(10, 0, 600, 300);
+        // Original IslandCamera.tree root placements, including actual flying and smoking rocket clips.
+        float[] stageX = {100f, 236.36004f, 396.25f, 401.02902f, 442.25f, 700f};
+        float[] phoneX = {50f, 136.36004f, 296.25f, 301.02902f, 342.25f, 550f};
+        for (int i = 0; i < stageX.length; i++) {
+            assertEquals(map.x + phoneX[i], BattlefieldCityLayout.movingClipX(map, stageX[i]), 0.001f);
+        }
+    }
+
+    @Test
     public void sourceDepthsRetainZeroBasedCityIdsAcrossAllFiveIslands() {
         // Recovered City.as image_depth values, indexed by Presenter cityID 0..24.
         int[] expected = {21504, 15505, 13006, 16507, 22508,
