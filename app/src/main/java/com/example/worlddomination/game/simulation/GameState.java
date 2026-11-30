@@ -292,13 +292,18 @@ public final class GameState {
         public final int artworkFrame;
         public final boolean bioloaded;
         public final boolean bioloadInBattle;
+        public final int propagandaGainMillions;
+        public final boolean propagandaExcluded;
 
         private BattleCitySnapshot(int populationMillions, int artworkFrame,
-                                   boolean bioloaded, boolean bioloadInBattle) {
+                                   boolean bioloaded, boolean bioloadInBattle,
+                                   int propagandaGainMillions, boolean propagandaExcluded) {
             this.populationMillions = populationMillions;
             this.artworkFrame = artworkFrame;
             this.bioloaded = bioloaded;
             this.bioloadInBattle = bioloadInBattle;
+            this.propagandaGainMillions = propagandaGainMillions;
+            this.propagandaExcluded = propagandaExcluded;
         }
     }
 
@@ -3640,7 +3645,9 @@ public final class GameState {
                 CityState city = players[playerId].getCity(cityIndex);
                 lastTurnBattleCities[playerId * 5 + cityIndex] =
                         new BattleCitySnapshot(city.populationMillions, city.getArtworkFrame(),
-                                city.bioloaded, city.bioloadInBattle);
+                                city.bioloaded, city.bioloadInBattle,
+                                populationChanges.propagandaGainFor(city),
+                                populationChanges.isPropagandaExcluded(city));
             }
         }
         hasLastTurnBattleCities = true;

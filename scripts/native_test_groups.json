@@ -32,6 +32,7 @@
     "com.example.worlddomination.game.rendering.ChinookDeploymentArtInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBattleRecordClockInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBattleCleanupInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
     "com.example.worlddomination.game.rendering.InfantryRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SatelliteRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
@@ -224,6 +225,7 @@
         "com.example.worlddomination.game.rendering.EconomyWarningsInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattleRecordClockInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattleCleanupInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
         "com.example.worlddomination.game.rendering.InfantryRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SatelliteAudioInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattleDepthRenderingInstrumentedTest",
@@ -480,6 +482,14 @@
     [
       "com.example.worlddomination.game.rendering.SourceBattleCleanupInstrumentedTest",
       "acceptedTurnWaitsForFullFlashAtlasBeforePresentationClock"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
+      "recipientRetainsDustThroughTheSourceForwardFrameSeek"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
+      "targetDropsDustOnTheSourceBackwardFrameSeek"
     ],
     [
       "com.example.worlddomination.game.rendering.InfantryRenderingInstrumentedTest",

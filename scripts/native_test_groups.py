@@ -25,6 +25,12 @@ BETA_PRODUCERS = {
 SAFE_AREA = "com.example.worlddomination.game.rendering.SafeAreaViewportInstrumentedTest"
 SAFE_AREA_EVIDENCE = {"safe-area-setup-800x600.png", "safe-area-game-2424x1080.png"}
 PROPAGANDA = "com.example.worlddomination.game.ui.PropagandaUiInstrumentedTest"
+PROPAGANDA_CITIES = "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest"
+PROPAGANDA_CITY_EVIDENCE = {
+    f"source-propaganda-city-{city}-{phase}.png"
+    for city in (1, 4)
+    for phase in ("reveal", "resized")
+}
 ACTION_MENUS = "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest"
 ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png"}
 PREPARED_SHIP_TUBE_EVIDENCE = {"source-ship-tube-reselected.png"}
@@ -392,6 +398,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (HIDDEN_HELP, HIDDEN_HELP_EVIDENCE, "hidden Help"),
                     (HIDDEN_TYPOGRAPHY, HIDDEN_TYPOGRAPHY_EVIDENCE, "hidden Help typography"),
                     (HIDDEN_CONTEXT, HIDDEN_CONTEXT_EVIDENCE, "hidden Help context recovery"),
+                    (PROPAGANDA_CITIES, PROPAGANDA_CITY_EVIDENCE, "Propaganda city resize"),
                     (FULL_HUD, FULL_HUD_EVIDENCE, "full HUD source comparison"),
                     (TITLE_MENU, TITLE_MENU_EVIDENCE, "animated title menu"),
                     (SETTINGS, SETTINGS_EVIDENCE, "settings save and load"),

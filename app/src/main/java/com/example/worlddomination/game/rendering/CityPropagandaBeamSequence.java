@@ -3,7 +3,8 @@ package com.example.worlddomination.game.rendering;
 /** Source-timed playback state for the two Flash propaganda beam clips on a city. */
 public final class CityPropagandaBeamSequence {
     public static final int SOURCE_FRAME_COUNT = 18;
-    public static final int SECOND_BEAM_START_FRAME = 3;
+    public static final int SOURCE_START_FRAME = 3;
+    private static final int LOOP_START_FRAME = 2;
 
     private final int[] frameIndexes = {-1, -1};
     private final int[] attackerColors = {1, 1};
@@ -15,15 +16,18 @@ public final class CityPropagandaBeamSequence {
         }
         int beamIndex = lossSequenceIndex == 0 ? 0 : 1;
         attackerColors[beamIndex] = attackerColor;
-        frameIndexes[beamIndex] = beamIndex == 0
-                ? 0 : SECOND_BEAM_START_FRAME - 1;
+        // Presenter advances propagandaMinIndex before seeking either clip.
+        frameIndexes[beamIndex] = SOURCE_START_FRAME - 1;
     }
 
     /** Advances both playing clips by one source frame at 24 Hz. */
     public void tick() {
         for (int index = 0; index < frameIndexes.length; index++) {
             if (frameIndexes[index] >= 0) {
-                frameIndexes[index] = (frameIndexes[index] + 1) % SOURCE_FRAME_COUNT;
+                frameIndexes[index]++;
+                // The authored action on frame 18 immediately seeks frame 2.
+                if (frameIndexes[index] == SOURCE_FRAME_COUNT - 1)
+                    frameIndexes[index] = LOOP_START_FRAME - 1;
             }
         }
     }
