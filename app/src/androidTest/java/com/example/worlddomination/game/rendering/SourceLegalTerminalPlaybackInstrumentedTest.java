@@ -399,8 +399,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 assertEquals("You GAINED $ 27.000.000 from resources", lines[2]);
             } else {
                 assertTrue("No settled report in the source defeat", state.getMessages().isEmpty());
-                assertEquals("The phone adapter's empty-report fallback",
-                        "Choose two actions, then confirm.", footer);
+                assertEquals("The terminal stage leaves the empty report blank", "", footer);
             }
         }
 
