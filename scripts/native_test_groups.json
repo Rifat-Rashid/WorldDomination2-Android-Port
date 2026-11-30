@@ -312,6 +312,10 @@
       "propagandaFooterKeepsGenuineTransfersAndOmitsZero"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "defenseInterceptionPreservesTheOriginalBattleReport"
+    ],
+    [
       "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest",
       "equipmentRowShowsThreeSourceSwitchFramesAndPreviewCount"
     ],
