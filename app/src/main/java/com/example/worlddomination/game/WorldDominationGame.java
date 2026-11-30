@@ -743,8 +743,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             ActionFooterLayout.setButtonBounds(messagePanel, i, actionFooterButtons[i]);
         }
 
-        ActionFooterLayout.setMapButtonBounds(mapBounds, actionMapButton);
         ProductionScreenLayout.setModalBounds(mapFrame, modal);
+        ActionFooterLayout.setActionMapButtonBounds(mapBounds, mapFrame, modal, actionMapButton);
         float modalScaleX = modal.width / ProductionScreenLayout.ART_WIDTH;
         float modalScaleY = modal.height / ProductionScreenLayout.ART_HEIGHT;
         modalCancel.set(modal.x + 22f * modalScaleX,
