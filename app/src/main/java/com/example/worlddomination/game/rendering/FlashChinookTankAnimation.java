@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.audio.UnitSoundListener;
 
 /** Source-tick playback for the soldier3 Chinook drop and tank attack. */
 public final class FlashChinookTankAnimation {
@@ -39,6 +40,9 @@ public final class FlashChinookTankAnimation {
         void onActorFrame(int nativeActorIndex, double sourceY, boolean bodyChanged);
     }
 
+    private static final int CHINOOK_ACTOR = 0;
+    private static final int TANK_ACTOR = 1;
+    private static final int TURRET_ACTOR = 2;
     private static final int CHINOOK_FRAME_COUNT = 37;
     private static final int TANK_SHOT_COUNT = 60;
     private static final int TANK_DROP_TICKS = 20;
@@ -98,7 +102,26 @@ public final class FlashChinookTankAnimation {
     private float cropProgress;
     private OriginalAudio.Cue lastAudioCue;
     private ActorFrameListener actorFrameListener;
+    private UnitSoundListener audioListener;
+    private boolean constructorSoundVisited;
+    private boolean chinookSoundAttached;
+    private boolean chinookFlyOffSoundStarted;
+    private boolean tankDriveSoundAttached;
+    private boolean turretGunSoundStarted;
+    private int chinookSoundVolume = 100;
     private Phase phase = Phase.CHINOOK_FLIGHT;
+
+    /** Installs the private sound owner after construction of the source clips. */
+    public void setAudioListener(UnitSoundListener listener) {
+        audioListener = listener;
+        if (listener == null || constructorSoundVisited) return;
+        constructorSoundVisited = true;
+        if (soundEnabled()) {
+            // Unit's constructor starts the inbound loop before its first View tick.
+            audioListener.start(CHINOOK_ACTOR, OriginalAudio.Cue.TANK_CHOPPER, 999);
+            chinookSoundAttached = true;
+        }
+    }
 
     public void setActorFrameListener(ActorFrameListener listener) {
         actorFrameListener = listener;
@@ -202,6 +225,7 @@ public final class FlashChinookTankAnimation {
                     activationCuePlayed = true;
                     enqueueAudio(OriginalAudio.Cue.TANK_CHOPPER);
                 }
+                panChinook();
                 boolean arrived = moveToward(chinook, route.chinookDrop, CHINOOK_STEP, true);
                 updateCropProgress();
                 if (arrived) {
@@ -281,6 +305,9 @@ public final class FlashChinookTankAnimation {
             turretRemoved = true;
             tankFireFinished = true;
         } else if (!tankFireFinished) {
+            // The named Sound.stop acts on every drive voice, even after this base went silent.
+            if (tankDriveSoundAttached && audioListener != null)
+                audioListener.stopLinkage(OriginalAudio.Cue.TANK_DRIVE);
             if (shotCount < TANK_SHOT_COUNT) {
                 int restingFrame = directionFrame(
                         route.turretAimPoint.x - tank.sourceX,
@@ -290,6 +317,11 @@ public final class FlashChinookTankAnimation {
                     turret.sourceFrame = restingFrame + 1;
                     tankPreshotCount = 0;
                     enqueueAudio(OriginalAudio.Cue.TANK_GUN);
+                    // soundAction remembers its last action even after a sample finishes.
+                    if (!turretGunSoundStarted && soundEnabled()) {
+                        audioListener.start(TURRET_ACTOR, OriginalAudio.Cue.TANK_GUN, 2);
+                        turretGunSoundStarted = true;
+                    }
                 } else if (tankPreshotCount > TANK_FLASH_RESET_THRESHOLD) {
                     turret.sourceFrame = Math.max(0, restingFrame);
                 }
@@ -419,6 +451,14 @@ public final class FlashChinookTankAnimation {
         return lastAudioCue;
     }
 
+    private boolean soundEnabled() {
+        return audioListener != null && audioListener.isSoundEnabled();
+    }
+
+    private void panChinook() {
+        if (chinookSoundAttached && audioListener != null) audioListener.panAtSourceX(CHINOOK_ACTOR, chinook.renderX);
+    }
+
     private void tickChinookFlyOff() {
         if (chinookRemoved) {
             return;
@@ -434,14 +474,22 @@ public final class FlashChinookTankAnimation {
             if (chinookFlyOffTicks < CHINOOK_FLY_OFF_COUNT) {
                 chinookFlyOffTicks++;
             } else {
+                if (chinookSoundAttached && audioListener != null)
+                    audioListener.stop(CHINOOK_ACTOR);
+                chinookSoundAttached = false;
                 chinookStopped = true;
             }
         }
         chinookFlyOffTicks++;
+        if (chinookSoundAttached && audioListener != null && chinookSoundVolume > 0) {
+            chinookSoundVolume -= 2;
+            audioListener.volume(CHINOOK_ACTOR, chinookSoundVolume / 100f);
+        }
         continueChinookFlight();
     }
 
     private void continueChinookFlight() {
+        panChinook();
         chinook.sourceX += chinookXStep;
         chinook.sourceY += chinookYStep;
         updateChinookFrame();
@@ -457,6 +505,14 @@ public final class FlashChinookTankAnimation {
     }
 
     private void tickTankDrop() {
+        // The carried base requests the outbound voice on its first drop visit.
+        if (!chinookFlyOffSoundStarted && soundEnabled()) {
+            if (chinookSoundAttached) audioListener.stop(CHINOOK_ACTOR);
+            audioListener.start(CHINOOK_ACTOR, OriginalAudio.Cue.TANK_CHOPPER, 2);
+            chinookFlyOffSoundStarted = true;
+            chinookSoundAttached = true;
+            chinookSoundVolume = 100;
+        }
         if (dropTicks < TANK_DROP_TICKS) {
             dropTicks++;
             tank.sourceY += 2f;
@@ -471,6 +527,10 @@ public final class FlashChinookTankAnimation {
                     tank.sourceY - tankPreviousY) - 1);
             phase = Phase.TANK_DRIVE;
             enqueueAudio(OriginalAudio.Cue.TANK_DRIVE);
+            if (soundEnabled()) {
+                audioListener.start(TANK_ACTOR, OriginalAudio.Cue.TANK_DRIVE, 6);
+                tankDriveSoundAttached = true;
+            }
         }
     }
 
@@ -511,6 +571,7 @@ public final class FlashChinookTankAnimation {
             return true;
         }
         FlashBattleRoutes.Point target = route.tankWaypoints[tankWaypointIndex];
+        if (tankDriveSoundAttached && audioListener != null) audioListener.panAtSourceX(TANK_ACTOR, tank.renderX);
         if (moveToward(tank, target, TANK_STEP, false)) {
             tankWaypointIndex++;
             if (tankWaypointIndex == route.tankWaypoints.length - 1) {

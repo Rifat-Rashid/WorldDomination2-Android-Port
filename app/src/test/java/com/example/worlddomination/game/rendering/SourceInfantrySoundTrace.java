@@ -1,6 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
-import com.example.worlddomination.game.audio.InfantrySoundListener;
+import com.example.worlddomination.game.audio.UnitSoundListener;
 import com.example.worlddomination.game.audio.OriginalAudio;
 
 import java.io.BufferedReader;
@@ -16,7 +16,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /** Records actor callbacks in their source visit order before media playback. */
-final class SourceInfantrySoundTrace implements InfantrySoundListener {
+final class SourceInfantrySoundTrace implements UnitSoundListener {
     private final List<String> callbacks = new ArrayList<>();
     private final boolean enabled;
     private int tick;
@@ -37,6 +37,10 @@ final class SourceInfantrySoundTrace implements InfantrySoundListener {
 
     @Override public void stop(int actor) {
         record(actor, "stop");
+    }
+
+    @Override public void stopLinkage(OriginalAudio.Cue cue) {
+        record(-1, "stopLinkage\t" + cue.name());
     }
 
     @Override public void pan(int actor, float pan) {

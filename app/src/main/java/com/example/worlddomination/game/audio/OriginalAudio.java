@@ -101,7 +101,7 @@ public final class OriginalAudio {
     private final Map<Cue, Sound> sounds = new EnumMap<>(Cue.class);
     private final Map<Cue, Long> soundLifetimes = new EnumMap<>(Cue.class);
     private final SoundVoiceRegistry soundVoices = new SoundVoiceRegistry();
-    private final List<InfantryBattleAudioPlayback> infantryFormations = new ArrayList<>();
+    private final List<UnitFormationAudio> unitFormations = new ArrayList<>();
     private final ActionRevealSounds.CueSink actionRevealSink = this::playBattleActionCue;
     private Sound[] battleActionSamples = new Sound[16];
     private long[] battleActionIds = new long[16];
@@ -512,7 +512,7 @@ public final class OriginalAudio {
         invalidateThemeCompletion();
         lifecyclePaused = false;
         finishBattleActionSounds();
-        finishInfantryAudio();
+        finishUnitAudio();
         satellitePlayback.dispose();
         aircraftPlayback.dispose();
         antiDefensePlayback.dispose();
@@ -555,18 +555,24 @@ public final class OriginalAudio {
     /** BattlePlayback.finish closes every surviving Unit's sound and pending callback. */
     public void finishAircraftAudio() { aircraftPlayback.finish(); }
 
-    public InfantrySoundListener createInfantryAudio() {
-        InfantryBattleAudioPlayback formation = new InfantryBattleAudioPlayback(this);
-        infantryFormations.add(formation);
+    public UnitSoundListener createUnitAudio(int actorCount) {
+        UnitFormationAudio formation = new UnitFormationAudio(this, actorCount);
+        unitFormations.add(formation);
         return formation;
     }
 
-    public void finishInfantryAudio() {
-        for (int i = 0; i < infantryFormations.size(); i++) infantryFormations.get(i).close();
-        infantryFormations.clear();
+    void stopUnitLinkage(Cue cue) {
+        for (int i = 0; i < unitFormations.size(); i++) {
+            unitFormations.get(i).stopMatchingVoices(cue);
+        }
     }
 
-    long startInfantryVoice(Cue cue, int plays) {
+    public void finishUnitAudio() {
+        for (int i = 0; i < unitFormations.size(); i++) unitFormations.get(i).close();
+        unitFormations.clear();
+    }
+
+    long startUnitVoice(Cue cue, int plays) {
         FiniteRepeatSound sound = loadFiniteSound(cue);
         if (sound == null) return -1L;
         long id = sound.playFinite(outputMuted ? 0f : 1f, 1f, 0f, plays);
@@ -576,7 +582,7 @@ public final class OriginalAudio {
         return id;
     }
 
-    void setInfantryVolume(Cue cue, long handle, float volume) {
+    void setUnitVolume(Cue cue, long handle, float volume) {
         soundVoices.volume(sounds.get(cue), handle, volume);
     }
 

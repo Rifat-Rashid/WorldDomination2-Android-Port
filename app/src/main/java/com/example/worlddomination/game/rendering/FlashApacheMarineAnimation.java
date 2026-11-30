@@ -1,6 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
-import com.example.worlddomination.game.audio.InfantrySoundListener;
+import com.example.worlddomination.game.audio.UnitSoundListener;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
@@ -78,12 +78,12 @@ public final class FlashApacheMarineAnimation {
     private MarineFrameListener marineFrameListener;
     private Runnable cityGunfireCallback;
     private Runnable cityImpactCallback;
-    private InfantrySoundListener audioListener;
+    private UnitSoundListener audioListener;
     private boolean apacheSoundAttached;
     private boolean apacheFlyOffSoundStarted;
     private int apacheSoundVolume = 100;
 
-    public void setAudioListener(InfantrySoundListener listener) {
+    public void setAudioListener(UnitSoundListener listener) {
         audioListener = listener;
     }
 
@@ -273,15 +273,9 @@ public final class FlashApacheMarineAnimation {
         return audioListener != null && audioListener.isSoundEnabled();
     }
 
-    private static void panSound(InfantrySoundListener listener, int actorIndex, double sourceX) {
-        // Unit.setStep reads the pre-move clip position and Sound clamps its pan.
-        long pan = Math.round((sourceX / 8d - 50d) * 2d);
-        listener.pan(actorIndex, Math.max(-100, Math.min(100, pan)) / 100f);
-    }
-
     private void panApache(Actor apache) {
         if (apacheSoundAttached && audioListener != null)
-            panSound(audioListener, APACHE_ACTOR, apache.sourceX);
+            audioListener.panAtSourceX(APACHE_ACTOR, apache.sourceX);
     }
 
     private void tickApache() {
@@ -569,7 +563,7 @@ public final class FlashApacheMarineAnimation {
         }
 
         boolean tick(Runnable cityImpactCallback, Runnable cityGunfireCallback,
-                     InfantrySoundListener audio, int actorIndex) {
+                     UnitSoundListener audio, int actorIndex) {
             removedThisTick = false;
             if (startedThisTick) {
                 startedThisTick = false;
@@ -604,7 +598,7 @@ public final class FlashApacheMarineAnimation {
                     return false;
                 }
                 // The first shot calls setStep before replacing the walking clip.
-                if (shotCount == 0 && soundAttached && audio != null) panSound(audio, actorIndex, x);
+                if (shotCount == 0 && soundAttached && audio != null) audio.panAtSourceX(actorIndex, x);
                 actor.linkage = "soldier001_shoot";
                 if (cityGunfireCallback != null) cityGunfireCallback.run();
                 actor.sourceFrame = (direction - 1) * SHOOT_FRAMES_PER_DIRECTION
@@ -622,7 +616,7 @@ public final class FlashApacheMarineAnimation {
 
             FlashBattleRoutes.Point target = path.waypoints[waypointIndex];
             boolean reached = insideRange(x, y, target, range);
-            if (soundAttached && audio != null) panSound(audio, actorIndex, x);
+            if (soundAttached && audio != null) audio.panAtSourceX(actorIndex, x);
             moveToward(target);
             direction = directionFrame(x - previousX, y - previousY,
                     yIsFloat || previousYIsFloat);

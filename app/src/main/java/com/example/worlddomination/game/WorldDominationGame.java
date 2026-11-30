@@ -1652,9 +1652,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     battlePresentationRandom);
         }
         animation.registerStoppedClips(sourceStoppedClips);
-        while (animation.takeAudioCue()) {
-            audio.play(animation.getAudioCue());
-        }
         return false;
     }
 
@@ -1740,7 +1737,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         audio.finishSatelliteAudio();
         audio.finishAircraftAudio();
         audio.finishAntiDefenseAudio();
-        audio.finishInfantryAudio();
+        audio.finishUnitAudio();
         battleRecordClock.finishBattle();
         battleInterfaceFrames.reset();
         sourceStoppedClips.reset();
@@ -4470,7 +4467,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         audio.finishSatelliteAudio();
         audio.finishAircraftAudio();
         audio.finishAntiDefenseAudio();
-        audio.finishInfantryAudio();
+        audio.finishUnitAudio();
         stopScoreCounterSound();
         audio.finishBattleAmbient();
         audio.finishBattleActionSounds();
@@ -5135,7 +5132,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         antiDefenseTrackingAnimations.clear();
         clearSourceAirDefenses();
         audio.finishAntiDefenseAudio();
-        audio.finishInfantryAudio();
+        audio.finishUnitAudio();
         satelliteBattleAnimations.clear();
         satelliteAudioOwners.clear();
         satelliteFlightCuePlayed = false;
@@ -5869,7 +5866,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 game.getBattlePresentationPopulatedCities(true));
         // A fresh isolated battle root has a fresh anti-defense child timeline.
         audio.finishAntiDefenseAudio();
-        audio.finishInfantryAudio();
+        audio.finishUnitAudio();
         clearSourceAirDefenses();
         // Canonical refresh seeks resolved city frames immediately. The fresh
         // battle root instead starts from the pre-casualty presentation snapshot.
@@ -6122,7 +6119,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 FlashSoldierOneAnimation animation = new FlashSoldierOneAnimation(route,
                         presentationRandom, cue, recordDelay,
                         game.getPlayerState(event.attackerPlayerId).getPlayerColor());
-                animation.setAudioListener(audio.createInfantryAudio());
+                animation.setAudioListener(audio.createUnitAudio(animation.getActorCount()));
                 int city = event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER + event.cityIndex;
                 animation.setCityGunfireCallback(() -> cityRenderer.playSourceCityGunfire(city));
                 animation.setCityImpactCallback(bindInfantryCityImpact(city, event, presentationRandom));
@@ -6138,7 +6135,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 FlashApacheMarineAnimation animation = new FlashApacheMarineAnimation(route,
                         presentationRandom, cue, recordDelay, GameSetup.colorName(
                                 game.getPlayerState(event.attackerPlayerId).getPlayerColor()));
-                animation.setAudioListener(audio.createInfantryAudio());
+                animation.setAudioListener(audio.createUnitAudio(animation.getActorCount()));
                 int city = event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER + event.cityIndex;
                 animation.setCityGunfireCallback(() -> cityRenderer.playSourceCityGunfire(city));
                 animation.setCityImpactCallback(bindInfantryCityImpact(city, event, presentationRandom));
@@ -6160,6 +6157,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                                 + event.cityIndex);
                 new SourceChinookDisplayDepths(battlefieldDisplay, animation,
                         precedingUnitParameter);
+                animation.setAudioListener(audio.createUnitAudio(animation.getActorCount()));
                 sourceUnitPlayback.addConstructed(() -> advanceTankUnit(animation, event));
                 continue;
             }
