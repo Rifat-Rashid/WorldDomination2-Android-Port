@@ -129,6 +129,7 @@ import com.example.worlddomination.game.ui.ActionScreenLayout;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import com.example.worlddomination.game.ui.SourceStockControlState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
+import com.example.worlddomination.game.ui.SourceRivalRelationship;
 import com.example.worlddomination.game.ui.EconomyWarningText;
 import com.example.worlddomination.game.rendering.SourceActionMenuRenderer;
 import com.example.worlddomination.game.rendering.SourceRivalStatusRenderer;
@@ -463,6 +464,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private SourceActionMenuRenderer sourceActionMenuRenderer;
     private final SourceActionMenuState sourceActionMenu = new SourceActionMenuState();
     private final SourceActionInstruction sourceActionInstruction = new SourceActionInstruction();
+    private final SourceRivalRelationship rivalRelationship = new SourceRivalRelationship();
+    private final Rectangle regardMeterHitBounds = new Rectangle();
     private MessagePanelRenderer messagePanelRenderer;
     private SourceNavigationPanel navigationPanelRenderer;
     private SourcePhonePanel phonePanelRenderer;
@@ -1195,7 +1198,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             battleActionFrames.captureFrameOrder(battlefieldDisplay);
             if (cityRenderer != null) cityRenderer.captureSourceCityFrame(battlefieldDisplay);
         }
-        if (game != null) sourceActionInstruction.tick();
+        if (game != null) {
+            sourceActionInstruction.tick();
+            if (canInspectRivalRelationship()) rivalRelationship.tick();
+            else rivalRelationship.reset();
+        }
         navigationScroll.tick(seconds);
         equipmentScroll.tick(seconds);
         if (game != null && flagRenderer != null) flagRenderer.tick();
@@ -2660,12 +2667,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void drawPortraitMeters() {
         if (flashAnimationAssets == null) return;
+        boolean allowPulse = canInspectRivalRelationship();
         for (int i = 0; i < portraitCards.length; i++) {
             int playerId = portraitPlayerIds[i];
             if (playerId <= 0) continue;
             GameState.PlayerState player = game.getPlayerState(playerId);
             rivalStatusRenderer.draw(batch, flashAnimationAssets, portraitCards[i],
-                    playerId, player.getPlayerColor(), player.getRegardTowardExact(0));
+                    playerId, player.getPlayerColor(), player.getRegardTowardExact(0),
+                    allowPulse ? rivalRelationship.getPulseOpacity(playerId) : 0f);
         }
     }
 
@@ -3155,7 +3164,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             boolean showPortraitInstruction = sourceActionInstruction.showsInPortraitStrip(
                     actionSelected, turnPlaybackSequence.isBlockingInput());
             if (!showsInlineActionFooter()) drawMessageWell(showPortraitInstruction ? null : instruction);
-            if (showPortraitInstruction) drawPortraitInstruction(instruction);
+            int mood = rivalRelationship.getTextFrame() - SourceRivalRelationship.FIRST_MOOD_FRAME;
+            if (mood >= 0 && canInspectRivalRelationship()) {
+                portraitStripRenderer.drawMood(batch, flashAnimationAssets, portraitStrip, mood);
+            } else if (showPortraitInstruction) {
+                drawPortraitInstruction(instruction);
+            }
         }
         font.setColor(TITLE_TEXT);
         drawScoreValue();
@@ -4458,6 +4472,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void resetMatchPresentation() {
         populationPopupCity = -1;
+        rivalRelationship.reset();
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         blurHiddenHelpInput();
         helpState.resetMatch();
@@ -4817,6 +4832,47 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return -1;
     }
 
+    private boolean canInspectRivalRelationship() {
+        return game != null && game.getHuman().alive
+                && game.getMatchStatus() == GameState.MatchStatus.ONGOING
+                && !isTurnInputBlocked() && !settingsMenu.isOpen() && showExitPromptSeconds <= 0f
+                && game.getPendingHumanDiplomacyProposal() == null;
+    }
+
+    private boolean regardMeterAt(int playerId, float x, float y) {
+        RivalPortraitLayout.regardMeterBounds(portraitCards[playerId - 1], regardMeterHitBounds);
+        return regardMeterHitBounds.contains(x, y);
+    }
+
+    private boolean pointAtRivalRelationship(float x, float y) {
+        int playerId = canInspectRivalRelationship() ? portraitPlayerAt(x, y) : -1;
+        if (playerId < 1) return rivalRelationship.leave();
+        GameState.PlayerState rival = game.getPlayerState(playerId);
+        boolean meter = regardMeterAt(playerId, x, y);
+        // Empty wells have no regard. The source meter still describes a
+        // defeated rival, while the defeated face's rollover is inactive.
+        if (rival.getPlayerColor() == 0 || (!meter && !rival.alive)) return rivalRelationship.leave();
+        if (!rivalRelationship.pointAt(playerId, meter, rival.getRegardTowardExact(0))) return false;
+        sourceActionInstruction.clear();
+        return true;
+    }
+
+    private void activatePortraitGesture(float distance) {
+        int playerId = portraitPlayerAt(pointer.x, pointer.y);
+        if (dragging || distance >= TAP_SLOP || playerId < 1
+                || playerId != portraitPlayerAt(pointerStartX, pointerStartY)) {
+            rivalRelationship.leave();
+            return;
+        }
+        boolean meter = regardMeterAt(playerId, pointer.x, pointer.y);
+        if (meter != regardMeterAt(playerId, pointerStartX, pointerStartY)) {
+            rivalRelationship.leave();
+            return;
+        }
+        pointAtRivalRelationship(pointer.x, pointer.y);
+        if (!meter) activateDiplomacyPortrait(playerId);
+    }
+
     private void activateDiplomacyPortrait(int playerId) {
         if (settingsMenu.isOpen() || game.getMatchStatus() != GameState.MatchStatus.ONGOING
                 || !game.getHuman().alive || game.getPendingHumanDiplomacyProposal() != null) {
@@ -5091,6 +5147,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         initializeGameplayAssets();
         game = nextGame;
         populationPopupCity = -1;
+        rivalRelationship.reset();
         controlHazard.restart();
         sourceActionMenu.reset();
         resetProductionSliderControls();
@@ -5886,6 +5943,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void prepareTurnPlayback() {
         populationPopupCity = -1;
+        rivalRelationship.reset();
         controlHazard.restart();
         SourceHiddenCommands hidden = game.getHiddenCommands();
         hiddenBattleEffects.begin(hidden.isActive(SourceHiddenCommands.Flag.ORCA),
@@ -6327,6 +6385,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private boolean handleBack() {
+        rivalRelationship.leave();
         if (populationPopupCity >= 0) {
             populationPopupCity = -1;
             return true;
@@ -6441,6 +6500,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         gestureVelocityY = 0f;
         dragging = false;
         gestureArea = pointArea(pointer.x, pointer.y);
+        boolean relationshipChanged = gestureArea == GESTURE_PORTRAIT
+                ? pointAtRivalRelationship(pointer.x, pointer.y) : rivalRelationship.leave();
+        if (relationshipChanged) Gdx.graphics.requestRendering();
         if (gestureArea == GESTURE_NAV) navigationScroll.beginGesture();
         else if (gestureArea == GESTURE_EQUIPMENT) equipmentScroll.beginGesture();
         if (gestureArea == GESTURE_MESSAGE) {
@@ -6496,12 +6558,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         } else if (gestureArea == GESTURE_MESSAGE) {
             // The source uses separate up/down hit targets; on Android the panel swipes instead.
         } else if (gestureArea == GESTURE_PORTRAIT) {
-            if (!dragging && distance < TAP_SLOP) {
-                int playerId = portraitPlayerAt(pointer.x, pointer.y);
-                if (playerId > 0 && playerId == portraitPlayerAt(pointerStartX, pointerStartY)) {
-                    activateDiplomacyPortrait(playerId);
-                }
-            }
+            activatePortraitGesture(distance);
         } else if (gestureArea != GESTURE_NONE && dragging) {
             if (gestureArea == GESTURE_NAV) {
                 navigationScroll.endGesture(gestureVelocityY);
@@ -6534,6 +6591,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             dragging = false;
             gestureVelocityY = 0f;
             populationPopupCity = -1;
+            if (rivalRelationship.leave()) Gdx.graphics.requestRendering();
         }
         return true;
     }
@@ -6577,7 +6635,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         float totalX = pointer.x - pointerStartX;
         float totalY = pointer.y - pointerStartY;
         if (gestureArea == GESTURE_PORTRAIT) {
-            dragging |= Math.hypot(totalX, totalY) >= TAP_SLOP;
+            int playerId = portraitPlayerAt(pointerStartX, pointerStartY);
+            boolean leftTarget = playerId < 1 || playerId != portraitPlayerAt(pointer.x, pointer.y)
+                    || regardMeterAt(playerId, pointerStartX, pointerStartY)
+                    != regardMeterAt(playerId, pointer.x, pointer.y);
+            dragging |= leftTarget || Math.hypot(totalX, totalY) >= TAP_SLOP;
+            if (dragging && rivalRelationship.leave()) Gdx.graphics.requestRendering();
             return true;
         }
         if (gestureArea == GESTURE_PRODUCTION) {
@@ -6643,6 +6706,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     @Override
     public void pause() {
+        rivalRelationship.reset();
         if (opponentPlanner != null) opponentPlanner.useBaseline("backgrounded");
         if (localOpponentRuntime != null) localOpponentRuntime.setForeground(false);
         splashPointerDown = false;
@@ -6804,6 +6868,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             updateSetupLeaderName(pointer.x, pointer.y);
             return true;
         }
-        return updatePopulationRollover(pointer.x, pointer.y);
+        boolean moodChanged = pointAtRivalRelationship(pointer.x, pointer.y);
+        if (moodChanged) Gdx.graphics.requestRendering();
+        return updatePopulationRollover(pointer.x, pointer.y) || moodChanged;
     }
 }

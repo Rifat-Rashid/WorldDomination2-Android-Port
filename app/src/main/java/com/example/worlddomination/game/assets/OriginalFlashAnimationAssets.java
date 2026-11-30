@@ -85,6 +85,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     public static final String CONTROL_HAZARD_TIMELINE = "control_hazard";
     private static final int[] DIPLOMACY_PORTRAIT_CORNERS = {3900, 3897, 3906, 3903};
     private static final int[] RIVAL_COLOR_STRIPS = {3060, 3062, 3066, 3068, 3058};
+    /** Static text leaves on original infoLine frames regard1 through regard5. */
+    private static final int[] RIVAL_MOOD_TEXT_SHAPES = {4637, 4638, 4639, 4640, 4641};
     static final int RIVAL_REGARD_MASK = 3104;
     private static final int SETUP_PORTRAIT_COUNT = 19;
     /** Visible second frame of the source setup btnCancel movie clip (5826). */
@@ -284,6 +286,10 @@ public final class OriginalFlashAnimationAssets implements Disposable {
         return getShape(RIVAL_REGARD_MASK);
     }
 
+    public int getRivalMoodTextShape(int moodTier) {
+        return RIVAL_MOOD_TEXT_SHAPES[moodTier];
+    }
+
     public TextureRegion getDiplomacyPortraitCorner(int slot) {
         return getShape(DIPLOMACY_PORTRAIT_CORNERS[slot]);
     }
@@ -440,6 +446,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                     loadedTimelines.get(DEFEATED_LEADER_PORTRAITS_TIMELINE), cachedShape));
             for (int strip : RIVAL_COLOR_STRIPS) earlyShapeIds.add(strip);
             earlyShapeIds.add(RIVAL_REGARD_MASK);
+            for (int text : RIVAL_MOOD_TEXT_SHAPES) earlyShapeIds.add(text);
             earlyShapeIds.addAll(loadedEarlyCenterUiArt);
             earlyShapeIds.addAll(collectFlagFamilyShapeIds(loadedTimelines, flagChildren,
                     cachedShape));

@@ -133,7 +133,8 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.CITY_POPULATION, groups.CITY_POPULATION_EVIDENCE),
                             (groups.PROPAGANDA_CITIES, groups.PROPAGANDA_CITY_EVIDENCE),
                             (groups.INFANTRY_CITY_HITS, groups.INFANTRY_CITY_HIT_EVIDENCE),
-                            (groups.RIVAL_CEASEFIRE, groups.RIVAL_CEASEFIRE_EVIDENCE)):
+                            (groups.RIVAL_CEASEFIRE, groups.RIVAL_CEASEFIRE_EVIDENCE),
+                            (groups.RIVAL_REGARD, groups.RIVAL_REGARD_EVIDENCE)):
                         if selected in group["classes"]:
                             for name in required:
                                 (folder / name).write_bytes(PNG)
@@ -395,7 +396,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(131, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(277, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(279, sum(row["requiredPngs"] for row in result.values()))
 
     def test_infantry_hit_requires_the_missing_overlay_control(self):
         self.fixture()
@@ -404,6 +405,15 @@ class NativeGroupTests(unittest.TestCase):
                   / "reports/androidTests/beta-ui-evidence")
         (folder / "source-city-hit-soldier1-t291-without.png").unlink()
         with self.assertRaisesRegex(ValueError, "Missing required infantry city hit screenshots"):
+            groups.verify_artifacts(self.manifest, self.root)
+
+    def test_rival_regard_requires_expired_capture(self):
+        self.fixture()
+        group = next(g for g in self.manifest["groups"] if groups.RIVAL_REGARD in g["classes"])
+        folder = (self.root / ("android-native-" + group["id"] + "-results")
+                  / "reports/androidTests/beta-ui-evidence")
+        (folder / "source-rival-regard-expired.png").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing required rival regard screenshots"):
             groups.verify_artifacts(self.manifest, self.root)
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
@@ -613,7 +623,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(277, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(279, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

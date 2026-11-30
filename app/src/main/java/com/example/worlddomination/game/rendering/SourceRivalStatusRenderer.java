@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.ui.RivalPortraitLayout;
 
 /** Paints the Flash country strip and masked regard fill using the phone HUD crop. */
 public final class SourceRivalStatusRenderer {
@@ -15,10 +16,17 @@ public final class SourceRivalStatusRenderer {
     private static final float REGARD_MASK_HEIGHT = 70f;
     private static final float REGARD_MASK_BELOW_ANCHOR = 0.55f;
     private static final float REGARD_OPACITY = 154f / 256f;
+    // The source star mask has its own registration and clips to a white
+    // rectangle inset by a quarter pixel on its top and bottom edges.
+    private static final float[] PULSE_CROP_X = {3.15f, 3.7f, 3.8f, 3.65f};
+    private static final float[] PULSE_CROP_TOP = {0.9f, 1.1f, 0.65f, 0.45f};
+    private static final float PULSE_EDGE_INSET = .25f;
     private final TextureRegion stripCrop = new TextureRegion();
+    private final TextureRegion pulseCrop = new TextureRegion();
+    private final Rectangle meter = new Rectangle();
 
     public void draw(SpriteBatch batch, OriginalFlashAnimationAssets assets, Rectangle card,
-                     int playerId, int countryColor, double regard) {
+                     int playerId, int countryColor, double regard, float pulseOpacity) {
         int slot = playerId - 1;
         float packedColor = batch.getPackedColor();
         TextureRegion strip = assets.getRivalCountryStrip(countryColor);
@@ -32,18 +40,32 @@ public final class SourceRivalStatusRenderer {
         }
 
         TextureRegion mask = assets.getRivalRegardMask();
-        if (mask != null && regard > 0d) {
-            // Original phone crop is 8 by 72 stage pixels, projected into
-            // the three-point-wide well on the right side of each card.
-            float scaleX = 3f / 8f;
-            float scaleY = (card.height - 15f) / 72f;
-            float fraction = (float) (Math.min(100d, regard) / 100d);
-            float x = card.x + card.width - 7f + REGARD_CROP_X[slot] * scaleX;
-            float y = card.y + 7f + (88f - REGARD_ANCHOR_Y[slot]
-                    - REGARD_MASK_BELOW_ANCHOR * fraction) * scaleY;
-            batch.setColor(1f, 1f, 1f, REGARD_OPACITY);
-            batch.draw(mask, x, y, REGARD_MASK_WIDTH * scaleX,
-                    REGARD_MASK_HEIGHT * fraction * scaleY);
+        if (mask != null) {
+            RivalPortraitLayout.regardMeterBounds(card, meter);
+            // The existing meter maps an 8 by 72 stage crop into its well.
+            float scaleX = meter.width / 8f;
+            float scaleY = meter.height / 72f;
+            if (regard > 0d) {
+                float fraction = (float) (Math.min(100d, regard) / 100d);
+                float x = meter.x + REGARD_CROP_X[slot] * scaleX;
+                float y = meter.y + (88f - REGARD_ANCHOR_Y[slot]
+                        - REGARD_MASK_BELOW_ANCHOR * fraction) * scaleY;
+                batch.setColor(1f, 1f, 1f, REGARD_OPACITY);
+                batch.draw(mask, x, y, REGARD_MASK_WIDTH * scaleX,
+                        REGARD_MASK_HEIGHT * fraction * scaleY);
+            }
+            if (pulseOpacity > 0f) {
+                float uvInset = (mask.getV2() - mask.getV()) * PULSE_EDGE_INSET / REGARD_MASK_HEIGHT;
+                pulseCrop.setTexture(mask.getTexture());
+                pulseCrop.setRegion(mask.getU(), mask.getV() + uvInset,
+                        mask.getU2(), mask.getV2() - uvInset);
+                float x = meter.x + PULSE_CROP_X[slot] * scaleX;
+                float y = meter.y + (72f - PULSE_CROP_TOP[slot] - REGARD_MASK_HEIGHT
+                        + PULSE_EDGE_INSET) * scaleY;
+                batch.setColor(1f, 1f, 1f, pulseOpacity);
+                batch.draw(pulseCrop, x, y, mask.getRegionWidth() * scaleX,
+                        (REGARD_MASK_HEIGHT - 2f * PULSE_EDGE_INSET) * scaleY);
+            }
         }
         batch.setPackedColor(packedColor);
     }
