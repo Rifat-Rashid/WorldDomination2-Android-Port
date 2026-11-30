@@ -22,7 +22,7 @@ import java.io.File;
 import java.lang.reflect.Field;
 import static org.junit.Assert.*;
 
-/** Independent projection of physical smoke clips born halfway between island crops. */
+/** Independent projection of root smoke clips using the original phone camera. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceAircraftSmokeCropRenderingInstrumentedTest {
     @Test public void singlePuffKeepsBirthCropInBothDirectionsAndRatios() throws Exception {
@@ -48,7 +48,9 @@ public final class SourceAircraftSmokeCropRenderingInstrumentedTest {
                     SourceAircraftTrailDisplay display=new SourceAircraftTrailDisplay(
                             new BattlefieldDisplayState(),trail,direction[0],0,direction[1],()->blend[0]);
                     int visits=paired?1:5;
-                    for(int i=0;i<visits;i++) trail.visit(true,"default",400d,300d,400d,300d,0d);
+                    // Fighter tick 200 uses its previous position. Bomber tick 272 emits a pair at 139 degrees.
+                    for (int i=0; i<visits; i++)
+                        trail.visit(true,"default",382.25d,342.25d,394.25d,351.25d,139d);
                     double beforeAttach=random.copy().nextDouble();
                     display.afterUnitFrame();
                     assertEquals("display attach must not draw random",beforeAttach,random.copy().nextDouble(),0d);
@@ -86,9 +88,9 @@ public final class SourceAircraftSmokeCropRenderingInstrumentedTest {
                 assertArrayEquals("transform restored",transform.val,batch.getTransformMatrix().val,0f);
             });
             byte[] expected=render(buffer,batch,width,height,()->leaf(batch,assets,display.trail,slot,
-                    from,to,width,height,.5f));
+                    from,width,height,false));
             byte[] old=render(buffer,batch,width,height,()->leaf(batch,assets,display.trail,slot,
-                    from,to,width,height,0f));
+                    from,width,height,true));
             String prefix="source-aircraft-smoke-crop-"+(paired?"pair"+slot:"single")+"-"
                     +from+"to"+to+"-"+width+"x"+height+"-";
             evidence(prefix+"actual.png",actual,width,height);
@@ -113,16 +115,15 @@ public final class SourceAircraftSmokeCropRenderingInstrumentedTest {
     }
     /** Exported shape 4936 and literal 800x600 affine/crop arithmetic; no layout helper. */
     private static void leaf(SpriteBatch batch, OriginalFlashAnimationAssets assets,
-            SourceAircraftTrail trail,int slot,int from,int to,int width,int height,float blend) {
+            SourceAircraftTrail trail,int slot,int from,int width,int height,boolean attackerOnly) {
         int shape=4936; TextureRegion region=assets.getShape(shape);assertNotNull(region);
         float scale=Math.min(width/800f,height/600f);
         float margin=(width-800f*scale)/2f;
-        float fromShift=from==1?-margin:0f, toShift=to==1?-margin:0f;
         float sourceX=(float)trail.getX(slot), sourceY=(float)trail.getY(slot);
-        // Match the two source projections' float rounding without production layout APIs.
-        float base=margin+sourceX*scale+fromShift;
-        float between=margin+sourceX*scale+(fromShift+(toShift-fromShift)*blend);
-        float crop=between-base;
+        // Pixel centers from IslandCamera.tree applied to those original captured clips.
+        float phoneX = trail.isPaired() ? (slot == 0 ? 605.447678f : 564.804822f) : 560.34625f;
+        float rootX = width == 800 ? sourceX : phoneX;
+        if (attackerOnly) rootX = margin + sourceX * scale + (from == 1 ? -margin : 0f);
         float ox=assets.getShapeOriginX(shape),oy=assets.getShapeOriginY(shape);
         float[] xx={ox,ox,ox+region.getRegionWidth(),ox+region.getRegionWidth()};
         float[] yy={oy+region.getRegionHeight(),oy,oy,oy+region.getRegionHeight()};
@@ -131,8 +132,8 @@ public final class SourceAircraftSmokeCropRenderingInstrumentedTest {
         float[] vertices=new float[20]; batch.setShader(null);
         batch.setColor(1f,1f,1f,(float)(trail.getAlpha(slot)/100d));
         for(int i=0;i<4;i++) {
-            float x=sourceX-5f+xx[i], y=sourceY-5f+yy[i];
-            vertices[i*5]=margin+x*scale+fromShift+crop;
+            float y=sourceY-5f+yy[i];
+            vertices[i*5]=rootX+(-5f+xx[i])*scale;
             vertices[i*5+1]=height-(height-600f*scale)/2f-y*scale;
             vertices[i*5+2]=batch.getPackedColor();vertices[i*5+3]=u[i];vertices[i*5+4]=v[i];
         }
