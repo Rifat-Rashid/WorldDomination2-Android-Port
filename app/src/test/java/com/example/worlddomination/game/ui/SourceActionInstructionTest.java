@@ -4,7 +4,9 @@ import com.example.worlddomination.game.simulation.GameState;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public final class SourceActionInstructionTest {
     private final SourceActionInstruction instruction = new SourceActionInstruction();
@@ -87,6 +89,22 @@ public final class SourceActionInstructionTest {
         assertEquals(SourceActionInstruction.OWN_CITY, instruction.getText());
         instruction.onCityAttempt(1, true);
         assertEquals(SourceActionInstruction.CEASEFIRE, instruction.getText());
+    }
+
+    @Test public void welcomeYieldsTheFooterToBattleHistoryAndKeepsItsDeadline() {
+        assertFalse(instruction.showsInPortraitStrip(false, true));
+        instruction.resetWelcome();
+        assertFalse(instruction.showsInPortraitStrip(false, false));
+        assertTrue(instruction.showsInPortraitStrip(true, false));
+
+        instruction.tick();
+        assertTrue(instruction.showsInPortraitStrip(false, true));
+        assertEquals(SourceActionInstruction.WELCOME, instruction.getText());
+        assertEquals(SourceActionInstruction.DURATION_TICKS - 1, instruction.getTicksRemaining());
+
+        instruction.onCityAttempt(1, true);
+        assertTrue(instruction.showsInPortraitStrip(false, false));
+        assertTrue(instruction.showsInPortraitStrip(false, true));
     }
 
     private void prompt(GameState.Action action, String key, String expected) {

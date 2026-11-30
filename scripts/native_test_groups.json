@@ -1046,6 +1046,10 @@
       "liveWorldRetainsFullHistoryAndReachableLastRow"
     ],
     [
+      "com.example.worlddomination.game.rendering.MessageWholeLineInstrumentedTest",
+      "quickConfirmShowsTurnResultsWhileWelcomeWouldStillBeActive"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourcePhonePanelInstrumentedTest",
       "sourcePanelsMatchIndependentCapturesAtIntegerSize"
     ],
