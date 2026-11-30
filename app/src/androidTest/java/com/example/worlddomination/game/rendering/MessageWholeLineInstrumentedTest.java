@@ -23,10 +23,13 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.MessageHistoryScrollState;
+import com.example.worlddomination.game.ui.SourceActionInstruction;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -189,6 +192,71 @@ public final class MessageWholeLineInstrumentedTest {
                 assertEquals("reverse drag recovers first history row", 1, scroll.getScroll());
             } finally { gameField.set(app, previousGame); }
         });
+    }
+
+    @Test public void quickConfirmShowsTurnResultsWhileWelcomeWouldStillBeActive() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(157L);
+            setup.setDifficulty(0);
+            for (int leader = 1; leader <= 4; leader++) assertTrue(setup.toggleOpponent(leader));
+            GameState game = new GameState(setup);
+            Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+            activate.setAccessible(true);
+            activate.invoke(app, game);
+
+            SourceActionInstruction instruction = (SourceActionInstruction) field(app, "sourceActionInstruction");
+            assertEquals(SourceActionInstruction.WELCOME, instruction.getText());
+            SourceBattleCleanupInstrumentedTest.capture(app, "source-turn-footer-welcome.png");
+
+            for (GameState.Action action : List.of(GameState.Action.RESOURCES, GameState.Action.MASS_MEDIA)) {
+                game.selectAction(action);
+                assertTrue(game.acceptSelectedAction());
+            }
+            int welcomeTicks = instruction.getTicksRemaining();
+            Method tick = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
+            tick.setAccessible(true);
+            ConfirmTurnAnimation hatch = (ConfirmTurnAnimation) field(app, "confirmTurnAnimation");
+            int ticks = 0;
+            while (hatch.getFrame() != ConfirmTurnAnimation.OPEN_FRAME && ticks < welcomeTicks) {
+                tick.invoke(app, 1f / 24f);
+                ticks++;
+            }
+            assertEquals(ConfirmTurnAnimation.OPEN_FRAME, hatch.getFrame());
+            Viewport viewport = (Viewport) field(app, "viewport");
+            Rectangle button = (Rectangle) field(app, "confirmButton");
+            int[] center = screenPoint(viewport, button.x + button.width / 2, button.y + button.height / 2);
+            assertTrue(app.touchDown(center[0], center[1], 0, Input.Buttons.LEFT));
+            assertTrue(app.touchUp(center[0], center[1], 0, Input.Buttons.LEFT));
+            while (game.getTurn() == 0 && ticks < welcomeTicks) {
+                tick.invoke(app, 1f / 24f);
+                ticks++;
+            }
+            assertEquals(1, game.getTurn());
+            assertTrue("The original welcome deadline has yet to pass", ticks < welcomeTicks);
+            assertTrue(((TurnPlaybackSequence) field(app, "turnPlaybackSequence")).isBlockingInput());
+            assertTrue("The committed turn has resource income to show",
+                    game.getMessages().stream().anyMatch(message -> message.startsWith("You GAINED $ ")));
+            SourceBattleCleanupInstrumentedTest.capture(app, "source-turn-footer-results.png");
+            byte[] actual = readArea(app, viewport, "messageViewport");
+            byte[] portrait = readArea(app, viewport, "portraitStrip");
+
+            // Render the history explicitly with the identical game, layout, and frame.
+            instruction.clear();
+            SourceBattleCleanupInstrumentedTest.capture(app, "source-turn-footer-history-control.png");
+            assertArrayEquals("The real confirmation must expose the message history",
+                    readArea(app, viewport, "messageViewport"), actual);
+            assertFalse("The still-active welcome should be painted in the portrait strip",
+                    Arrays.equals(portrait, readArea(app, viewport, "portraitStrip")));
+        });
+    }
+
+    private static byte[] readArea(WorldDominationGame app, Viewport viewport, String name)
+            throws Exception {
+        Rectangle area = (Rectangle) field(app, name);
+        Vector3 low = viewport.project(new Vector3(area.x, area.y, 0f));
+        Vector3 high = viewport.project(new Vector3(area.x + area.width, area.y + area.height, 0f));
+        int x = Math.round(low.x), y = Math.round(low.y);
+        return ScreenUtils.getFrameBufferPixels(x, y, Math.round(high.x) - x, Math.round(high.y) - y, true);
     }
 
     private static byte[] render(FrameBuffer fb, SpriteBatch batch,

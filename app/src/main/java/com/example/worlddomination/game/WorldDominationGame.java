@@ -3135,8 +3135,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             drawMessageWell("Planning opponent moves...");
         } else {
             String instruction = sourceActionInstruction.getText();
-            boolean showPortraitInstruction = instruction != null
-                    && (actionSelected || !SourceActionInstruction.WELCOME.equals(instruction));
+            boolean showPortraitInstruction = sourceActionInstruction.showsInPortraitStrip(
+                    actionSelected, turnPlaybackSequence.isBlockingInput());
             if (!showsInlineActionFooter()) drawMessageWell(showPortraitInstruction ? null : instruction);
             if (showPortraitInstruction) drawPortraitInstruction(instruction);
         }

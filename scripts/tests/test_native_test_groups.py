@@ -150,7 +150,8 @@ class NativeGroupTests(unittest.TestCase):
         name = groups.MESSAGE_WHOLE_LINES
         self.assertIn(name, groups.group_by_id(self.manifest, "a")["classes"])
         self.assertEqual({"completeRowsMatchIndependentVisibleTextAtBothSizes",
-                          "liveWorldRetainsFullHistoryAndReachableLastRow"},
+                          "liveWorldRetainsFullHistoryAndReachableLastRow",
+                          "quickConfirmShowsTurnResultsWhileWelcomeWouldStillBeActive"},
                          {method for selected, method in self.manifest["expectedCases"]
                           if selected == name})
         self.fixture()
@@ -356,7 +357,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(125, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(246, sum(row["requiredPngs"] for row in result.values()))
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
         self.fixture()
@@ -549,7 +550,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(246, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD
