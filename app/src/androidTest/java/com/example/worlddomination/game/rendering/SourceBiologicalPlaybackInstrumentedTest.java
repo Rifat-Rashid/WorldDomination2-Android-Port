@@ -78,6 +78,8 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                 Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
                 activate.setAccessible(true);
                 activate.invoke(app, game);
+                field(WorldDominationGame.class, "skipNextFrameDelta").setBoolean(app, true);
+                app.render();
                 byte[] before = GameSaveCodec.encode(game);
                 BattlefieldDisplayState display = (BattlefieldDisplayState)
                         field(WorldDominationGame.class, "battlefieldDisplay").get(app);
@@ -88,15 +90,23 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                     if (entry.getValue().name.startsWith("sub_")) sites.add(entry);
                 }
                 assertEquals(10, sites.size());
-                assertParkedRegistration(app, sites, source);
 
+                SpriteBatch worldBatch = (SpriteBatch) field(WorldDominationGame.class, "batch").get(app);
+                int beforeVisibleFrame = worldBatch.totalRenderCalls;
                 SourceBattleCleanupInstrumentedTest.capture(app, "source-parked-submarines.png");
+                int visibleCalls = worldBatch.totalRenderCalls - beforeVisibleFrame;
                 int width = Gdx.graphics.getBackBufferWidth();
                 int height = Gdx.graphics.getBackBufferHeight();
                 byte[] actual = ScreenUtils.getFrameBufferPixels(0, 0, width, height, true);
                 for (SourceDisplayList.Entry<BattlefieldDisplayState.Item> site : sites) clips.remove(site);
                 try {
+                    int beforeHiddenFrame = worldBatch.totalRenderCalls;
                     SourceBattleCleanupInstrumentedTest.capture(app, "source-parked-submarines-hidden.png");
+                    int hiddenCalls = worldBatch.totalRenderCalls - beforeHiddenFrame;
+                    android.util.Log.i("WD2PARKED_HULL_BATCH", "visible=" + visibleCalls
+                            + " hidden=" + hiddenCalls + " delta=" + (visibleCalls - hiddenCalls));
+                    assertTrue("The parked sites should share a batch, added calls: "
+                            + (visibleCalls - hiddenCalls), visibleCalls - hiddenCalls <= 4);
                     byte[] without = ScreenUtils.getFrameBufferPixels(0, 0, width, height, true);
                     assertFalse("Source hull ink survives normal terrain and city composition",
                             java.util.Arrays.equals(actual, without));
@@ -109,6 +119,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                 app.render();
                 assertArrayEquals("Only the parked hulls changed in the negative control", actual,
                         ScreenUtils.getFrameBufferPixels(0, 0, width, height, true));
+                assertParkedRegistration(app, sites, source);
                 assertArrayEquals("Parked hulls never mutate settled state or RNG",
                         before, GameSaveCodec.encode(game));
             });
@@ -127,32 +138,66 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, 800, 600));
             batch.setBlendFunctionSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA,
                     GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
-            int width = 61;
-            int height = 43;
-            int[] expected = new int[width * height];
-            for (SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry : sites) {
-                SourceSubmarineSite hull = (SourceSubmarineSite) entry.getValue().owner;
-                assertNotNull(entry.getValue().name, hull);
-                // Bounds include the full source leaf art plus the registration tolerance.
-                int left = (int) Math.floor(hull.getSite().tx) + 38;
-                int top = (int) Math.floor(hull.getSite().ty) + 19;
-                source.getPixels(expected, 0, width, left, top, width, height);
-                int[] painted = preparationAlpha(buffer, batch, renderer, hull, width, height, left, top);
-                int matches = 0;
-                int sourceInk = 0;
-                for (int y = 0; y < height; y++) {
-                    for (int x = 0; x < width; x++) {
-                        if ((expected[y * width + x] >>> 24) < 2) continue;
-                        sourceInk++;
-                        if (alphaNear(painted, width, height, x, y, 2)) matches++;
-                    }
-                }
-                assertTrue(entry.getValue().name + " source pixels " + matches + "/" + sourceInk,
-                        sourceInk > 0 && matches * 10 >= sourceInk * 6);
-            }
+            assertParkedAlpha(buffer, batch, renderer, sites, source);
         } finally {
             batch.dispose();
             buffer.dispose();
+        }
+    }
+
+    private static void assertParkedAlpha(FrameBuffer buffer, SpriteBatch batch,
+            FlashBattleUnitRenderer renderer,
+            List<SourceDisplayList.Entry<BattlefieldDisplayState.Item>> sites, Bitmap source) {
+        Rectangle map = new Rectangle(0, 0, 800, 600);
+        buffer.begin();
+        try {
+            Gdx.gl.glClearColor(0f, 0f, 0f, 0f);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+            batch.begin();
+            for (SourceDisplayList.Entry<BattlefieldDisplayState.Item> site : sites) {
+                renderer.drawSubmarineSite(batch, map, (SourceSubmarineSite) site.getValue().owner);
+            }
+            batch.end();
+            Pixmap image = ScreenUtils.getFrameBufferPixmap(0, 0, 800, 600);
+            try {
+                assertParkedSitePixels(sites, source, image);
+            } finally {
+                image.dispose();
+            }
+        } finally {
+            buffer.end();
+        }
+    }
+
+    private static void assertParkedSitePixels(
+            List<SourceDisplayList.Entry<BattlefieldDisplayState.Item>> sites, Bitmap source, Pixmap image) {
+        int width = 61;
+        int height = 43;
+        int[] expected = new int[width * height];
+        int[] painted = new int[width * height];
+        for (SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry : sites) {
+            SourceSubmarineSite hull = (SourceSubmarineSite) entry.getValue().owner;
+            // Bounds include the full source leaf art plus the registration tolerance.
+            int left = (int) Math.floor(hull.getSite().tx) + 38;
+            int top = (int) Math.floor(hull.getSite().ty) + 19;
+            source.getPixels(expected, 0, width, left, top, width, height);
+            int matches = 0;
+            int sourceInk = 0;
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    int rgba = image.getPixel(left + x, 599 - top - y);
+                    painted[y * width + x] = rgba << 24;
+                }
+            }
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    if ((expected[y * width + x] >>> 24) < 2) continue;
+                    sourceInk++;
+                    if (alphaNear(painted, width, height, x, y, 2)) matches++;
+                }
+            }
+            assertTrue(entry.getValue().name + " source pixels " + matches + "/" + sourceInk,
+                    sourceInk > 0 && matches * 10 >= sourceInk * 6);
         }
     }
 

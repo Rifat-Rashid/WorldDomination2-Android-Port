@@ -726,6 +726,13 @@ public final class FlashBattleUnitRenderer {
                                       float sourceX, float sourceY, int islandPlayerId,
                                       float cropOffsetX) {
         if (!setDeploymentColor(batch, color)) return;
+        drawTransformedQuad(batch, mapBounds, region, shapeId, transform,
+                sourceX, sourceY, islandPlayerId, cropOffsetX);
+    }
+
+    private void drawTransformedQuad(SpriteBatch batch, Rectangle mapBounds,
+                                     TextureRegion region, int shapeId, FlashAffineTransform transform,
+                                     float sourceX, float sourceY, int islandPlayerId, float cropOffsetX) {
         FlashSpriteQuad.positions(deploymentVertices, transform, mapBounds,
                 sourceX, sourceY, islandPlayerId,
                 assets.getShapeOriginX(shapeId), assets.getShapeOriginY(shapeId),
@@ -1080,7 +1087,9 @@ public final class FlashBattleUnitRenderer {
         FlashAnimationTimeline.Layer site = hull.getSite();
         FlashAnimationTimeline timeline = assets.getTimeline("submarine");
         if (timeline == null) return;
-        ShaderProgram oldShader = batch.getShader();
+        boolean parked = hull.getTint() == null && hull.getBodyFrameIndex() == 0
+                && assets.hasParkedSubmarineShapes();
+        ShaderProgram oldShader = parked ? null : batch.getShader();
         float oldColor = batch.getPackedColor();
         try {
             deploymentTransformScratch[0].setIdentity();
@@ -1088,16 +1097,17 @@ public final class FlashBattleUnitRenderer {
                     site.a, site.b, site.c, site.d, 0, 0);
             deploymentColorScratch[0].identity();
             deploymentColorScratch[1].setProduct(deploymentColorScratch[0], site.colorTransform);
-            drawSubmarineSiteFrame(batch, bounds, hull, timeline.getFrame(0), 1);
+            if (parked) batch.setColor(com.badlogic.gdx.graphics.Color.WHITE);
+            drawSubmarineSiteFrame(batch, bounds, hull, timeline.getFrame(0), 1, parked);
         } finally {
-            batch.setShader(oldShader);
+            if (!parked) batch.setShader(oldShader);
             batch.setPackedColor(oldColor);
         }
     }
 
     private void drawSubmarineSiteFrame(SpriteBatch batch, Rectangle bounds,
                                        SourceSubmarineSite hull,
-                                       FlashAnimationTimeline.Frame frame, int depth) {
+                                       FlashAnimationTimeline.Frame frame, int depth, boolean parked) {
         if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
         FlashAnimationTimeline.Layer site = hull.getSite();
         FlashAffineTransform parent = deploymentTransformScratch[depth];
@@ -1109,10 +1119,16 @@ public final class FlashBattleUnitRenderer {
             FlashColorTransform override = tint ? hull.getTint() : null;
             transform.setProduct(parent, layer.a, layer.b, layer.c, layer.d, layer.tx, layer.ty);
             color.setProduct(parentColor, override == null ? layer.colorTransform : override);
-            TextureRegion region = assets.getShape(layer.shapeId);
+            TextureRegion region = parked ? assets.getParkedSubmarineShape(layer.shapeId)
+                    : assets.getShape(layer.shapeId);
             if (region != null) {
-                drawTransformedLeaf(batch, bounds, region, layer.shapeId, transform, color,
-                        site.tx, site.ty, hull.getPlayerId(), 0f);
+                if (parked) {
+                    drawTransformedQuad(batch, bounds, region, layer.shapeId, transform,
+                            site.tx, site.ty, hull.getPlayerId(), 0f);
+                } else {
+                    drawTransformedLeaf(batch, bounds, region, layer.shapeId, transform, color,
+                            site.tx, site.ty, hull.getPlayerId(), 0f);
+                }
                 continue;
             }
 
@@ -1121,7 +1137,7 @@ public final class FlashBattleUnitRenderer {
             int childFrame = tint ? hull.getTintFrameIndex()
                     : depth == 1 && "subMC".equals(layer.name) ? hull.getBodyFrameIndex() : 0;
             drawSubmarineSiteFrame(batch, bounds, hull, nested.getFrame(childFrame),
-                    depth + 1);
+                    depth + 1, parked);
         }
     }
 
