@@ -234,9 +234,9 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
             int shape = OriginalFlashAnimationAssets.ROCKET_TRAIL_SHAPE_ID;
             TextureRegion r = assets.getShape(shape); assertNotNull("Missing source shape " + shape, r);
             float x = (float)401.02902286525034d, y = (float)349.39058351011175d;
-            float progress = (x-route.launch.x)/(route.target.x-route.launch.x);
-            float shift = BattlefieldCityLayout.sourceXBetween(bounds,x,0,1,progress)
-                    - BattlefieldCityLayout.sourceX(bounds,x,0);
+            // Original IslandCamera.tree at puff 49's captured stage X.
+            float margin = (bounds.width - 800f * BattlefieldCityLayout.sourceScale(bounds)) / 2f;
+            float shift = 0.0051451143f * margin;
             float ox = assets.getShapeOriginX(shape), oy = assets.getShapeOriginY(shape);
             float[] xs={ox,ox,ox+r.getRegionWidth(),ox+r.getRegionWidth()};
             float[] ys={oy+r.getRegionHeight(),oy,oy,oy+r.getRegionHeight()};
@@ -318,9 +318,9 @@ public final class SourceSiloRocketRenderingInstrumentedTest {
             px = py = 0f;
         }
         float[] v=new float[20];
-        float progress=(X-route.launch.x)/(route.target.x-route.launch.x);
-        float shift=BattlefieldCityLayout.sourceXBetween(bounds,X,0,1,progress)
-                - BattlefieldCityLayout.sourceX(bounds,X,0);
+        // Original IslandCamera.tree at the body's captured stage X of 396.25.
+        float margin = (bounds.width - 800f * BattlefieldCityLayout.sourceScale(bounds)) / 2f;
+        float shift = -0.01875f * margin;
         b.setColor(1,1,1,1); float color=b.getPackedColor();
         float[] u={r.getU(),r.getU(),r.getU2(),r.getU2()};
         float[] vv={r.getV2(),r.getV(),r.getV(),r.getV2()};

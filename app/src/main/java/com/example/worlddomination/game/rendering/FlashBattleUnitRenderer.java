@@ -797,7 +797,6 @@ public final class FlashBattleUnitRenderer {
                             binding.getExplosionFrameIndex(effectIndex));
                     float effectX = (float) binding.getExplosionX(effectIndex);
                     float effectY = (float) binding.getExplosionY(effectIndex);
-                    boolean targetAnchored = !binding.animation.getSourcePlayback().isSelfImpact();
                     float previousColor = batch.getPackedColor();
                     try {
                         if (frame != null) {
@@ -809,8 +808,7 @@ public final class FlashBattleUnitRenderer {
                                                 layer.a, layer.b, layer.c, layer.d,
                                                 layer.tx, layer.ty);
                                 drawSourceRocketShape(batch, mapBounds, route, layer.shapeId,
-                                        shape, transform, effectX, effectY, layer.alpha,
-                                        targetAnchored);
+                                        shape, transform, effectX, effectY, layer.alpha);
                             }
                         }
                     } finally {
@@ -989,23 +987,11 @@ public final class FlashBattleUnitRenderer {
                                        int shapeId, TextureRegion region,
                                        FlashAffineTransform transform,
                                        float sourceX, float sourceY, float alpha) {
-        drawSourceRocketShape(batch, mapBounds, route, shapeId, region, transform,
-                sourceX, sourceY, alpha, false);
-    }
-
-    private void drawSourceRocketShape(SpriteBatch batch, Rectangle mapBounds,
-                                       FlashBattleRoutes.RocketStrike route,
-                                       int shapeId, TextureRegion region,
-                                       FlashAffineTransform transform,
-                                       float sourceX, float sourceY, float alpha,
-                                       boolean targetAnchored) {
         FlashSpriteQuad.positions(sourceRocketVertices, transform, mapBounds,
                 sourceX, sourceY, route.attackerPlayerId,
                 assets.getShapeOriginX(shapeId), assets.getShapeOriginY(shapeId),
                 region.getRegionWidth(), region.getRegionHeight());
-        float progress = targetAnchored ? 1f : rocketProgress(route, sourceX);
-        float cropOffset = BattlefieldCityLayout.sourceXBetween(mapBounds, sourceX,
-                route.attackerPlayerId, route.targetPlayerId, progress)
+        float cropOffset = BattlefieldCityLayout.movingClipX(mapBounds, sourceX)
                 - BattlefieldCityLayout.sourceX(mapBounds, sourceX,
                 route.attackerPlayerId);
         batch.setColor(1f, 1f, 1f, alpha);
