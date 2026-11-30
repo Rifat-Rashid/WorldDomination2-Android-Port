@@ -3237,7 +3237,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         } else {
             String instruction = sourceActionInstruction.getText();
             boolean showPortraitInstruction = sourceActionInstruction.showsInPortraitStrip(
-                    actionSelected, turnPlaybackSequence.isBlockingInput());
+                    actionSelected, game.getTurn() > 0);
             if (!showsInlineActionFooter()) drawMessageWell(showPortraitInstruction ? null : instruction);
             int mood = rivalRelationship.getTextFrame() - SourceRivalRelationship.FIRST_MOOD_FRAME;
             if (mood >= 0 && canInspectRivalRelationship()) {
