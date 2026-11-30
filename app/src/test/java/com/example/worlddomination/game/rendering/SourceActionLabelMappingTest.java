@@ -61,13 +61,15 @@ public final class SourceActionLabelMappingTest {
     }
 
     @Test
-    public void ordinaryRevealUsesLastMatchingRowAndPreparedRevealUsesSourceFramePriority()
+    public void ordinaryRevealUsesFirstRegistrationAndPreparedRevealUsesSourceFramePriority()
             throws Exception {
         List<GameState.ActionBuildingEvent> rows = List.of(sourceRow(1, 1, "hatch"),
                 sourceRow(1, 2, "helipad"), sourceRow(1, 1, "silo"),
                 sourceRow(1, 2, "airfield"), sourceRow(1, 2, "space"),
                 sourceRow(1, 1, "sub"), sourceRow(4, 2, "hatch"));
-        assertEquals(2, SourceActionLabelMapping.selectionSlot(rows, 1, GameState.Action.ATTACK));
+        assertEquals(1, SourceActionLabelMapping.selectionSlot(rows, 1, GameState.Action.ATTACK));
+        assertEquals(2, SourceActionLabelMapping.selectionSlot(List.of(rows.get(1), rows.get(0)),
+                1, GameState.Action.ATTACK));
         assertEquals(1, SourceActionLabelMapping.selectionSlot(rows, 1,
                 GameState.Action.PREPARED_ATTACK));
         assertEquals(2, SourceActionLabelMapping.selectionSlot(rows.subList(3, 6), 1,

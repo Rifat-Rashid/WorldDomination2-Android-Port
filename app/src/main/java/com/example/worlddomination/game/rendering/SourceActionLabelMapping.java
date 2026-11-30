@@ -40,8 +40,9 @@ public final class SourceActionLabelMapping {
         if (label == null) return 0;
         int selectedSlot = 0;
         int preparedPriority = Integer.MAX_VALUE;
-        // Flash enumerates array keys in reverse insertion order.
-        for (int index = buildings.size() - 1; index >= 0; index--) {
+        // Presenter fills the highest empty row for each nation first. The
+        // model's descending key scan therefore visits registrations in order.
+        for (int index = 0; index < buildings.size(); index++) {
             GameState.ActionBuildingEvent building = buildings.get(index);
             if (building.playerId != playerId || actionForFrame(building.frameName) != label) {
                 continue;
