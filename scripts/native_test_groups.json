@@ -49,6 +49,7 @@
     "com.example.worlddomination.game.rendering.SourceBattlePhaseRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBattleReentryInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceBiologicalCarriersInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceInterceptedAircraftInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceAircraftAudioInstrumentedTest",
@@ -233,6 +234,7 @@
         "com.example.worlddomination.game.rendering.SourceSuicideDepthRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBattlePhaseRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceBiologicalCarriersInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceInterceptedAircraftInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceAircraftAudioInstrumentedTest",
@@ -560,6 +562,14 @@
     [
       "com.example.worlddomination.game.rendering.SourceBattleReentryInstrumentedTest",
       "secondLegalBattleStartsWithFreshActionBuildingClipsAndSourceRng"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
+      "originalGlyphsKeepBothActionPositionsAndTheStockColorPulse"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
+      "realTurnFreezesTheMarkersThroughPlaybackAndRestartsTheirCycle"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",

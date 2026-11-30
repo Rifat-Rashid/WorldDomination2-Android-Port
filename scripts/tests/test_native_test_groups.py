@@ -119,6 +119,7 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.RESOURCE_MODAL_CONTEXT,
                              groups.RESOURCE_MODAL_CONTEXT_EVIDENCE),
                             (groups.TECHNOLOGY_FIELDS, groups.TECHNOLOGY_FIELDS_EVIDENCE),
+                            (groups.CONTROL_HAZARDS, groups.CONTROL_HAZARDS_EVIDENCE),
                             (groups.ENDGAME_FAILURE, groups.ENDGAME_FAILURE_EVIDENCE),
                             (groups.RIVAL_CEASEFIRE, groups.RIVAL_CEASEFIRE_EVIDENCE)):
                         if selected in group["classes"]:
@@ -126,8 +127,8 @@ class NativeGroupTests(unittest.TestCase):
                                 (folder / name).write_bytes(PNG)
 
     def test_manifest_is_exact_closed_inventory_and_both_groups_make_beta(self):
-        self.assertEqual(125, len(self.manifest["requiredClasses"]))
-        self.assertEqual(213, len(self.manifest["expectedCases"]))
+        self.assertEqual(126, len(self.manifest["requiredClasses"]))
+        self.assertEqual(215, len(self.manifest["expectedCases"]))
         self.assertEqual({"a", "b"}, {g["id"] for g in self.manifest["groups"]})
         self.assertEqual({"beta-ui-evidence", "propaganda-evidence"},
                          {e for g in self.manifest["groups"] for e in g["evidence"]})
@@ -271,6 +272,20 @@ class NativeGroupTests(unittest.TestCase):
                 groups.verify_artifacts(self.manifest, self.root)
             image.write_bytes(PNG)
 
+    def test_control_hazards_require_both_cases_and_renders(self):
+        name = groups.CONTROL_HAZARDS
+        self.assertIn(name, groups.group_by_id(self.manifest, "b")["classes"])
+        self.assertEqual(2, sum(pair[0] == name for pair in self.manifest["expectedCases"]))
+        self.fixture()
+        folder = self.root / "android-native-b-results/reports/androidTests/beta-ui-evidence"
+        for filename in groups.CONTROL_HAZARDS_EVIDENCE:
+            image = folder / filename
+            image.unlink()
+            with self.subTest(image=filename), self.assertRaisesRegex(
+                    ValueError, "Missing required control hazard screenshots"):
+                groups.verify_artifacts(self.manifest, self.root)
+            image.write_bytes(PNG)
+
     def test_biological_idle_handoff_case_is_required(self):
         name = "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest"
         method = "legalSubmarineIdleAndNextConfirmKeepCanonicalCloudsAbsent"
@@ -343,9 +358,9 @@ class NativeGroupTests(unittest.TestCase):
     def test_downloaded_groups_require_exact_junit_sets_and_valid_png_headers(self):
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(125, sum(row["classes"] for row in result.values()))
-        self.assertEqual(213, sum(row["executed"] for row in result.values()))
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(126, sum(row["classes"] for row in result.values()))
+        self.assertEqual(215, sum(row["executed"] for row in result.values()))
+        self.assertEqual(247, sum(row["requiredPngs"] for row in result.values()))
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
         self.fixture()
@@ -538,7 +553,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(247, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD
