@@ -511,6 +511,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
+      "repeatedPropagandaReplacesPendingDustAtTheSourceReveal"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
       "recipientRetainsDustThroughTheSourceForwardFrameSeek"
     ],
     [
