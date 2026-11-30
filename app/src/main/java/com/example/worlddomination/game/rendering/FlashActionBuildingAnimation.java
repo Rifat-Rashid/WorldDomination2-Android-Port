@@ -2,11 +2,9 @@ package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.simulation.GameState;
 
-/** Fixed-tick fade and nested playback for a persistent source action-building clip. */
+/** Fixed-tick nested playback for a persistent source action-building clip. */
 public final class FlashActionBuildingAnimation {
     public static final int SOURCE_FRAME_RATE = 24;
-    public static final int FADE_STEP_PERCENT = 5;
-    public static final int FADE_TICKS = 100 / FADE_STEP_PERCENT;
     public static final int RESOURCE_PUMP_SYMBOL_ID = 5334;
     public static final int TECHNOLOGY_LIGHT_SYMBOL_ID = 3707;
     public static final int FACTORY_SMOKE_SYMBOL_ID = 3996;
@@ -24,7 +22,6 @@ public final class FlashActionBuildingAnimation {
     public final int sequenceIndex;
 
     private String sourceFrameOverride;
-    private int elapsedTicks;
     private long playbackTicks;
     private int factorySmokeFrame;
     private boolean factorySmokePlaying;
@@ -76,11 +73,8 @@ public final class FlashActionBuildingAnimation {
         }
     }
 
-    /** Advances one source tick and returns whether the fade has reached full opacity. */
-    public boolean tick() {
-        if (elapsedTicks < FADE_TICKS) {
-            elapsedTicks++;
-        }
+    /** Advances nested clips by one source tick. */
+    public void tick() {
         playbackTicks++;
         if (selectionPlaying) {
             selectionFrame = (selectionFrame + 1) % ACTION_SELECTION_FRAME_COUNT;
@@ -91,7 +85,6 @@ public final class FlashActionBuildingAnimation {
             // Original factory_smoke stops at frames 1 and 41.
             factorySmokePlaying = factorySmokeFrame != 0 && factorySmokeFrame != 40;
         }
-        return isFadeComplete();
     }
 
     /** Source play_AB_selectMC starts factory smoke when Production is announced. */
@@ -165,20 +158,11 @@ public final class FlashActionBuildingAnimation {
         sourceAntiFrameOneBased = 0;
     }
 
-    /** Autoplaying pump, research lights and disco continue after their parent fade. */
+    /** The pump, research lights and disco autoplay. */
     public boolean isAnimating() {
-        return !isFadeComplete() || "resources".equals(frameName) || "tech".equals(frameName)
+        return "resources".equals(frameName) || "tech".equals(frameName)
                 || ("religion".equals(frameName) && "disco".equals(religionCode))
                 || factorySmokePlaying || selectionPlaying || flameCharacterId != 0
                 || sourceAntiCharacterId != 0;
-    }
-
-    public boolean isFadeComplete() {
-        return elapsedTicks >= FADE_TICKS;
-    }
-
-    public float getAlpha() {
-        int fadeTicks = Math.min(FADE_TICKS, elapsedTicks);
-        return Math.min(1f, fadeTicks * FADE_STEP_PERCENT / 100f);
     }
 }

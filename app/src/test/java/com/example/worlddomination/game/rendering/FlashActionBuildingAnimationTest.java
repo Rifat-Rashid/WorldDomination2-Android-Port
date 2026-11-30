@@ -13,14 +13,13 @@ import static org.junit.Assert.assertTrue;
 
 public final class FlashActionBuildingAnimationTest {
     @Test
-    public void resourcePumpMatchesTheReadOnlySourceFrameTraceAndKeepsLoopingAfterFade() {
+    public void resourcePumpMatchesTheReadOnlySourceLoop() {
         FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(
                 eventFor(GameState.Action.RESOURCES));
         int[] ticks = {0, 1, 10, 24, 31, 32, 48, 64};
         int[] sourceFrames = {1, 2, 11, 25, 1, 2, 18, 3};
         assertFrameTrace(animation, FlashActionBuildingAnimation.RESOURCE_PUMP_SYMBOL_ID,
                 31, ticks, sourceFrames);
-        assertTrue(animation.isFadeComplete());
         assertTrue(animation.isAnimating());
     }
 
@@ -57,14 +56,13 @@ public final class FlashActionBuildingAnimationTest {
     }
 
     @Test
-    public void reusingTheSameBuildingPreservesItsNestedClockAndRestartsOnlyTheFade() {
+    public void reusingTheSameBuildingPreservesItsNestedClock() {
         GameState.ActionBuildingEvent event = eventFor(GameState.Action.RESOURCES);
         FlashActionBuildingAnimation previous = new FlashActionBuildingAnimation(event);
         for (int tick = 0; tick < 48; tick++) {
             previous.tick();
         }
         FlashActionBuildingAnimation reused = new FlashActionBuildingAnimation(event, previous);
-        assertEquals(0f, reused.getAlpha(), 0f);
         assertEquals(17, reused.getNestedFrameIndex(5334, 31));
         reused.tick();
         assertEquals(18, reused.getNestedFrameIndex(5334, 31));
@@ -144,40 +142,33 @@ public final class FlashActionBuildingAnimationTest {
     }
 
     @Test
-    public void everyBuildingBeginsItsFadeOnTheSameSourceTick() {
+    public void onlyThePumpAnimatesWhenResourcesAndMassMediaAppearTogether() {
         List<GameState.ActionBuildingEvent> events = resourceAndMediaEvents();
         assertEquals(2, events.size());
 
-        FlashActionBuildingAnimation first =
+        FlashActionBuildingAnimation resources =
                 new FlashActionBuildingAnimation(events.get(0));
-        FlashActionBuildingAnimation second =
+        FlashActionBuildingAnimation media =
                 new FlashActionBuildingAnimation(events.get(1));
-        assertEquals(0f, first.getAlpha(), 0f);
-        assertEquals(0f, second.getAlpha(), 0f);
-
-        for (int tick = 1; tick <= FlashActionBuildingAnimation.FADE_TICKS; tick++) {
-            first.tick();
-            second.tick();
-            float sourceAlpha = tick * 0.05f;
-            assertEquals(sourceAlpha, first.getAlpha(), 0.0001f);
-            assertEquals(sourceAlpha, second.getAlpha(), 0.0001f);
+        assertEquals(GameState.Action.RESOURCES, resources.action);
+        assertEquals(GameState.Action.MASS_MEDIA, media.action);
+        for (int tick = 0; tick <= 21; tick++) {
+            assertTrue(resources.isAnimating());
+            assertFalse("Static Mass Media at source tick " + tick, media.isAnimating());
+            resources.tick();
+            media.tick();
         }
     }
 
     @Test
-    public void completedBuildingFadeStaysVisibleAtFullOpacity() {
-        FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(
-                resourceAndMediaEvents().get(1));
-
-        for (int tick = 0; tick < FlashActionBuildingAnimation.FADE_TICKS; tick++) {
-            animation.tick();
-        }
-
-        assertTrue(animation.isFadeComplete());
-        assertFalse(animation.isAnimating());
-        assertEquals(1f, animation.getAlpha(), 0f);
-        assertTrue(animation.tick());
-        assertEquals(1f, animation.getAlpha(), 0f);
+    public void visitingTheSameStaticFrameDoesNotStartAnAnimation() {
+        GameState.ActionBuildingEvent event = resourceAndMediaEvents().get(1);
+        FlashActionBuildingAnimation first = new FlashActionBuildingAnimation(event);
+        FlashActionBuildingAnimation repeated = new FlashActionBuildingAnimation(event, first);
+        assertFalse(first.isAnimating());
+        assertFalse(repeated.isAnimating());
+        repeated.tick();
+        assertFalse(repeated.isAnimating());
     }
 
     private static List<GameState.ActionBuildingEvent> resourceAndMediaEvents() {

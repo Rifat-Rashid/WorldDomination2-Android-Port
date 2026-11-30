@@ -240,7 +240,7 @@ public final class FlashBattleUnitRenderer {
     /** Draws one persistent parent clip at its current source display depth. */
     public void drawActionBuilding(SpriteBatch batch, Rectangle mapBounds,
                                    FlashActionBuildingAnimation animation) {
-        if (!assets.isLoaded() || animation == null || animation.getAlpha() <= 0f) return;
+        if (!assets.isLoaded() || animation == null) return;
         FlashAnimationTimeline timeline = assets.getTimeline(
                 OriginalFlashAnimationAssets.ACTION_BUILDINGS_TIMELINE);
         if (timeline == null) return;
@@ -251,8 +251,9 @@ public final class FlashBattleUnitRenderer {
             FlashBattleRoutes.Point position = FlashBattleRoutes.actionBuildingPosition(
                     animation.playerId, animation.slot);
             actionBuildingTransformScratch[0].setIdentity();
+            // The source parent starts at 100%; authored child layers retain their alpha.
             drawActionBuildingFrame(batch, mapBounds, frame, position.x, position.y,
-                    animation, animation.getAlpha(), 0);
+                    animation, 1f, 0);
         } finally {
             batch.setPackedColor(previousColor);
         }

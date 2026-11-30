@@ -34,7 +34,7 @@ public final class SourceDiscoAutoplayTest {
                     source.getInt("frameCount")) + 1;
             assertEquals("source private battle tick " + tick, frames.getInt(tick), frame);
             seen.add(frame);
-            assertTrue("autoplay outlives the parent fade", disco.isAnimating());
+            assertTrue("the authored disco child keeps playing", disco.isAnimating());
             if (tick < 100) disco.tick();
         }
         assertEquals(24, seen.size());
@@ -47,9 +47,6 @@ public final class SourceDiscoAutoplayTest {
 
         FlashActionBuildingAnimation ordinary = new FlashActionBuildingAnimation(
                 religionEvent(), null, false);
-        for (int tick = 0; tick < FlashActionBuildingAnimation.FADE_TICKS; tick++) {
-            ordinary.tick();
-        }
         assertFalse("ordinary religion has no disco child", ordinary.isAnimating());
         assertEquals(0, ordinary.getNestedFrameIndex(
                 FlashActionBuildingAnimation.DISCO_SYMBOL_ID, 24));

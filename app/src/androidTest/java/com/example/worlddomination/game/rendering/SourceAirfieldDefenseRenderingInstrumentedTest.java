@@ -97,7 +97,6 @@ public final class SourceAirfieldDefenseRenderingInstrumentedTest {
                     assertEquals(2, building.slot);
                     assertEquals("antiAir_fire", building.frameName);
                     assertEquals("chr", building.religionCode);
-                    assertEquals(1f, building.getAlpha(), 0f);
                     assertEquals("source nested host frame", SOURCE_FRAME - 1,
                             building.getNestedFrameIndex(TURRET_SYMBOL, 50));
 
