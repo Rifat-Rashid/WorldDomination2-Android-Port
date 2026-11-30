@@ -246,6 +246,7 @@ public final class MassMediaValueLayoutInstrumentedTest {
                                         SourceActionMenuRenderer renderer, Rectangle container,
                                         GameState game, SourceActionMenuState state,
                                         OriginalUiAssets ui, TurnControlRenderer controls) {
+        renderer.prepare(game, state);
         buffer.begin();
         try {
             Gdx.gl.glClearColor(0, 0, 0, 0);
