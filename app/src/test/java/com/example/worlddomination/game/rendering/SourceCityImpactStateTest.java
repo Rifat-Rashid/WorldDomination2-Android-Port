@@ -93,6 +93,39 @@ public final class SourceCityImpactStateTest {
     }
 
     @Test
+    public void repeatedPropagandaRefreshReplaysTheSourceDustDrawOrder() {
+        // Guarded seed-91 Hard turn-17 source. The first propaganda callback at
+        // host tick 231 sees draw 1838, then the two senders run in source order.
+        ReferenceRandom random = new ReferenceRandom(91L);
+        for (int draw = 0; draw < 1838; draw++) random.nextDouble();
+        assertEquals(0.4540583868603164, random.copy().nextDouble(), 0d);
+        SourceCityImpactState target = new SourceCityImpactState(80, 6);
+        SourceCityImpactState firstRecipient = new SourceCityImpactState(74, 5);
+        SourceCityImpactState secondRecipient = new SourceCityImpactState(45, 3);
+
+        assertNull(target.apply(0, random));
+        SourceCityImpactState.Transition first = target.apply(11, random);
+        assertEquals(5, first.targetFrame);
+        assertEquals(50865, first.randomName);
+        assertEquals(6, target.refreshImageFrame());
+        assertEquals(5, target.getTargetFrame());
+        assertEquals(16250, firstRecipient.apply(-2, random).randomName);
+
+        SourceCityImpactState.Transition repeated = target.apply(0, random);
+        assertEquals(5, repeated.targetFrame);
+        assertEquals(59373, repeated.randomName);
+        SourceCityImpactState.Transition latest = target.apply(11, random);
+        assertEquals(4, latest.targetFrame);
+        assertEquals(67054, latest.randomName);
+        assertEquals(6, target.refreshImageFrame());
+        assertEquals(4, target.getTargetFrame());
+        assertEquals(22, target.getCumulativeCasualties(), 0d);
+        assertEquals(80, target.getPrivatePopulation());
+        assertEquals(73718, secondRecipient.apply(-3, random).randomName);
+        assertEquals(0.2099886474157997, random.copy().nextDouble(), 0d);
+    }
+
+    @Test
     public void alreadyDeadCityDoesNotStartAnotherShrink() {
         SourceCityImpactState city = new SourceCityImpactState(0, 13);
         ReferenceRandom random = new ReferenceRandom(11);

@@ -7,6 +7,7 @@ public final class SourceCityImpactState {
     private static final int FRAME_DIVIDER = 90;
     private static final int NORMAL_FRAMES = 6;
     private static final int DEATH_FRAME_OFFSET = 9;
+    private static final int DEATH_FRAME_ALREADY_SHOWN = 99;
     private static final int DUST_NAME_MIN = 10000;
     private static final int DUST_NAME_COUNT = 90000;
 
@@ -52,7 +53,7 @@ public final class SourceCityImpactState {
             return transition(presentationRandom);
         }
 
-        int nextFrame = (int) Math.ceil(remaining / FRAME_DIVIDER * NORMAL_FRAMES);
+        int nextFrame = frameForPopulation(remaining);
         if (nextFrame > NORMAL_FRAMES) {
             // City.as:305-307 updates _prevFrame to six but does not start
             // city_shrink_sequence in the over-cap branch.
@@ -63,6 +64,25 @@ public final class SourceCityImpactState {
         previousFrame = nextFrame;
         targetFrame = nextFrame;
         return transition(presentationRandom);
+    }
+
+    /** City.updateIMG reads private population and updates _prevFrame immediately. */
+    int refreshImageFrame() {
+        int frame = frameForPopulation(privatePopulation);
+        if (deathFrame != 0 && privatePopulation <= 0) return deathFrame;
+        if (privatePopulation <= 0 && previousFrame != DEATH_FRAME_ALREADY_SHOWN) {
+            privatePopulation = 0;
+            int deathImageFrame = previousFrame + DEATH_FRAME_OFFSET;
+            previousFrame = DEATH_FRAME_ALREADY_SHOWN;
+            return deathImageFrame;
+        }
+        if (privatePopulation < 0) privatePopulation = 0;
+        previousFrame = Math.min(frame, NORMAL_FRAMES);
+        return previousFrame;
+    }
+
+    private static int frameForPopulation(double population) {
+        return (int) Math.ceil(population / FRAME_DIVIDER * NORMAL_FRAMES);
     }
 
     private Transition transition(ReferenceRandom presentationRandom) {

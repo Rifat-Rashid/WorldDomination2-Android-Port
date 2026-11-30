@@ -84,6 +84,31 @@ public final class SourceDustCleanupTest {
         assertEquals(1, cities.getHiddenExplosionFrame(4));
     }
 
+    @Test public void repeatedCityTransitionsDrawTwiceAndAttachOnlyTheLatestDust() throws Exception {
+        GameState game = game();
+        BattlefieldCityRenderer cities = renderer(game);
+        int address = 7;
+        int population = game.getBattlePresentationCity(1, 2).populationMillions;
+        ReferenceRandom random = new ReferenceRandom(0L);
+        cities.beginSourceTankCity(game, address);
+        cities.applySourceTankImpact(address, population - 30, random);
+        assertEquals(85997, cities.getCityDustName(address));
+        cities.applySourceTankImpact(address, 15, random);
+        assertEquals(78215, cities.getCityDustName(address));
+        assertEquals(0.420571580830845, random.copy().nextDouble(), 0d);
+        assertTrue(queue(cities).isEmpty());
+
+        cities.tickSourceCities(game);
+        assertEquals(1, queue(cities).size());
+        assertEquals(0, cities.getCityDustDepth(address));
+        assertEquals(0, cities.getCityDustFrame(address));
+        assertEquals(78215, cities.getCityDustName(address));
+        for (int tick = 0; tick < 8; tick++) cities.tickSourceCities(game);
+        assertEquals(1, cities.getSourceCityFrame(address));
+        assertEquals(-1, cities.getCityDustDepth(address));
+        assertEquals(1, queue(cities).size());
+    }
+
     @Test public void ordinaryDustRemainsUntilExplicitCleanupCallback() throws Exception {
         GameState game = game();
         BattlefieldCityRenderer cities = renderer(game);

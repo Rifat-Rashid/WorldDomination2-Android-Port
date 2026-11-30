@@ -89,6 +89,31 @@ public final class CityShrinkSequenceTest {
     }
 
     @Test
+    public void immediateArtworkRefreshRetainsAlphaAndAllowsSameTargetToRestart() {
+        CityShrinkSequence sequence = new CityShrinkSequence();
+        sequence.reset(6);
+        sequence.startSourceTransition(5);
+        for (int tick = 0; tick < 10; tick++) sequence.tick();
+        assertEquals(5, sequence.getFrameNumber());
+        assertEquals(10, sequence.getSourceAlpha());
+
+        sequence.seekArtwork(6);
+        assertEquals(6, sequence.getFrameNumber());
+        assertEquals(5, sequence.getTargetFrame());
+        assertEquals(10, sequence.getSourceAlpha());
+        assertEquals(CityShrinkSequence.Phase.FADE_IN, sequence.getPhase());
+
+        sequence.startSourceTransition(5);
+        sequence.tick();
+        assertEquals(-5, sequence.getSourceAlpha());
+        assertEquals(6, sequence.getFrameNumber());
+        sequence.tick();
+        assertEquals(CityShrinkSequence.Phase.SWITCH_FRAME, sequence.getPhase());
+        sequence.tick();
+        assertEquals(5, sequence.getFrameNumber());
+    }
+
+    @Test
     public void resetStartsNewMatchAtFullAlphaWithoutPendingTransition() {
         CityShrinkSequence sequence = new CityShrinkSequence();
         sequence.reset(1);

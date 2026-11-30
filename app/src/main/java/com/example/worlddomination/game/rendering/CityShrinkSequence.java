@@ -30,8 +30,18 @@ public final class CityShrinkSequence {
         if (nextFrame == targetFrame) {
             return;
         }
+        startSourceTransition(nextFrame);
+    }
+
+    /** View.city_shrink_sequence rebinds its callback even for the same target. */
+    void startSourceTransition(int nextFrame) {
         targetFrame = nextFrame;
         phase = Phase.FADE_OUT;
+    }
+
+    /** An immediate timeline seek leaves any installed city callback and alpha intact. */
+    void seekArtwork(int frame) {
+        frameNumber = Math.max(1, frame);
     }
 
     /** Advances one original Flash frame at 24 Hz. */
