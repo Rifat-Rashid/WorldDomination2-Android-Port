@@ -708,6 +708,11 @@ public final class GameState {
         }
     }
 
+    private static final class ProductionResult {
+        final Map<String, Integer> purchases = new LinkedHashMap<>();
+        long refundMillions;
+    }
+
     private static final class PlayerMessage {
         final int playerId;
         final String text;
@@ -3716,12 +3721,16 @@ public final class GameState {
         for (int playerIndex = 0; humanSurvivedBattle
                 && playerIndex < players.length; playerIndex++) {
             PlayerState actor = players[playerIndex];
+            ProductionResult production = null;
             for (ActionOrder order : turnOrders) {
                 if (order.playerId != actor.id) {
                     continue;
                 }
                 if (order.action == Action.PRODUCTION) {
-                    resolveProduction(order);
+                    if (production == null) {
+                        production = new ProductionResult();
+                    }
+                    resolveProduction(order, production);
                 } else if (order.action != Action.RESOURCES
                         && order.action != Action.MASS_MEDIA
                         && order.action != Action.ATTACK
@@ -3734,6 +3743,9 @@ public final class GameState {
                     throw new IllegalStateException("Unported action entered the turn queue: "
                             + order.action);
                 }
+            }
+            if (production != null) {
+                appendProductionMessages(actor, production);
             }
         }
         // Sub_presenter.turnResults clears both answered arrays even when the
@@ -5361,7 +5373,7 @@ public final class GameState {
                 getHuman().satellitesUsed, humanCreditedFlags);
     }
 
-    private void resolveProduction(ActionOrder order) {
+    private void resolveProduction(ActionOrder order, ProductionResult result) {
         PlayerState producer = playerById(order.playerId);
         Map<String, Double> amounts = new LinkedHashMap<>();
         if (order.sliderProductionBudgets != null) amounts.putAll(order.sliderProductionBudgets);
@@ -5373,16 +5385,38 @@ public final class GameState {
                 sourceProductionInvestmentOrder(right.getKey())));
         // The Flash's productionInvestmentArr has a fixed display order that
         // differs from weapon group numbers. Turn results preserve that order.
-        long sourceReturned = 0;
         for (Map.Entry<String, Double> investment : investments) {
-            long returned = resolveProductionInvestment(producer, investment.getKey(),
-                    investment.getValue());
-            if (order.sliderProductionBudgets != null) sourceReturned += returned;
-            else if (returned > 0) addMessage(producer, "Money returned from nation "
-                    + producer.id + " production: " + returned + ".000.000");
+            result.refundMillions += resolveProductionInvestment(producer, investment.getKey(),
+                    investment.getValue(), result.purchases);
         }
-        if (order.sliderProductionBudgets != null && sourceReturned > 0)
-            addMessage(producer, "Money returned from production: " + sourceReturned + ".000.000");
+    }
+
+    private void appendProductionMessages(PlayerState producer, ProductionResult result) {
+        if (!result.purchases.isEmpty()) {
+            StringBuilder summary = new StringBuilder("Weapons produced:  <br />");
+            List<WeaponCatalog.Definition> catalog = WeaponCatalog.all();
+            // WeaponStock.boughtMSG scans regular stock backward and appends the counters.
+            for (int index = catalog.size() - 1; index >= 0; index--) {
+                WeaponCatalog.Definition weapon = catalog.get(index);
+                if (weapon.productionGroup != 8) {
+                    appendProductionPurchase(summary, result.purchases, weapon);
+                }
+            }
+            appendProductionPurchase(summary, result.purchases, WeaponCatalog.byName("antiAir"));
+            appendProductionPurchase(summary, result.purchases, WeaponCatalog.byName("antiRocket"));
+            addMessage(producer, summary.toString());
+        }
+        if (result.refundMillions > 0) {
+            addMessage(producer, "Money returned from production: " + result.refundMillions + ".000.000");
+        }
+    }
+
+    private static void appendProductionPurchase(StringBuilder summary, Map<String, Integer> purchases,
+                                                  WeaponCatalog.Definition weapon) {
+        Integer count = purchases.get(weapon.name);
+        if (count != null) {
+            summary.append(" -- ").append(weapon.productionLabel()).append(" x").append(count).append(" <br />");
+        }
     }
 
     private static int sourceProductionInvestmentOrder(String category) {
@@ -5399,8 +5433,8 @@ public final class GameState {
         }
     }
 
-    private long resolveProductionInvestment(PlayerState producer, String category,
-                                             double budget) {
+    private long resolveProductionInvestment(PlayerState producer, String category, double budget,
+                                             Map<String, Integer> purchases) {
         int group = productionGroup(category);
         // A positive allocation visits the source candidate loop even when
         // its budget floors to zero. Its empty draw still advances the RNG.
@@ -5444,7 +5478,6 @@ public final class GameState {
         }
         double remaining = budget;
         int attempts = 0;
-        Map<String, Integer> bought = new LinkedHashMap<>();
         while (!candidates.isEmpty()) {
             WeaponState weapon = candidates.get(random.nextInt(candidates.size()));
             if (weapon.inStock <= PLAYER_STOCK_CAP) {
@@ -5459,8 +5492,7 @@ public final class GameState {
                             && unitsBought < 15) {
                         weapon.inStock++;
                         weapon.investmentMillions -= weapon.definition.costMillions;
-                        Integer count = bought.get(weapon.definition.name);
-                        bought.put(weapon.definition.name, count == null ? 1 : count + 1);
+                        purchases.merge(weapon.definition.name, 1, Integer::sum);
                         unitsBought++;
                     }
                 } else if (weapon.definition.costMillions <= remaining) {
@@ -5473,8 +5505,7 @@ public final class GameState {
                         weapon.inStock++;
                         producer.moneyMillions -= weapon.definition.costMillions;
                         remaining -= weapon.definition.costMillions;
-                        Integer count = bought.get(weapon.definition.name);
-                        bought.put(weapon.definition.name, count == null ? 1 : count + 1);
+                        purchases.merge(weapon.definition.name, 1, Integer::sum);
                     }
                     addToHighscore(producer, 3, weapon.definition.level);
                 }
@@ -5484,15 +5515,6 @@ public final class GameState {
                 break;
             }
             attempts++;
-        }
-        if (!bought.isEmpty()) {
-            StringBuilder summary = new StringBuilder("Nation ")
-                    .append(producer.id).append(" produced:");
-            for (Map.Entry<String, Integer> entry : bought.entrySet()) {
-                summary.append(' ').append(entry.getKey()).append(" x")
-                        .append(entry.getValue()).append(';');
-            }
-            addMessage(producer, summary.toString());
         }
         return remaining > 0 && !candidates.isEmpty() ? Math.round(remaining) : 0;
     }

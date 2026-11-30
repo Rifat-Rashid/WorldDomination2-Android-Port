@@ -1,6 +1,9 @@
 package com.example.worlddomination.game.simulation;
 
 import org.junit.Test;
+
+import java.util.List;
+import java.util.stream.Collectors;
 import static org.junit.Assert.*;
 
 /** UI callback captures: Presenter_interface.setSliderValue and Presenter.updatePlayerVars_3. */
@@ -57,6 +60,46 @@ public final class SourceHumanProductionSliderBudgetTest {
         assertEquals(25254L,game.getHuman().score);
         assertEquals(0.46689223535252355d,game.createPresentationRandomCopy().nextDouble(),0d);
         assertTrue(game.getMessages().contains("Money returned from production: 26.000.000"));
+    }
+
+    @Test public void productionReportUsesSourceLabelsStockOrderAndOneRefund() {
+        // Original Easy seed 189, four rivals selected right to left.
+        GameSetup setup = new GameSetup(189L);
+        setup.setDifficulty(0);
+        for (int opponent = 3; opponent >= 0; opponent--) {
+            assertTrue(setup.toggleOpponent(opponent));
+        }
+        GameState game = new GameState(setup);
+        game.selectAction(GameState.Action.PRODUCTION);
+        assertTrue(game.configureProductionSlider("planes", 30));
+        assertTrue(game.configureProductionSlider("warhead", 30));
+        assertTrue(game.configureProductionSlider("defense", 40));
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+
+        String produced = "Weapons produced:  <br /> -- BOMBER x1 <br /> -- FIGHTER JET x2 <br />"
+                + " -- WARHEAD (25 MEG) x1 <br /> -- WARHEAD (10 MEG) x2 <br />"
+                + " -- Anti Aircraft x1 <br /> -- Anti Rocket x1 <br />";
+        assertEquals(List.of(produced, "Money returned from production: 10.000.000",
+                        "You GAINED $ 56.000.000 from resources"),
+                game.getMessages().stream().filter(message -> message.contains("produced:")
+                        || message.startsWith("Money returned") || message.startsWith("You GAINED"))
+                        .collect(Collectors.toList()));
+        assertEquals(66, game.getHuman().moneyMillions);
+        assertEquals(0.5017646342933431, game.createPresentationRandomCopy().nextDouble(), 0d);
+
+        while (game.getPendingHumanDiplomacyProposal() != null) {
+            assertTrue(game.respondToDiplomacyProposal(false));
+        }
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        assertFalse(game.getMessages().toString(), game.getMessages().stream()
+                .anyMatch(message -> message.contains("produced:") || message.startsWith("Money returned")));
     }
 
     @Test public void rawSourceOperationOrderIsPreservedAt116() {
@@ -154,7 +197,7 @@ public final class SourceHumanProductionSliderBudgetTest {
         GameState game=sourceSetup();game.selectAction(GameState.Action.PRODUCTION);
         assertTrue(game.configureProduction("rockets",50));assertEquals(32,game.getSelectedProductionBudgetMillions());
         assertTrue(game.acceptSelectedAction());game.selectAction(GameState.Action.RESOURCES);assertTrue(game.acceptSelectedAction());game.confirmTurn();
-        assertTrue(game.getMessages().contains("Money returned from nation 0 production: 12.000.000"));
+        assertTrue(game.getMessages().contains("Money returned from production: 12.000.000"));
         assertFalse(game.getMessages().contains("Money returned from production: 13.000.000"));
     }
     @Test public void actualUiCaptureBytesArePinned() throws Exception {

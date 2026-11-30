@@ -33,6 +33,18 @@ public final class WeaponCatalog {
             this.initialStock = initialStock;
             this.maxKillsMillions = maxKillsMillions;
         }
+
+        /** WeaponStock.boughtMSG uses the unit labels, which can differ from the technology. */
+        String productionLabel() {
+            switch (name) {
+                case "plane1": return "FIGHTER JET";
+                case "soldier2": return "SEAL";
+                case "soldier4": return "SPECIAL UNIT";
+                case "antiAir": return "Anti Aircraft";
+                case "antiRocket": return "Anti Rocket";
+                default: return TechnologyCatalog.byName(technology).prettyName;
+            }
+        }
     }
 
     private static final Map<String, Definition> BY_NAME = new LinkedHashMap<>();

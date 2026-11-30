@@ -112,6 +112,7 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.EQUIPMENT_CARDS, groups.EQUIPMENT_CARDS_EVIDENCE),
                             (groups.SCORE_PANEL, groups.SCORE_PANEL_EVIDENCE),
                             (groups.MASS_MEDIA_FIELDS, groups.MASS_MEDIA_FIELDS_EVIDENCE),
+                            (groups.PRODUCTION_REPORT, groups.PRODUCTION_REPORT_EVIDENCE),
                             (groups.PHONE_TOOLBAR_AUDIO, groups.PHONE_TOOLBAR_AUDIO_EVIDENCE),
                             (groups.MESSAGE_WHOLE_LINES, groups.MESSAGE_WHOLE_LINES_EVIDENCE),
                             (groups.PHONE_PANELS, groups.PHONE_PANELS_EVIDENCE),
@@ -127,7 +128,7 @@ class NativeGroupTests(unittest.TestCase):
 
     def test_manifest_is_exact_closed_inventory_and_both_groups_make_beta(self):
         self.assertEqual(125, len(self.manifest["requiredClasses"]))
-        self.assertEqual(213, len(self.manifest["expectedCases"]))
+        self.assertEqual(214, len(self.manifest["expectedCases"]))
         self.assertEqual({"a", "b"}, {g["id"] for g in self.manifest["groups"]})
         self.assertEqual({"beta-ui-evidence", "propaganda-evidence"},
                          {e for g in self.manifest["groups"] for e in g["evidence"]})
@@ -344,8 +345,8 @@ class NativeGroupTests(unittest.TestCase):
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
         self.assertEqual(125, sum(row["classes"] for row in result.values()))
-        self.assertEqual(213, sum(row["executed"] for row in result.values()))
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(214, sum(row["executed"] for row in result.values()))
+        self.assertEqual(245, sum(row["requiredPngs"] for row in result.values()))
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
         self.fixture()
@@ -538,7 +539,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(245, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD
