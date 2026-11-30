@@ -131,7 +131,16 @@ public final class SourceRocketPlaybackTest {
                 assertEquals("Missing source unit frame", visitedTick + 1, tick);
                 visitedTick = tick;
                 if (tick == 465) restoreSourceRandomAfterTick464(battleRandom);
+                double preMoveX = playback.getRenderX();
                 boolean impact = playback.tick(tick >= 424);
+                boolean hasPan = playback.takeSubmarinePan();
+                assertEquals("Source setStep sound callback at " + tick,
+                        tick >= 461 && tick <= 513, hasPan);
+                if (hasPan) {
+                    assertEquals("Source Unit sound pan at " + tick, tick == 461 ? -87L : -75L,
+                            Math.round((preMoveX / 8d - 50d) * 2d));
+                }
+                assertFalse("The source callback is consumed once", playback.takeSubmarinePan());
                 // The non-unit interface draw at 474 follows smoke creation
                 // (slot 27 otherwise receives a different alpha). At 510 no
                 // smoke is created, but the shared stream still advances.

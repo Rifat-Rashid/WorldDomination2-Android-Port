@@ -365,8 +365,8 @@ public final class OriginalAudio {
         battleActionCount = 0;
     }
 
-    /** The global explosion callback checks the source sound option and uses full gain. */
-    public void playBattleImpact(Cue cue, float pan) {
+    /** Plays a private battle's global source effect at full gain. */
+    public void playBattleEffect(Cue cue, float pan) {
         if (!soundEnabled) return;
         playBattleSound(cue, Math.max(-1f, Math.min(1f, pan)));
     }

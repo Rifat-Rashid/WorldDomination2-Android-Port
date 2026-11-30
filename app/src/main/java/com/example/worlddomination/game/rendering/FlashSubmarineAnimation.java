@@ -6,8 +6,6 @@ public final class FlashSubmarineAnimation {
     public static final int TINT_FRAME_COUNT = 65;
     /** View.submarineSequence releases one queued hull clip every 8,000 ms at 24 Hz. */
     public static final int SOURCE_SEQUENCE_INTERVAL_TICKS = 8 * 24;
-    private static final float STAGE_WIDTH = 800f;
-    private static final float TINT_CLIP_X_OFFSET = -6.15f;
 
     private final FlashBattleRoutes.RocketStrike route;
     private final FlashColorTransform tint;
@@ -84,9 +82,8 @@ public final class FlashSubmarineAnimation {
         return tint;
     }
 
-    /** Flash pans the splash from the nested tint clip's x coordinate across its 800px stage. */
+    /** View passes the nested tint's local X (-6.15), which clips to full left. */
     public float getSurfaceSoundPan() {
-        float sourceX = route.silo.x + TINT_CLIP_X_OFFSET;
-        return Math.max(-1f, Math.min(1f, sourceX * 2f / STAGE_WIDTH - 1f));
+        return -1f;
     }
 }

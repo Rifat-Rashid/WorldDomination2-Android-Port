@@ -263,10 +263,10 @@ public final class ActionRevealSoundsTest {
         sounds.put(OriginalAudio.Cue.SUICIDE_EXPLODE, sample);
 
         audio.toggleSound();
-        audio.playBattleImpact(OriginalAudio.Cue.SUICIDE_EXPLODE, -0.485f);
+        audio.playBattleEffect(OriginalAudio.Cue.SUICIDE_EXPLODE, -0.485f);
         assertTrue(calls.isEmpty());
         audio.toggleSound();
-        audio.playBattleImpact(OriginalAudio.Cue.SUICIDE_EXPLODE, -0.485f);
+        audio.playBattleEffect(OriginalAudio.Cue.SUICIDE_EXPLODE, -0.485f);
         audio.finishBattleActionSounds();
         audio.finishBattleActionSounds();
         assertEquals(List.of("play:1.0:1.0:-0.485", "stop:77"), calls);

@@ -52,6 +52,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.audio.UnitSoundListener;
 import com.example.worlddomination.game.audio.SatelliteAudioPlayback;
 import com.example.worlddomination.game.audio.AircraftAudioPlayback;
 import com.example.worlddomination.game.audio.AntiDefenseAudioPlayback;
@@ -78,6 +79,7 @@ import com.example.worlddomination.game.rendering.SourceInfantryDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceChinookDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceSuicideDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceRocketDisplayDepths;
+import com.example.worlddomination.game.rendering.SourceRocketPlayback;
 import com.example.worlddomination.game.rendering.SourceInterceptedAircraftDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceCarrierPlaneDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceAirDefenseController;
@@ -1384,7 +1386,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (!turnPlaybackSequence.isReadyForBattle()) continue;
             animation.tick();
             if (animation.takeSurfaceCue()) {
-                audio.play(OriginalAudio.Cue.SUBMARINE_SURFACE,
+                audio.playBattleEffect(OriginalAudio.Cue.SUBMARINE_SURFACE,
                         animation.getSurfaceSoundPan());
             }
             if (animation.isFinished()) {
@@ -1397,7 +1399,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private boolean advanceRocketUnit(FlashRocketAnimation animation,
                                        GameState.CombatEvent event,
-                                       FlashSubmarineAnimation submarine,
                                        SourceRocketDisplayDepths sourceDepths) {
         if (animation.isFinished()) return false;
         if (animation.getSourcePlayback() != null
@@ -1407,18 +1408,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 animation.visitWaitingSourceOrdinary();
             return false;
         }
-        if (submarine != null && animation.getSourcePlayback() == null
-                && !turnPlaybackSequence.isReadyForBattle()) return false;
         boolean source = animation.getSourcePlayback() != null;
         float sourcePan = source && animation.getSourcePlayback().isOrdinary()
                 ? (float) (Math.floor(((animation.getSourcePlayback().getRenderX() / 8d
                         - 50d) * 2d) + 0.5d) / 100d)
                 : sourceAudioPan(animation.getRocket().sourceX);
-        boolean impact = source ? animation.tickSourceFrame(submarine != null
-                && submarine.getSourceFrameIndex() > 0) : animation.tick();
+        boolean impact = source ? animation.tickSourceFrame(false) : animation.tick();
         if (sourceDepths != null) sourceDepths.afterUnitFrame();
         if (animation.takeLaunchSound()) {
-            // Unit.sub_rocket_launch starts its owned sound in this callback.
             if (source) animation.setSourceLaunchSoundId(
                     audio.playInstance(animation.getLaunchCue(),
                             animation.getSourcePlayback().isOrdinary() ? sourcePan : 0f));
@@ -1451,6 +1448,38 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (animation.isFinished()) {
             rocketBattleAnimations.remove(animation);
         }
+        return false;
+    }
+
+    private boolean advanceSubmarineRocketUnit(FlashRocketAnimation animation,
+                                                GameState.CombatEvent event,
+                                                FlashSubmarineAnimation submarine,
+                                                SourceRocketDisplayDepths depths,
+                                                UnitSoundListener voice) {
+        if (animation.isFinished() || !turnPlaybackSequence.isReadyForBattle()
+                || event.battleStartNum > battleRecordClock.getActivatedRecordCount()) return false;
+
+        SourceRocketPlayback rocket = animation.getSourcePlayback();
+        double oldPaintedX = rocket.getRenderX();
+        boolean impact = animation.tickSourceFrame(submarine.getSourceFrameIndex() > 0);
+        depths.afterUnitFrame();
+        if (animation.takeLaunchSound()) voice.start(0, animation.getLaunchCue(), 1);
+        if (rocket.takeSubmarinePan()) voice.panAtSourceX(0, oldPaintedX);
+
+        if (impact) {
+            boolean selfImpact = rocket.isSelfImpact();
+            applyProjectileCityImpact(event, !selfImpact);
+            // Source self-kill stops its Sound before the explosion callback.
+            // A successful city impact calls its global sound before killUnit.
+            if (selfImpact) voice.stop(0);
+            OriginalAudio.Cue cue = animation.getImpactCue();
+            if (cue != null) {
+                float pan = (float) ((oldPaintedX / 8d - 50d) * 2d / 100d);
+                audio.playBattleEffect(cue, pan);
+            }
+            if (!selfImpact) voice.stop(0);
+        }
+        if (animation.isFinished()) rocketBattleAnimations.remove(animation);
         return false;
     }
 
@@ -6201,7 +6230,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 sourceUnitPlayback.addConstructed(() -> {
                     if (rocketAnimation.isFinished()) return false;
                     boolean bodyWasAttached = rocketAnimation.getSourcePlayback().isBodyAttached();
-                    boolean stop = advanceRocketUnit(rocketAnimation, event, null, depths);
+                    boolean stop = advanceRocketUnit(rocketAnimation, event, depths);
                     if (!stop && defenseUnit != null) {
                         if (rocketAnimation.getSourcePlayback().takeFireDefense())
                             defense.notifyFireDefense(defense.getBuilding().seekSourceRocketFire());
@@ -6236,7 +6265,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         () -> flashAnimationAssets.getTimeline(rocketAnimation.getImpactLinkage()),
                         sourceStoppedClips);
                 sourceRocketBindings.add(depths);
-                sourceUnitPlayback.addConstructed(() -> advanceRocketUnit(rocketAnimation, event, submarine, depths));
+                UnitSoundListener voice = audio.createUnitAudio(1);
+                sourceUnitPlayback.addConstructed(() ->
+                        advanceSubmarineRocketUnit(rocketAnimation, event, submarine, depths, voice));
                 continue;
             }
             if (FlashBattleRoutes.supports(event)) {
@@ -6302,7 +6333,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 animation.setAudioListener(audio.createUnitAudio(1));
                 animation.setImpactListener(sourceX -> {
                     float pan = (float) ((sourceX / 8d - 50d) * 2d / 100d);
-                    audio.playBattleImpact(OriginalAudio.Cue.SUICIDE_EXPLODE, pan);
+                    audio.playBattleEffect(OriginalAudio.Cue.SUICIDE_EXPLODE, pan);
                     cityRenderer.applySourceTankImpact(address, event.casualtiesMillions,
                             battlePresentationRandom);
                 });
