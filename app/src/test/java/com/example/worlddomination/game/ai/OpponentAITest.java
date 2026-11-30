@@ -150,6 +150,28 @@ public final class OpponentAITest {
     }
 
     @Test
+    public void freeOrdersPreserveNegativeTurnFundsDuringPlanning() {
+        GameState state = gameWithRegularFirstOpponent(7401L);
+        GameState.PlayerState actor = state.getPlayerState(1);
+        actor.moneyMillions = -28;
+        actor.turnMoneyMillions = -28;
+        List<OpponentAI.ScoredAction> scores = Arrays.asList(
+                new OpponentAI.ScoredAction(GameState.Action.RESOURCES, 100),
+                new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 50));
+
+        List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor,
+                new SequenceRandom(), scores);
+
+        assertEquals(2, decisions.size());
+        assertEquals(GameState.Action.RESOURCES, decisions.get(0).action);
+        assertEquals(GameState.Action.MASS_MEDIA, decisions.get(1).action);
+        assertEquals(0, decisions.get(0).reservedMillions);
+        assertEquals(0, decisions.get(1).reservedMillions);
+        assertFalse(actor.hasInvalidAiTurnMoney());
+        assertEquals(-28, actor.turnMoneyMillions);
+    }
+
+    @Test
     public void productionInvalidatesSourceTurnBudgetBeforeSecondDiplomacyOffer()
             throws Exception {
         GameState state = findAiWithNeutralHumanRegard();
