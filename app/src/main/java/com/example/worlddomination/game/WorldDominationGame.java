@@ -4722,8 +4722,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 }
                 text.append(message.replaceAll("(?i)<br\\s*/?>", "\n"));
             }
-            cachedMessageText = text.length() == 0
-                    ? "Choose two actions, then confirm." : text.toString();
+            if (text.length() == 0 && game.getMatchStatus() == GameState.MatchStatus.ONGOING) {
+                text.append("Choose two actions, then confirm.");
+            }
+            cachedMessageText = text.toString();
             cachedMessageCount = messageCount;
             cachedMessageTurn = currentTurn;
             cachedLatestMessage = latest;
