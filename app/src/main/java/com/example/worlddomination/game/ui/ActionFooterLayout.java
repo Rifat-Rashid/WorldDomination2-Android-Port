@@ -9,11 +9,26 @@ public final class ActionFooterLayout {
     private static final float GAP = 2f;
     private static final float BOTTOM_INSET = 9f;
     private static final float BUTTON_HEIGHT = 22f;
+    private static final float MAP_BUTTON_WIDTH = 50f;
+    private static final float MAP_BUTTON_INSET = 2f;
 
     private ActionFooterLayout() { }
 
     public static Rectangle setMapButtonBounds(Rectangle map, Rectangle output) {
-        return output.set(map.x + map.width - 52f, map.y + map.height - 24f, 50f, 22f);
+        return output.set(map.x + map.width - MAP_BUTTON_INSET - MAP_BUTTON_WIDTH,
+                map.y + map.height - MAP_BUTTON_INSET - BUTTON_HEIGHT, MAP_BUTTON_WIDTH, BUTTON_HEIGHT);
+    }
+
+    /** Keeps the MAP control beside the dialog when the narrower terrain fit would cover it. */
+    public static Rectangle setActionMapButtonBounds(Rectangle map, Rectangle frame,
+                                                      Rectangle dialog, Rectangle output) {
+        setMapButtonBounds(map, output);
+        float dialogRight = dialog.x + dialog.width + GAP;
+        if (output.x >= dialogRight) return output;
+
+        float right = Math.max(frame.x, frame.x + frame.width - MAP_BUTTON_INSET);
+        float left = Math.min(right, Math.max(dialogRight, right - MAP_BUTTON_WIDTH));
+        return output.set(left, output.y, right - left, output.height);
     }
 
     public static Rectangle setButtonBounds(Rectangle footer, int buttonIndex,

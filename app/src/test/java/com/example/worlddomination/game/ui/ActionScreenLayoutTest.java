@@ -110,6 +110,37 @@ public final class ActionScreenLayoutTest {
     }
 
     @Test
+    public void actionMapButtonReservesTheDialogHeaderOnCompactLayouts() {
+        for (float frameWidth : new float[]{380f, 470f}) {
+            Rectangle frame = new Rectangle(10f, 90f, frameWidth, 273f);
+            float mapWidth = Math.min(frameWidth - 12f, 261f * 523f / 318f);
+            float mapHeight = mapWidth * 318f / 523f;
+            Rectangle map = new Rectangle(frame.x + (frameWidth - mapWidth) / 2f,
+                    frame.y + (frame.height - mapHeight) / 2f, mapWidth, mapHeight);
+            Rectangle modal = ProductionScreenLayout.setModalBounds(frame, new Rectangle());
+            Rectangle original = ActionFooterLayout.setMapButtonBounds(map, new Rectangle());
+
+            assertTrue("The previous placement covers the right side of the dialog", original.overlaps(modal));
+            Rectangle button = ActionFooterLayout.setActionMapButtonBounds(map, frame, modal, new Rectangle());
+            assertTrue(frame.contains(button));
+            assertFalse(button.overlaps(modal));
+            assertTrue("The full MAP label has room", button.width >= 37f);
+            assertEquals(original.height, button.height, 0f);
+            assertEquals(original.y, button.y, 0f);
+        }
+    }
+
+    @Test
+    public void actionMapButtonKeepsTheOriginalAnchorWhenThereIsRoom() {
+        Rectangle frame = new Rectangle(10f, 90f, 600f, 273f);
+        Rectangle map = new Rectangle(30f, 96f, 560f, 261f);
+        Rectangle modal = ProductionScreenLayout.setModalBounds(frame, new Rectangle());
+        Rectangle original = ActionFooterLayout.setMapButtonBounds(map, new Rectangle());
+
+        assertEquals(original, ActionFooterLayout.setActionMapButtonBounds(map, frame, modal, new Rectangle()));
+    }
+
+    @Test
     public void informationRowsUseTheFormerTitleSpaceAndFitInsideThePanel() {
         Rectangle panel = new Rectangle(0f, 0f, 190f, 82f);
         float scale = InformationPanelLayout.fontScale(panel, 15f);
