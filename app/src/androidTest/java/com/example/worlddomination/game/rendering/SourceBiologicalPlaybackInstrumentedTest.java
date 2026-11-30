@@ -1,11 +1,19 @@
 package com.example.worlddomination.game.rendering;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.JsonReader;
@@ -14,10 +22,12 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 
 import org.json.JSONArray;
@@ -31,12 +41,14 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -49,6 +61,203 @@ import static org.junit.Assert.assertTrue;
 public final class SourceBiologicalPlaybackInstrumentedTest {
     private static final int CITY = 7;
     private static final int LAST_TICK = 641;
+
+    @Test public void legalSubmarinePreparationPaintsTheOwnHullAndCleansItsSourceSplash()
+            throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> withSourceSound(app, ignored -> {
+            GameState game = gameReadyToPrepareSubmarine();
+            field(WorldDominationGame.class, "game").set(app, game);
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer)
+                    field(WorldDominationGame.class, "cityRenderer").get(app);
+            cities.reset(game);
+
+            OriginalAudio audio = (OriginalAudio) field(WorldDominationGame.class, "audio").get(app);
+            @SuppressWarnings("unchecked")
+            Map<OriginalAudio.Cue, Sound> sounds = (Map<OriginalAudio.Cue, Sound>)
+                    field(OriginalAudio.class, "sounds").get(audio);
+            int[] tick = {0};
+            int[] splashVisits = {-1, -1};
+            Sound splash = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                        if ("play".equals(method.getName())) {
+                            assertEquals("One global splash", -1, splashVisits[0]);
+                            splashVisits[0] = tick[0];
+                            assertEquals(1f, (float) args[0], 0f);
+                            assertEquals(1f, (float) args[1], 0f);
+                            assertEquals(-1f, (float) args[2], 0f);
+                            return 43L;
+                        }
+                        if ("stop".equals(method.getName())) {
+                            assertEquals(43L, (long) args[0]);
+                            assertEquals("One private handoff cleanup", -1, splashVisits[1]);
+                            splashVisits[1] = tick[0];
+                        }
+                        if (method.getReturnType() == long.class) return 0L;
+                        return null;
+                    });
+            Sound previous = sounds.put(OriginalAudio.Cue.SUBMARINE_SURFACE, splash);
+            FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 800, 600, false);
+            SpriteBatch batch = new SpriteBatch();
+            try {
+                invoke(app, "confirmTurnAndPreparePlayback");
+                assertEquals("legal source preparation turn", 16, game.getTurn());
+                assertEquals("sub", game.getHuman().getPreparedCarrierName());
+                assertTrue("No projectile was fabricated for the preparation",
+                        game.getLastTurnCombatEvents().stream()
+                                .noneMatch(FlashBattleRoutes::supportsSubmarineRocketStrike));
+                byte[] afterResolution = GameSaveCodec.encode(game);
+                BattlefieldDisplayState display = (BattlefieldDisplayState)
+                        field(WorldDominationGame.class, "battlefieldDisplay").get(app);
+                SourceDisplayList.Entry<BattlefieldDisplayState.Item> site = display.clips().atDepth(269);
+                assertEquals("sub_0_1", site.getValue().name);
+                // Use reflection to let this same regression run on the control APK.
+                Object hull = "SUBMARINE_PREPARATION_SITE".equals(site.getValue().kind.name())
+                        ? site.getValue().owner : null;
+                if (hull != null) {
+                    FlashAnimationTimeline.Layer layer =
+                            (FlashAnimationTimeline.Layer) invoke(hull, "getSite");
+                    assertEquals(286.4f, layer.tx, .0001f);
+                    assertEquals(103.55f, layer.ty, .0001f);
+                }
+                FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer)
+                        field(WorldDominationGame.class, "battleUnitRenderer").get(app);
+                batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, 800, 600));
+                batch.setBlendFunctionSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA,
+                        GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
+
+                for (tick[0] = 0; tick[0] <= 483; tick[0]++) {
+                    int now = tick[0];
+                    if (now != 0) advance(app);
+                    assertEquals("Source splash activation at tick " + now,
+                            now < 195 ? -1 : 195, splashVisits[0]);
+                    if (now >= 195) assertNotNull("Own authored preparation hull", hull);
+                    if (hull == null) continue;
+                    int body = now < 195 || now >= 260 ? 0 : now - 194;
+                    assertEquals("Independent body frame at tick " + now, body, invoke(hull, "getBodyFrameIndex"));
+                    assertEquals("Independent tint frame at tick " + now, body % 65, invoke(hull, "getTintFrameIndex"));
+                    FlashColorTransform tint = (FlashColorTransform) invoke(hull, "getTint");
+                    if (now < 195) assertNull("Ready hull uses its authored parked tint", tint);
+                    else assertEquals("Retain the green attacker tint", 1f, tint.greenAdd, 0f);
+                    if (now == 0 || now == 195 || now == 231 || now == 259 || now == 260) {
+                        assertPreparationPixels(now, buffer, batch, renderer, hull);
+                    }
+                    if (now == 231) SourceBattleCleanupInstrumentedTest.capture(
+                            app, "source-submarine-preparation-crest.png");
+                }
+                assertEquals("Source endBattle releases the splash", 482, splashVisits[1]);
+                assertFalse("Canonical parent does not retain a private preparation animation",
+                        site.isAttached());
+                assertArrayEquals("Preparation presentation preserves the settled state and RNG",
+                        afterResolution, GameSaveCodec.encode(game));
+            } finally {
+                batch.dispose();
+                buffer.dispose();
+                if (previous == null) sounds.remove(OriginalAudio.Cue.SUBMARINE_SURFACE);
+                else sounds.put(OriginalAudio.Cue.SUBMARINE_SURFACE, previous);
+            }
+        }));
+    }
+
+    private static void assertPreparationPixels(int tick, FrameBuffer buffer, SpriteBatch batch,
+                                                FlashBattleUnitRenderer renderer,
+                                                Object hull) throws Exception {
+        final int width = 114, height = 74, left = 278, top = 116;
+        int[] source;
+        try (InputStream stream = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-submarine-preparation/t" + tick + ".png")) {
+            Bitmap bitmap = BitmapFactory.decodeStream(stream);
+            assertNotNull(bitmap);
+            try {
+                assertEquals(width, bitmap.getWidth());
+                assertEquals(height, bitmap.getHeight());
+                source = new int[width * height];
+                bitmap.getPixels(source, 0, width, 0, 0, width, height);
+            } finally {
+                bitmap.recycle();
+            }
+        }
+
+        int[] hidden = preparationAlpha(buffer, batch, renderer, null, width, height, left, top);
+        for (int pixel : hidden) assertEquals("Hidden control has no hull pixels", 0, pixel);
+        int[] actual = preparationAlpha(buffer, batch, renderer, hull, width, height, left, top);
+        int threshold = tick == 231 ? 24 : tick == 195 ? 10 : 2;
+        int sourcePixels = 0, nativePixels = 0, foundSource = 0, foundNative = 0;
+        for (int index = 0; index < source.length; index++) {
+            int x = index % width, y = index / width;
+            if ((source[index] >>> 24) >= threshold) {
+                sourcePixels++;
+                if (alphaNear(actual, width, height, x, y, threshold)) foundSource++;
+            }
+            if ((actual[index] >>> 24) >= threshold) {
+                nativePixels++;
+                if (alphaNear(source, width, height, x, y, threshold)) foundNative++;
+            }
+        }
+        assertTrue("Source hull has registered alpha at tick " + tick, sourcePixels > 0);
+        assertTrue("Native hull must have source coverage at tick " + tick + " ("
+                        + foundSource + "/" + sourcePixels + ")",
+                nativePixels > 0 && foundSource * 10 >= sourcePixels * 6);
+        assertTrue("Native hull stays inside the original registration at tick " + tick + " ("
+                        + foundNative + "/" + nativePixels + ")",
+                foundNative * 10 >= nativePixels * 6);
+        if (tick == 231) {
+            assertTrue("The native crest keeps the source green tint", greenInk(actual) > 50);
+        }
+    }
+
+    private static int[] preparationAlpha(FrameBuffer buffer, SpriteBatch batch,
+                                          FlashBattleUnitRenderer renderer,
+                                          Object hull,
+                                          int width, int height, int left, int top) throws Exception {
+        buffer.begin();
+        try {
+            Gdx.gl.glClearColor(0f, 0f, 0f, 0f);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+            batch.begin();
+            if (hull != null) renderer.getClass().getMethod("drawSubmarinePreparation",
+                    SpriteBatch.class, Rectangle.class, hull.getClass()).invoke(
+                            renderer, batch, new Rectangle(0, 0, 800, 600), hull);
+            batch.end();
+            Pixmap image = ScreenUtils.getFrameBufferPixmap(left, 600 - top - height, width, height);
+            try {
+                int[] result = new int[width * height];
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        int rgba = image.getPixel(x, height - 1 - y);
+                        result[y * width + x] = (rgba << 24) | (rgba >>> 8);
+                    }
+                }
+                return result;
+            } finally {
+                image.dispose();
+            }
+        } finally {
+            buffer.end();
+        }
+    }
+
+    private static Object invoke(Object target, String method) throws Exception {
+        return target.getClass().getMethod(method).invoke(target);
+    }
+
+    private static boolean alphaNear(int[] pixels, int width, int height,
+                                     int x, int y, int threshold) {
+        for (int row = Math.max(y - 2, 0); row <= Math.min(y + 2, height - 1); row++) {
+            for (int column = Math.max(x - 2, 0); column <= Math.min(x + 2, width - 1); column++) {
+                if ((pixels[row * width + column] >>> 24) >= threshold) return true;
+            }
+        }
+        return false;
+    }
+
+    private static int greenInk(int[] pixels) {
+        int count = 0;
+        for (int pixel : pixels) {
+            int r = (pixel >>> 16) & 255, g = (pixel >>> 8) & 255, b = pixel & 255;
+            if ((pixel >>> 24) > 12 && g > r + 24 && g > b + 24) count++;
+        }
+        return count;
+    }
 
     @Test public void legalSubmarineBattleMatchesSourceThroughCanonicalHandoff()
             throws Exception {
@@ -88,6 +297,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                     game, cities, binding, core, privateRandom, playback);
             for (int tick = 1; tick <= LAST_TICK; tick++) {
                 advance(app);
+                if (tick == 466) assertRocketInFrontOfHull(app, binding);
                 assertTick(tick, ticks[tick], units[tick], clouds[tick], smoke[tick],
                         roles[tick], game, cities, binding, core, privateRandom, playback);
             }
@@ -455,6 +665,40 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
         assertEquals(child + " alpha", alpha, cloud.getSourceAlpha(index), 1e-9);
     }
 
+    private static void assertRocketInFrontOfHull(WorldDominationGame app,
+                                                   SourceRocketDisplayDepths.Binding rocket) throws Exception {
+        BattlefieldDisplayState display = (BattlefieldDisplayState)
+                field(WorldDominationGame.class, "battlefieldDisplay").get(app);
+        SourceDisplayList<BattlefieldDisplayState.Item> clips = display.clips();
+        SourceDisplayList.Entry<BattlefieldDisplayState.Item> hull = clips.atDepth(261);
+        assertEquals("sub_1_2", hull.getValue().name);
+        assertTrue(rocket.body().getDepth() > hull.getDepth());
+
+        // Python's independently rendered hull/rocket composites differ around
+        // (100, 333) at this tick, in both 800- and 1194-wide handset cameras.
+        Rectangle map = (Rectangle) field(WorldDominationGame.class, "mapBounds").get(app);
+        Viewport viewport = (Viewport) field(WorldDominationGame.class, "viewport").get(app);
+        Vector2 low = viewport.project(new Vector2(BattlefieldCityLayout.sourceX(map, 95, 1),
+                BattlefieldCityLayout.sourceY(map, 361)));
+        Vector2 high = viewport.project(new Vector2(BattlefieldCityLayout.sourceX(map, 108, 1),
+                BattlefieldCityLayout.sourceY(map, 312)));
+        int x = (int) Math.floor(low.x), y = (int) Math.floor(low.y);
+        int width = (int) Math.ceil(high.x) - x, height = (int) Math.ceil(high.y) - y;
+        renderStill(app);
+        byte[] original = ScreenUtils.getFrameBufferPixels(x, y, width, height, false);
+        captureEvidence("source-submarine-hull-behind-rocket.png");
+        int sourceDepth = hull.getDepth();
+        clips.swapDepths(hull, display.nextDepth());
+        try {
+            renderStill(app);
+            byte[] reversed = ScreenUtils.getFrameBufferPixels(x, y, width, height, false);
+            assertFalse("Drawing the hull last must cover part of the launched rocket",
+                    java.util.Arrays.equals(original, reversed));
+        } finally {
+            clips.swapDepths(hull, sourceDepth);
+        }
+    }
+
     private static void renderStill(WorldDominationGame app) throws Exception {
         field(WorldDominationGame.class, "skipNextFrameDelta").setBoolean(app, true);
         app.render();
@@ -723,6 +967,20 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
 
     /** Source-reachable setup through 16 legal turns; the final launch is queued. */
     static GameState gameReadyForSubmarine() {
+        GameState game = gameReadyToPrepareSubmarine();
+        game.confirmTurn();
+        rejectDiplomacy(game);
+        assertEquals(16, game.getTurn());
+        assertEquals("sub", game.getHuman().getPreparedCarrierName());
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedLaunch(1, 2, "bioload3"));
+        assertTrue(game.acceptSelectedAction());
+        resources(game);
+        assertEquals(2, game.getQueuedActionCount());
+        return game;
+    }
+
+    static GameState gameReadyToPrepareSubmarine() {
         GameSetup setup = new GameSetup(0L);
         setup.setDifficulty(1);
         assertTrue(setup.toggleOpponent(0));
@@ -744,15 +1002,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedCarrier("sub"));
         assertTrue(game.acceptSelectedAction());
-        resources(game); game.confirmTurn();
-        rejectDiplomacy(game);
-        assertEquals(16, game.getTurn());
-        assertEquals("sub", game.getHuman().getPreparedCarrierName());
-        game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 2, "bioload3"));
-        assertTrue(game.acceptSelectedAction());
         resources(game);
-        assertEquals(2, game.getQueuedActionCount());
         return game;
     }
 

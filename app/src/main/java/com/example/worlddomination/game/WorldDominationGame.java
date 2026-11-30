@@ -47,11 +47,13 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.audio.UnitSoundListener;
 import com.example.worlddomination.game.audio.SatelliteAudioPlayback;
 import com.example.worlddomination.game.audio.AircraftAudioPlayback;
 import com.example.worlddomination.game.audio.AntiDefenseAudioPlayback;
@@ -78,6 +80,8 @@ import com.example.worlddomination.game.rendering.SourceInfantryDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceChinookDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceSuicideDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceRocketDisplayDepths;
+import com.example.worlddomination.game.rendering.SourceRocketPlayback;
+import com.example.worlddomination.game.rendering.SourceSubmarinePreparation;
 import com.example.worlddomination.game.rendering.SourceInterceptedAircraftDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceCarrierPlaneDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceAirDefenseController;
@@ -284,6 +288,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final List<FlashActionBuildingAnimation> actionBuildingAnimations =
             new ArrayList<>();
     private final TurnPlaybackSequence turnPlaybackSequence = new TurnPlaybackSequence();
+    private int battleRecordActivatedThisFrame;
+    private int pendingSubmarinePreparations;
     private final SourceBattleRecordClock battleRecordClock = new SourceBattleRecordClock();
     private final SourceBattleInterfaceFrames battleInterfaceFrames = new SourceBattleInterfaceFrames();
     private final SourceBattleActionFrames battleActionFrames = new SourceBattleActionFrames();
@@ -321,6 +327,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final java.util.Map<SourceAircraftTrail, SourceAircraftTrailDisplay>
             sourceAircraftTrails = new java.util.IdentityHashMap<>();
     private final List<FlashSubmarineAnimation> submarineBattleAnimations = new ArrayList<>();
+    private final List<SourceSubmarinePreparation> submarinePreparations = new ArrayList<>();
     private final List<FlashCarrierPlaneAnimation> carrierPlaneAnimations = new ArrayList<>();
     private final List<SourceCarrierPlaneDisplayDepths> sourceCarrierPlaneBindings =
             new ArrayList<>();
@@ -393,6 +400,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle preparedStrikeAdd = new Rectangle();
     private final Rectangle[] navRows = new Rectangle[ACTIONS.length];
     private final Rectangle[] equipmentRows = new Rectangle[EQUIPMENT_ROWS.length];
+    private final Rectangle pressedPanelBounds = new Rectangle();
     private final Rectangle[] equipmentCards = new Rectangle[EQUIPMENT_GROUP_STARTS.length];
     private final Rectangle productionAccept = new Rectangle();
     private final Rectangle productionCancel = new Rectangle();
@@ -518,6 +526,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private float messageLayoutWidth = -1f;
     private float showExitPromptSeconds;
     private int gestureArea;
+    private Rectangle pressedPanelRow;
     private int messageDragStartScroll = 1;
     private int cachedMessageCount = -1;
     private int cachedMessageTurn = -1;
@@ -1252,6 +1261,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         for (int index = 0; index < suicideBomberAnimations.size(); index++) {
             suicideBomberAnimations.get(index).advanceAttachedTimelines();
         }
+        for (int index = 0; index < submarinePreparations.size(); index++) {
+            submarinePreparations.get(index).advanceTimelines();
+        }
         for (int index = 0; index < sourceRocketBindings.size(); index++)
             sourceRocketBindings.get(index).advanceAttachedTimelines();
         for (int index = 0; index < sourceInterceptedAircraftBindings.size(); index++)
@@ -1378,13 +1390,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 || previousPhase == TurnPlaybackSequence.Phase.ACTION_LABELS) {
             return revealedAction;
         }
-        if (turnPlaybackSequence.isReadyForBattle()) battleRecordClock.tick();
+        battleRecordActivatedThisFrame = turnPlaybackSequence.isReadyForBattle()
+                ? battleRecordClock.tick() : 0;
         for (int i = submarineBattleAnimations.size() - 1; i >= 0; i--) {
             FlashSubmarineAnimation animation = submarineBattleAnimations.get(i);
             if (!turnPlaybackSequence.isReadyForBattle()) continue;
             animation.tick();
             if (animation.takeSurfaceCue()) {
-                audio.play(OriginalAudio.Cue.SUBMARINE_SURFACE,
+                audio.playBattleEffect(OriginalAudio.Cue.SUBMARINE_SURFACE,
                         animation.getSurfaceSoundPan());
             }
             if (animation.isFinished()) {
@@ -1395,9 +1408,20 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return revealedAction;
     }
 
+    private void addSubmarinePreparationVisit(int startNum, SourceSubmarinePreparation hull) {
+        pendingSubmarinePreparations++;
+        sourceUnitPlayback.addConstructed(() -> {
+            if (battleRecordActivatedThisFrame == startNum) {
+                pendingSubmarinePreparations--;
+                hull.play();
+                audio.playBattleEffect(OriginalAudio.Cue.SUBMARINE_SURFACE, -1f);
+            }
+            return false;
+        });
+    }
+
     private boolean advanceRocketUnit(FlashRocketAnimation animation,
                                        GameState.CombatEvent event,
-                                       FlashSubmarineAnimation submarine,
                                        SourceRocketDisplayDepths sourceDepths) {
         if (animation.isFinished()) return false;
         if (animation.getSourcePlayback() != null
@@ -1407,18 +1431,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 animation.visitWaitingSourceOrdinary();
             return false;
         }
-        if (submarine != null && animation.getSourcePlayback() == null
-                && !turnPlaybackSequence.isReadyForBattle()) return false;
         boolean source = animation.getSourcePlayback() != null;
         float sourcePan = source && animation.getSourcePlayback().isOrdinary()
                 ? (float) (Math.floor(((animation.getSourcePlayback().getRenderX() / 8d
                         - 50d) * 2d) + 0.5d) / 100d)
                 : sourceAudioPan(animation.getRocket().sourceX);
-        boolean impact = source ? animation.tickSourceFrame(submarine != null
-                && submarine.getSourceFrameIndex() > 0) : animation.tick();
+        boolean impact = source ? animation.tickSourceFrame(false) : animation.tick();
         if (sourceDepths != null) sourceDepths.afterUnitFrame();
         if (animation.takeLaunchSound()) {
-            // Unit.sub_rocket_launch starts its owned sound in this callback.
             if (source) animation.setSourceLaunchSoundId(
                     audio.playInstance(animation.getLaunchCue(),
                             animation.getSourcePlayback().isOrdinary() ? sourcePan : 0f));
@@ -1451,6 +1471,38 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (animation.isFinished()) {
             rocketBattleAnimations.remove(animation);
         }
+        return false;
+    }
+
+    private boolean advanceSubmarineRocketUnit(FlashRocketAnimation animation,
+                                                GameState.CombatEvent event,
+                                                FlashSubmarineAnimation submarine,
+                                                SourceRocketDisplayDepths depths,
+                                                UnitSoundListener voice) {
+        if (animation.isFinished() || !turnPlaybackSequence.isReadyForBattle()
+                || event.battleStartNum > battleRecordClock.getActivatedRecordCount()) return false;
+
+        SourceRocketPlayback rocket = animation.getSourcePlayback();
+        double oldPaintedX = rocket.getRenderX();
+        boolean impact = animation.tickSourceFrame(submarine.getSourceFrameIndex() > 0);
+        depths.afterUnitFrame();
+        if (animation.takeLaunchSound()) voice.start(0, animation.getLaunchCue(), 1);
+        if (rocket.takeSubmarinePan()) voice.panAtSourceX(0, oldPaintedX);
+
+        if (impact) {
+            boolean selfImpact = rocket.isSelfImpact();
+            applyProjectileCityImpact(event, !selfImpact);
+            // Source self-kill stops its Sound before the explosion callback.
+            // A successful city impact calls its global sound before killUnit.
+            if (selfImpact) voice.stop(0);
+            OriginalAudio.Cue cue = animation.getImpactCue();
+            if (cue != null) {
+                float pan = (float) ((oldPaintedX / 8d - 50d) * 2d / 100d);
+                audio.playBattleEffect(cue, pan);
+            }
+            if (!selfImpact) voice.stop(0);
+        }
+        if (animation.isFinished()) rocketBattleAnimations.remove(animation);
         return false;
     }
 
@@ -1675,6 +1727,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     /** Only source unit/building wrappers and queued subs gate f_37 completion. */
     private boolean hasSourceBattleEntries() {
+        // A wrapper skipped by View's early return survives until the watchdog.
+        if (pendingSubmarinePreparations != 0) return true;
         for (int i = 0; i < battlePresentationRecords.size(); i++) {
             GameState.BattlePresentationRecord record = battlePresentationRecords.get(i);
             if (record.pendingBuilding
@@ -1747,6 +1801,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         sourceInterceptedAircraftBindings.clear();
         sourceAircraftTrails.clear();
         submarineBattleAnimations.clear();
+        submarinePreparations.clear();
+        pendingSubmarinePreparations = 0;
         clearCarrierPlaneAnimations();
         clearStandalonePlaneAnimations();
         antiDefenseTrackingAnimations.clear();
@@ -2464,7 +2520,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         setScissor(mapBounds);
         terrainRenderer.draw(batch, mapBounds);
         drawBattlefieldDisplay();
-        battleUnitRenderer.drawSubmarines(batch, mapBounds, submarineBattleAnimations);
         battleUnitRenderer.drawRocket(batch, mapBounds, rocketBattleAnimations);
         battleUnitRenderer.drawCarrierPlanes(batch, mapBounds, carrierPlaneAnimations);
         battleUnitRenderer.drawStandalonePlanes(batch, mapBounds, standalonePlaneAnimations);
@@ -2510,6 +2565,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     break;
                 case FLAG:
                     flagRenderer.drawIsland(batch, mapBounds, game, item.index);
+                    break;
+                case SUBMARINE_PREPARATION_SITE:
+                    if (item.owner instanceof SourceSubmarinePreparation)
+                        battleUnitRenderer.drawSubmarinePreparation(batch, mapBounds,
+                                (SourceSubmarinePreparation) item.owner);
+                    break;
+                case SUBMARINE_LAUNCH_SITE:
+                    battleUnitRenderer.drawSubmarinesAt(batch, mapBounds, submarineBattleAnimations, item.index);
                     break;
                 case ACTION_BUILDING:
                     battleUnitRenderer.drawActionBuilding(batch, mapBounds,
@@ -4522,6 +4585,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         sourceInterceptedAircraftBindings.clear();
         sourceAircraftTrails.clear();
         submarineBattleAnimations.clear();
+        submarinePreparations.clear();
+        pendingSubmarinePreparations = 0;
         clearCarrierPlaneAnimations();
         clearStandalonePlaneAnimations();
         antiDefenseTrackingAnimations.clear();
@@ -4834,6 +4899,31 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return GESTURE_MESSAGE;
         }
         return GESTURE_NONE;
+    }
+
+    private static boolean isPanelGesture(int area) {
+        return area == GESTURE_NAV || area == GESTURE_EQUIPMENT;
+    }
+
+    private Rectangle panelRowAt(int area, float x, float y) {
+        boolean navigation = area == GESTURE_NAV;
+        Rectangle[] rows = navigation ? navRows : equipmentRows;
+        for (int i = 0; i < rows.length; i++) {
+            if ((navigation || !isEquipmentHeading(i)) && rows[i].contains(x, y)) {
+                return rows[i];
+            }
+        }
+        return null;
+    }
+
+    private boolean canActivateTap(Rectangle pressedRow, float x, float y) {
+        if (game == null) return true;
+        int releaseArea = pointArea(x, y);
+        if (!isPanelGesture(gestureArea)) return !isPanelGesture(releaseArea);
+        // The panel remembers its clipped target from touch down. Empty space
+        // owns the scroll gesture but cannot activate another control on release.
+        return pressedRow != null && releaseArea == gestureArea
+                && pressedPanelBounds.contains(x, y) && pressedRow == panelRowAt(releaseArea, x, y);
     }
 
     private int portraitPlayerAt(float x, float y) {
@@ -5198,6 +5288,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         sourceInterceptedAircraftBindings.clear();
         sourceAircraftTrails.clear();
         submarineBattleAnimations.clear();
+        submarinePreparations.clear();
+        pendingSubmarinePreparations = 0;
         clearCarrierPlaneAnimations();
         clearStandalonePlaneAnimations();
         antiDefenseTrackingAnimations.clear();
@@ -6012,8 +6104,16 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
         battlePresentationRecords = game.getLastTurnBattleRecords();
         boolean hasPendingBuilding = false;
+        java.util.TreeMap<Integer, SourceSubmarinePreparation> preparationByRecord = new java.util.TreeMap<>();
         for (GameState.BattlePresentationRecord record : battlePresentationRecords) {
             hasPendingBuilding |= record.pendingBuilding;
+            if (record.prepareCarrier && record.action == GameState.Action.PREPARED_ATTACK
+                    && "sub".equals(record.weaponName)) {
+                SourceSubmarinePreparation hull = battlefieldDisplay.bindSubmarinePreparation(
+                        record.playerId, game.getPlayerState(record.playerId).getPlayerColor());
+                preparationByRecord.put(record.startNum, hull);
+                if (!submarinePreparations.contains(hull)) submarinePreparations.add(hull);
+            }
         }
         battleRecordClock.begin(battlePresentationRecords.size(), hasPendingBuilding);
         battleTicker.begin();
@@ -6060,6 +6160,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 carrierPayloadCounts.merge(event.battleStartNum, 1, Integer::sum);
         }
         for (GameState.CombatEvent event : unitEvents) {
+            // The preparation is a naked building at its record's construction
+            // position. An earlier View visit can break before reaching it.
+            while (!preparationByRecord.isEmpty() && preparationByRecord.firstKey() < event.battleStartNum) {
+                java.util.Map.Entry<Integer, SourceSubmarinePreparation> building =
+                        preparationByRecord.pollFirstEntry();
+                addSubmarinePreparationVisit(building.getKey(), building.getValue());
+            }
             int precedingUnitParameter = unitAllocation.reserveBeforeEvent(event,
                     carrierPhysicalNumbers.getOrDefault(event.battleStartNum, 0));
             if (FlashBattleRoutes.supportsRocketStrike(event)
@@ -6199,7 +6306,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 sourceUnitPlayback.addConstructed(() -> {
                     if (rocketAnimation.isFinished()) return false;
                     boolean bodyWasAttached = rocketAnimation.getSourcePlayback().isBodyAttached();
-                    boolean stop = advanceRocketUnit(rocketAnimation, event, null, depths);
+                    boolean stop = advanceRocketUnit(rocketAnimation, event, depths);
                     if (!stop && defenseUnit != null) {
                         if (rocketAnimation.getSourcePlayback().takeFireDefense())
                             defense.notifyFireDefense(defense.getBuilding().seekSourceRocketFire());
@@ -6234,7 +6341,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         () -> flashAnimationAssets.getTimeline(rocketAnimation.getImpactLinkage()),
                         sourceStoppedClips);
                 sourceRocketBindings.add(depths);
-                sourceUnitPlayback.addConstructed(() -> advanceRocketUnit(rocketAnimation, event, submarine, depths));
+                UnitSoundListener voice = audio.createUnitAudio(1);
+                sourceUnitPlayback.addConstructed(() ->
+                        advanceSubmarineRocketUnit(rocketAnimation, event, submarine, depths, voice));
                 continue;
             }
             if (FlashBattleRoutes.supports(event)) {
@@ -6300,7 +6409,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 animation.setAudioListener(audio.createUnitAudio(1));
                 animation.setImpactListener(sourceX -> {
                     float pan = (float) ((sourceX / 8d - 50d) * 2d / 100d);
-                    audio.playBattleImpact(OriginalAudio.Cue.SUICIDE_EXPLODE, pan);
+                    audio.playBattleEffect(OriginalAudio.Cue.SUICIDE_EXPLODE, pan);
                     cityRenderer.applySourceTankImpact(address, event.casualtiesMillions,
                             battlePresentationRandom);
                 });
@@ -6323,6 +6432,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 audio.play(cue);
             }
         }
+        preparationByRecord.forEach(this::addSubmarinePreparationVisit);
         // Presenter initializes religion child clips after constructing routes.
         // These callbacks share the private presentation stream with the units.
         audio.prepareSatelliteAudio(satelliteBattleAnimations.size());
@@ -6517,6 +6627,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (pointerIndex != 0) {
             return false;
         }
+        pressedPanelRow = null;
         if (splashState.isVisible()) {
             unproject(screenX, screenY);
             splashPointerDown = true;
@@ -6547,6 +6658,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (relationshipChanged) Gdx.graphics.requestRendering();
         if (gestureArea == GESTURE_NAV) navigationScroll.beginGesture();
         else if (gestureArea == GESTURE_EQUIPMENT) equipmentScroll.beginGesture();
+        if (game != null && isPanelGesture(gestureArea)) {
+            Rectangle row = panelRowAt(gestureArea, pointer.x, pointer.y);
+            Rectangle clip = gestureArea == GESTURE_NAV ? navViewport : equipmentViewport;
+            if (row != null && Intersector.intersectRectangles(row, clip, pressedPanelBounds)) {
+                pressedPanelRow = row;
+            }
+        }
         if (gestureArea == GESTURE_MESSAGE) {
             messageDragStartScroll = messageHistoryScroll.getScroll();
         }
@@ -6567,6 +6685,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (pointerIndex != 0) {
             return false;
         }
+        Rectangle pressedRow = pressedPanelRow;
+        pressedPanelRow = null;
         if (splashPointerDown) {
             splashPointerDown = false;
             TitleMenuLayout.Action pressed = titlePressed;
@@ -6607,7 +6727,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             } else if (gestureArea == GESTURE_EQUIPMENT) {
                 equipmentScroll.endGesture(gestureVelocityY);
             }
-        } else if (!dragging && distance < TAP_SLOP) {
+        } else if (!dragging && distance < TAP_SLOP
+                && canActivateTap(pressedRow, pointer.x, pointer.y)) {
             activateAt(pointer.x, pointer.y);
         }
         gestureArea = GESTURE_NONE;
@@ -6628,6 +6749,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (pointerIndex == 0) {
             ignorePlaybackTouchUntilUp = false;
             gestureArea = GESTURE_NONE;
+            pressedPanelRow = null;
             productionGestureSlider = -1;
             productionGestureHandleOffsetX = 0f;
             dragging = false;
@@ -6753,6 +6875,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (localOpponentRuntime != null) localOpponentRuntime.setForeground(false);
         splashPointerDown = false;
         titlePressed = TitleMenuLayout.Action.NONE;
+        pressedPanelRow = null;
         productionGestureSlider = -1;
         populationPopupCity = -1;
         cancelIdleInputFrame();
@@ -6828,6 +6951,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         sourceInterceptedAircraftBindings.clear();
         sourceAircraftTrails.clear();
         submarineBattleAnimations.clear();
+        submarinePreparations.clear();
+        pendingSubmarinePreparations = 0;
         clearCarrierPlaneAnimations();
         clearStandalonePlaneAnimations();
         antiDefenseTrackingAnimations.clear();

@@ -114,6 +114,55 @@ public final class ActionSlotsInstrumentedTest {
         }
     }
 
+    @Test public void planningAndCancelingOrdersKeepThePreviousTurnReportInTheFooter() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(157L);
+            setup.setDifficulty(0);
+            for (int leader = 1; leader <= 4; leader++) assertTrue(setup.toggleOpponent(leader));
+            GameState state = new GameState(setup);
+            Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+            activate.setAccessible(true);
+            activate.invoke(app, state);
+            queueEconomy(app, state);
+            advance(app, 24);
+            tap(app, (Rectangle) field("confirmButton").get(app));
+            assertTrue(((ConfirmTurnAnimation) field("confirmTurnAnimation").get(app)).isPending());
+            TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+            for (int tick = 0; tick < 2400 && (state.getTurn() == 0 || playback.isBlockingInput()); tick++) {
+                advance(app, 1);
+            }
+            assertEquals(1, state.getTurn());
+            assertFalse("Turn playback must finish before planning", playback.isBlockingInput());
+            String income = "You GAINED $ 56.000.000 from resources";
+            assertFooterReport(app, state, income);
+            capture(app, "source-turn-report-settled.png");
+
+            queueEconomy(app, state);
+            advance(app, 24);
+            assertFooterReport(app, state, income);
+            capture(app, "source-turn-report-orders-queued.png");
+            tube(app, 0);
+            assertNull(state.getQueuedAction(0));
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(1));
+            assertFooterReport(app, state, income);
+
+            navigation(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
+            navigation(app, GameState.Action.RESOURCES);
+            assertNull(state.getQueuedAction(0));
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(1));
+            assertFooterReport(app, state, income);
+        });
+    }
+
+    private static void assertFooterReport(WorldDominationGame app, GameState state, String expected)
+            throws Exception {
+        render(app);
+        assertEquals(List.of(expected), state.getMessages());
+        assertEquals(expected, field("cachedMessageText").get(app));
+    }
+
     @Test public void actionTubeSoundsMatchSourceCallbacksAndClosingFrames() throws Exception {
         JsonValue trace;
         try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()

@@ -47,18 +47,16 @@ public final class FlashSubmarineAnimationTest {
     }
 
     @Test
-    public void splashPanUsesEachOriginalNestedTintClipPosition() {
+    public void splashUsesLocalTintPositionAcrossAllBattlefieldSlots() {
         float[] sourceX = {402f, 79.4f, 351.4f, 343.45f, 546f};
         for (int targetPlayer = 0; targetPlayer < sourceX.length; targetPlayer++) {
             FlashBattleRoutes.RocketStrike route =
                     FlashBattleRoutes.createSubmarineRocketStrike(
                             (targetPlayer + 1) % sourceX.length, targetPlayer, 0);
             FlashSubmarineAnimation animation = new FlashSubmarineAnimation(route, 3, 0);
-            float expectedPan = (sourceX[targetPlayer] - 6.15f) / 400f - 1f;
             assertEquals(sourceX[targetPlayer], route.silo.x, 0f);
-            assertEquals(expectedPan, animation.getSurfaceSoundPan(), 0.0001f);
-            assertTrue(animation.getSurfaceSoundPan() >= -1f);
-            assertTrue(animation.getSurfaceSoundPan() <= 1f);
+            assertEquals("All original nested tint clips have local X -6.15",
+                    -1f, animation.getSurfaceSoundPan(), 0f);
         }
     }
 

@@ -363,6 +363,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "planningAndCancelingOrdersKeepThePreviousTurnReportInTheFooter"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
       "economyMenusRouteTouchesReserveBudgetsAndRefundTheirOwnSlots"
     ],
     [
@@ -400,6 +404,14 @@
     [
       "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
       "panelDragsStayIndependentAndNeverActivateRows"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
+      "navigationTapRequiresTheRowPressedAtTouchDown"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
+      "equipmentTapRequiresTheStockControlPressedAtTouchDown"
     ],
     [
       "com.example.worlddomination.game.rendering.EconomyWarningsInstrumentedTest",
@@ -652,6 +664,10 @@
     [
       "com.example.worlddomination.game.rendering.SourceControlHazardInstrumentedTest",
       "realTurnFreezesTheMarkersThroughPlaybackAndRestartsTheirCycle"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+      "legalSubmarinePreparationPaintsTheOwnHullAndCleansItsSourceSplash"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
