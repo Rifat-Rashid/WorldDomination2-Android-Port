@@ -35,6 +35,9 @@ public final class SourceCarrierAntiAirInstrumentedTest {
 
     private static void verify(String fixture, int targetPlayer) throws Exception {
         JsonValue source = read(fixture);
+        JsonValue literalImpact = read("source-literal-aircraft-effect-depths.json")
+                .get(targetPlayer == 1 ? "shipIntercept" : "shipSuccess").get("explosion");
+        int firstImpact = literalImpact.getInt("tick");
         assertEquals(1, source.getInt("schema"));
         assertEquals(0, source.getInt("seed"));
         assertEquals(21, source.getInt("turn"));
@@ -80,7 +83,12 @@ public final class SourceCarrierAntiAirInstrumentedTest {
                 assertEquals("one source RNG sample per tick", lastTick + 1, rng.size);
                 int activation = source.getInt("recordActivationTick");
                 int firstTrail = source.getInt("firstUnit3TrailTick");
-                JsonValue expectedTrail = source.get("firstUnit3Trail");
+                JsonValue expectedTrail = source.get("firstUnit3TrailLiteral");
+                JsonValue aliasTrail = source.get("firstUnit3Trail");
+                assertEquals("restoring the carried tank body adds one smoke depth",
+                        expectedTrail.getInt("depth") + 1, aliasTrail.getInt("depth"));
+                assertEquals(expectedTrail.getDouble("x"), aliasTrail.getDouble("x"), 0d);
+                assertEquals(expectedTrail.getDouble("y"), aliasTrail.getDouble("y"), 0d);
                 @SuppressWarnings("unchecked")
                 List<SourceCarrierPlaneDisplayDepths> rootBindings =
                         (List<SourceCarrierPlaneDisplayDepths>) field(WorldDominationGame.class,
@@ -91,20 +99,18 @@ public final class SourceCarrierAntiAirInstrumentedTest {
                 assertNotNull("physical unit1 owns its retained root effect", first);
                 for (int tick = 0; tick <= lastTick; tick++) {
                     if (tick > 0) advance(app);
-                    int firstImpact = targetPlayer == 1 ? 238 : 296;
                     if (tick == firstImpact) {
                         assertNotNull(first.explosion());
                         assertTrue(first.explosion().isAttached());
-                        assertEquals("unit1explosion", first.explosion().getValue().name);
-                        assertEquals(targetPlayer == 1 ? "explosion001" : "explosion_bioload_3",
-                                first.getExplosionLinkage());
-                        assertEquals(targetPlayer == 1 ? 800126 : 800176,
+                        assertEquals(literalImpact.getString("name"),
+                                first.explosion().getValue().name);
+                        assertEquals(literalImpact.getString("linkage"), first.getExplosionLinkage());
+                        assertEquals("literal source impact depth", literalImpact.getInt("depth"),
                                 first.explosion().getDepth());
-                        assertEquals(targetPlayer == 1 ? 58.5d : 541d,
-                                first.getExplosionX(), 0d);
-                        assertEquals(targetPlayer == 1 ? 165.75d : 83d,
-                                first.getExplosionY(), 0d);
-                        assertEquals("birth frame1", 0, first.getExplosionFrameIndex());
+                        assertEquals(literalImpact.getDouble("x"), first.getExplosionX(), 0d);
+                        assertEquals(literalImpact.getDouble("y"), first.getExplosionY(), 0d);
+                        assertEquals("source impact birth frame", literalImpact.getInt("frame") - 1,
+                                first.getExplosionFrameIndex());
                     }
                     if (tick == (targetPlayer == 1 ? 480 : 563)) {
                         assertTrue("stopped parent retained until cleanup", first.explosion().isAttached());
@@ -155,11 +161,8 @@ public final class SourceCarrierAntiAirInstrumentedTest {
                                 expectedTrail.getDouble("x"), trail.getX(0), 1e-9);
                         assertEquals("source unit3 first smoke Y",
                                 expectedTrail.getDouble("y"), trail.getY(0), 1e-9);
-                        assertEquals("physical smoke depth from independently repaired source",
+                        assertEquals("literal source unit3 first smoke depth",
                                 expectedTrail.getInt("depth"), trail.getDepth(0));
-                        assertEquals("literal source depth before known host alias",
-                                targetPlayer == 1 ? 800126 : 800125,
-                                source.get("firstUnit3TrailLiteral").getInt("depth"));
                         JsonValue unit = source.get("firstUnit3State");
                         SourceCarrierPlanePlayback core = physical[2].getSourcePlayback();
                         assertEquals("unit3 source action at birth",

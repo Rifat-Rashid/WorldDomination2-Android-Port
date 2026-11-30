@@ -33,7 +33,9 @@ public final class SourceBomberPlaybackInstrumentedTest {
     }
 
     private static void compare(String name, int finalTurn, int lastTick) throws Exception {
-        JsonValue oracle = source(name);
+        JsonValue oracle = source("source-finite-plane002-" + name + ".json");
+        JsonValue literalDepths = "success".equals(name)
+                ? source("source-literal-aircraft-effect-depths.json").get("bomberSuccess") : null;
         assertEquals("source-plane002-compact-v1", oracle.getString("schema"));
         assertEquals(lastTick, oracle.getInt("lastTick"));
         assertEquals(finalTurn, oracle.get("schedule").size);
@@ -183,8 +185,9 @@ public final class SourceBomberPlaybackInstrumentedTest {
                     assertTrue("battle root active t" + tick, cities.isBattleActive());
                     assertEquals("source transient and retained trail births t" + tick,
                             bornTrailClips, trail.getCreatedCount());
-                    compareTrails(row.get(10), trail, trailDisplay, display, tick);
-                    compareExplosion(row, binding, tick);
+                    compareTrails(row.get(10), trail, trailDisplay, display, tick,
+                            literalDepths == null ? null : literalDepths.get("smoke"));
+                    compareExplosion(row, binding, tick, literalDepths);
                 } else {
                     assertFalse("source handoff to canonical t" + tick,
                             cities.isBattleActive());
@@ -210,7 +213,8 @@ public final class SourceBomberPlaybackInstrumentedTest {
 
     private static void compareTrails(JsonValue source, SourceAircraftTrail trail,
                                       SourceAircraftTrailDisplay owner,
-                                      BattlefieldDisplayState display, int tick) {
+                                      BattlefieldDisplayState display, int tick,
+                                      JsonValue literalSmokeDepths) {
         assertEquals("attached physical smoke count t" + tick, source.size,
                 trail.getAttachedCount());
         for (int slot = 0; slot < trail.getSlotCount(); slot++) {
@@ -223,6 +227,12 @@ public final class SourceBomberPlaybackInstrumentedTest {
                     expected != null, trail.isAttached(slot));
             if (expected == null) continue;
             int depth = expected.get(1).asInt();
+            if (literalSmokeDepths != null) {
+                int literalDepth = literalSmokeDepths.getInt(name);
+                assertEquals("carried tank alias depth offset for " + name,
+                        literalDepth + 1, depth);
+                depth = literalDepth;
+            }
             assertEquals("smoke depth " + name + " t" + tick, depth,
                     trail.getDepth(slot));
             sourceNumber("smoke X " + name, expected.get(2), trail.getX(slot),
@@ -248,7 +258,7 @@ public final class SourceBomberPlaybackInstrumentedTest {
 
     private static void compareExplosion(JsonValue row,
                                          SourceInterceptedAircraftDisplayDepths binding,
-                                         int tick) {
+                                         int tick, JsonValue literalDepths) {
         JsonValue source = row.get(7);
         SourceDisplayList.Entry<BattlefieldDisplayState.Item> actual = binding.explosion();
         if (source.isNull()) { assertNull("no premature explosion t" + tick, actual); return; }
@@ -256,8 +266,13 @@ public final class SourceBomberPlaybackInstrumentedTest {
         assertEquals("effect attachment t" + tick, row.get(9).asBoolean(),
                 actual.isAttached());
         if (row.get(9).asBoolean()) {
-            assertEquals("effect root depth t" + tick, row.get(8).asInt(),
-                    actual.getDepth());
+            int depth = row.get(8).asInt();
+            if (literalDepths != null) {
+                int literalDepth = literalDepths.getInt("explosion");
+                assertEquals("carried tank alias effect depth offset", literalDepth + 1, depth);
+                depth = literalDepth;
+            }
+            assertEquals("effect root depth t" + tick, depth, actual.getDepth());
             assertEquals("effect frame t" + tick, source.get(2).asInt() - 1,
                     binding.getExplosionFrameIndex());
             sourceNumber("effect X", source.get(0), binding.getExplosionX(),
@@ -340,9 +355,9 @@ public final class SourceBomberPlaybackInstrumentedTest {
                 tolerance);
     }
 
-    private static JsonValue source(String name) throws Exception {
+    private static JsonValue source(String asset) throws Exception {
         try (InputStream input = InstrumentationRegistry.getInstrumentation()
-                .getContext().getAssets().open("source-finite-plane002-" + name + ".json")) {
+                .getContext().getAssets().open(asset)) {
             return new JsonReader().parse(input);
         }
     }

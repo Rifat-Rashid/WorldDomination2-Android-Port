@@ -69,12 +69,11 @@ public final class SourceBattleUnitAllocationTest {
         assertFalse("tankTop replaces authored child at param_depth", authored.isAttached());
         occupied(tankState, 5, "unit1");
         occupied(tankState, 22509, "targetDotunit1");
-        occupied(tankState, 22510, "unit2");
-        occupied(tankState, 22511, "targetDotunit2");
-        occupied(tankState, 22512, "unit3");
-        occupied(tankState, 22513, "shadow_unit3");
-        occupied(tankState, 22514, "targetDotunit3");
-        assertEquals(22515, tankState.nextDepth());
+        occupied(tankState, 22510, "targetDotunit2");
+        occupied(tankState, 22511, "unit3");
+        occupied(tankState, 22512, "shadow_unit3");
+        occupied(tankState, 22513, "targetDotunit3");
+        assertEquals(22514, tankState.nextDepth());
         assertEquals(15, tanks.reserveBeforeEvent(unsupported()));
 
         BattlefieldDisplayState suicideState = state(2);

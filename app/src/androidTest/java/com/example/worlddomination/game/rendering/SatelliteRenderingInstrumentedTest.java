@@ -116,6 +116,64 @@ public final class SatelliteRenderingInstrumentedTest {
         }
     }
 
+    @Test public void firingLaserPassesBehindTheOriginalSolarPanel() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(game -> {
+            FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer)
+                    SourceBattleCleanupInstrumentedTest.field(WorldDominationGame.class,
+                            "battleUnitRenderer").get(game);
+            GameSetup setup = new GameSetup(0);
+            assertTrue(setup.toggleOpponent(0));
+            assertTrue(setup.toggleOpponent(1));
+            GameState.PlayerState player = new GameState(setup).getHuman();
+            FlashSatelliteAnimation satellite = new FlashSatelliteAnimation(
+                    FlashBattleRoutes.createSatelliteStrike(0, 1, 3,
+                            player.getPlayerColor(), player.getReligionCode()), 0);
+            for (int i = 0; i < 250 && satellite.getLaserAlpha() < 1f; i++) satellite.tick();
+            assertTrue(satellite.getLaserAlpha() >= 1f);
+            while (satellite.getLaserAlpha() > .75f) satellite.tick();
+            assertEquals(.75f, satellite.getLaserAlpha(), 0f);
+            Rectangle bounds = new Rectangle(0, 0, 1194, 552);
+            FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 1194, 552, false);
+            SpriteBatch batch = new SpriteBatch();
+            ShapeRenderer lines = new ShapeRenderer();
+            try {
+                batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, 1194, 552));
+                byte[] noBeam = satellitePixels(renderer, satellite, buffer, batch, null, bounds);
+                byte[] firing = satellitePixels(renderer, satellite, buffer, batch, lines, bounds);
+                // On the original phone renderer these pixels stay bright and identical when
+                // mc.graphics is cleared. A late beam makes the same points nearly black.
+                for (int[] point : new int[][]{{492, 240}, {494, 245}, {497, 252}}) {
+                    int index = 4 * ((551 - point[1]) * 1194 + point[0]);
+                    assertTrue("Solar panel at source sample", (noBeam[index] & 255) > 150);
+                    for (int c = 0; c < 3; c++) assertEquals(noBeam[index+c], firing[index+c]);
+                }
+                // The same beam emerges above the panel near the source water sample (485,220).
+                int brightened = 0;
+                for (int y = 216; y <= 224; y++) {
+                    for (int x = 481; x <= 489; x++) {
+                        int i = 4 * ((551-y)*1194+x);
+                        if ((firing[i] & 255) - (noBeam[i] & 255) > 64) brightened++;
+                    }
+                }
+                assertTrue("Visible beam beyond solar panel", brightened > 4);
+            } finally { lines.dispose(); batch.dispose(); buffer.dispose(); }
+        });
+    }
+
+    private static byte[] satellitePixels(FlashBattleUnitRenderer renderer,
+            FlashSatelliteAnimation satellite, FrameBuffer buffer, SpriteBatch batch,
+            ShapeRenderer lines, Rectangle bounds) {
+        buffer.begin();
+        try {
+            Gdx.gl.glClearColor(.1f, .2f, .3f, 1f);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+            batch.begin();
+            try { renderer.drawSatellite(batch, lines, bounds, satellite, 22509); }
+            finally { batch.end(); }
+            return ScreenUtils.getFrameBufferPixels(0, 0, 1194, 552, false);
+        } finally { buffer.end(); }
+    }
+
     private static void verify(WorldDominationGame game) throws Exception {
         OriginalFlashAnimationAssets assets = (OriginalFlashAnimationAssets)
                 SourceBattleCleanupInstrumentedTest.field(WorldDominationGame.class,

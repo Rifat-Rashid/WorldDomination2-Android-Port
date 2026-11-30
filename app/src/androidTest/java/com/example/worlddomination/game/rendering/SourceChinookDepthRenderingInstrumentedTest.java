@@ -75,17 +75,18 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
             FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, WIDTH, HEIGHT, false, true);
             try {
                 batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, WIDTH, HEIGHT));
-                // Source IslandCamera.tree at 1200 x 600. The untracked turret starts at depth 5.
+                // Source IslandCamera.tree at 1200 x 600 centers the turret until deployment.
                 checkRoot(units, batch, buffer, roles[2], false, 5, 0f, 200f);
-                checkRoot(units, batch, buffer, roles[0], true, 22513, 420f, 220f);
-                checkTankMarker(units, batch, buffer, roles[1], 22511, 0f);
+                checkRoot(units, batch, buffer, roles[0], true, 22512, 420f, 220f);
+                checkTankMarker(units, batch, buffer, roles[1], 22510, 0f);
                 invoke(app, "fixedUpdate", float.class, 1f / 24f);
-                checkRoot(units, batch, buffer, roles[0], false, 22512, 386.25f, 186.25f);
-                checkRoot(units, batch, buffer, roles[0], true, 22513, 386.25f, 186.25f);
-                checkRoot(units, batch, buffer, roles[2], false, 22511, 388.25f, 188.25f);
-                checkTankMarker(units, batch, buffer, roles[1], 5, 200f);
+                checkRoot(units, batch, buffer, roles[0], false, 22511, 386.25f, 186.25f);
+                checkRoot(units, batch, buffer, roles[0], true, 22512, 386.25f, 186.25f);
+                checkRoot(units, batch, buffer, roles[2], false, 5, 388.25f, 200f);
+                checkTankMarker(units, batch, buffer, roles[1], 22510, 0f);
                 for (int tick = 2; tick <= 288; tick++) invoke(app, "fixedUpdate", float.class, 1f / 24f);
-                checkRoot(units, batch, buffer, roles[1], false, 22510, 184.25f, 0f);
+                assertNull("carried tank has no body clip", roles[1].body());
+                checkRoot(units, batch, buffer, roles[2], false, 5, 184.25f, 200f);
                 invoke(app, "fixedUpdate", float.class, 1f / 24f);
                 checkRoot(units, batch, buffer, roles[1], false, 11630, 184.25f, 0f);
                 checkRoot(units, batch, buffer, roles[2], false, 11631, 184.25f, 0f);
@@ -96,7 +97,6 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
         });
     }
 
-    /** The turret swaps into the tank marker's old depth on the first source tick. */
     private static void checkTankMarker(FlashBattleUnitRenderer units, SpriteBatch batch,
             FrameBuffer buffer, SourceChinookDisplayDepths.Binding tank, int expectedDepth,
             float expectedTranslation) throws Exception {
@@ -124,7 +124,7 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
                 role, shadow));
         byte[] expected = render(buffer, batch, () -> units.drawChinookActor(batch, stage,
                 role, shadow));
-        if (depth == 22512 && !shadow) {
+        if (depth == 22511 && !shadow) {
             writeEvidence("source-chinook-wide-flight-actual.png", actual);
             writeEvidence("source-chinook-wide-flight-expected.png", expected);
         }
@@ -378,8 +378,7 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
                         literal[sourceActor * 5][field], alias[sourceActor * 5][field]);
             }
         }
-        for (int row = 0; row < alias.length; row++) {
-            String[] cells = alias[row];
+        for (String[] cells : literal) {
             int sourceActor = Integer.parseInt(cells[2]);
             int nativeIndex = 2 - sourceActor;
             SourceChinookDisplayDepths.Binding binding = bindings[nativeIndex];

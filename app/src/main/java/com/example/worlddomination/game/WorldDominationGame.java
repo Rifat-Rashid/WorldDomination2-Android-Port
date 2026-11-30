@@ -1599,7 +1599,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             FlashAnimationTimeline impact = flashAnimationAssets.getTimeline(
                     "explosion_warhead_4");
             if (impact != null) {
-                battleAnimations.add(BattleAnimationSequence.satelliteImpact(impact, animation));
+                BattleAnimationSequence effect = BattleAnimationSequence.satelliteImpact(impact, animation);
+                animation.attachImpact(effect);
+                battleAnimations.add(effect);
             }
         }
         SatelliteAudioPlayback.Owner voice = satelliteAudioOwners.get(animation);
@@ -2440,12 +2442,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         batch.end();
 
         shapes.begin(ShapeRenderer.ShapeType.Line);
-        if (showBattlefield) {
-            setScissor(mapBounds);
-            battleUnitRenderer.drawSatelliteBeams(shapes, mapBounds, satelliteBattleAnimations);
-            shapes.flush();
-            Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
-        }
         drawPanelEdges(leftPanel);
         drawPanelEdges(rightPanel);
         shapes.end();
@@ -2479,8 +2475,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         battleUnitRenderer.drawStandalonePlanes(batch, mapBounds, standalonePlaneAnimations);
         battleUnitRenderer.drawAntiDefenseTracking(batch, mapBounds,
                 antiDefenseTrackingAnimations);
-        battleUnitRenderer.drawSatellites(batch, mapBounds, satelliteBattleAnimations);
-        explosionRenderer.draw(batch, mapBounds, battleAnimations);
+        for (int i = 0; i < battleAnimations.size(); i++) {
+            BattleAnimationSequence effect = battleAnimations.get(i);
+            if (!effect.isBattleRootImpact()) explosionRenderer.draw(batch, mapBounds, effect);
+        }
         turnControlRenderer.drawAnnouncement(batch, mapBounds, turnActionDisplay, game);
         batch.flush();
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
@@ -2526,7 +2524,17 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 case UNIT_SHADOW:
                 case UNIT_DOT:
                 case EFFECT:
-                    if (item.owner instanceof SourceAircraftTrailDisplay) {
+                    if (item.owner instanceof FlashSatelliteAnimation) {
+                        FlashSatelliteAnimation satellite = (FlashSatelliteAnimation) item.owner;
+                        if (item.kind == BattlefieldDisplayState.Kind.UNIT_DOT) {
+                            battleUnitRenderer.drawTargetDot(batch, mapBounds,
+                                    GameSetup.colorName(satellite.getRoute().attackerColor), entry.getDepth());
+                        } else {
+                            battleUnitRenderer.drawSatellite(batch, shapes, mapBounds, satellite, entry.getDepth());
+                        }
+                    } else if (item.owner instanceof BattleAnimationSequence) {
+                        explosionRenderer.draw(batch, mapBounds, (BattleAnimationSequence) item.owner);
+                    } else if (item.owner instanceof SourceAircraftTrailDisplay) {
                         SourceAircraftTrailDisplay display = (SourceAircraftTrailDisplay) item.owner;
                         battleUnitRenderer.drawSourceAircraftSmoke(batch, mapBounds,
                                 display, item.index);
@@ -5946,6 +5954,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                                 event.cityIndex, attacker.getPlayerColor(),
                                 attacker.getReligionCode());
                 FlashSatelliteAnimation animation = new FlashSatelliteAnimation(route, recordDelay);
+                animation.bindDisplay(battlefieldDisplay, precedingUnitParameter);
                 satelliteBattleAnimations.add(animation);
                 sourceUnitPlayback.addConstructed(() -> advanceSatelliteUnit(animation));
                 continue;

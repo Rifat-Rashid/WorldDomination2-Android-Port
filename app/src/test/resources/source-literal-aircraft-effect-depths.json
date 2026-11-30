@@ -1,0 +1,87 @@
+{
+  "schema": "source-literal-aircraft-effect-depths-v1",
+  "source": "Seed 0 Normal legal phone replays, case-sensitive SWF linkages",
+  "sourceSwfSha256": "fe60c4d8793a23e7ddd59ddcb406b5471540e28d64f7552d17308fbb269e6fe1",
+  "captureScriptSha256": "39d272be3c31e6968db4057ca30614a2291ac1b75013e5d48a30861dd2234d4c",
+  "shipIntercept": {
+    "captureSha256": "0a06e4908729af12b47922069ecbcf48cb5593b50c1212422aab9c6ceb3f4e64",
+    "explosion": {
+      "tick": 238,
+      "name": "unit1explosion",
+      "linkage": "explosion001",
+      "depth": 800125,
+      "x": 58.5,
+      "y": 165.75,
+      "frame": 1
+    }
+  },
+  "shipSuccess": {
+    "captureSha256": "6e261271fcc6f521a0518662a22a511b756f6f9379ff0c6e0a3323e42f061649",
+    "explosion": {
+      "tick": 296,
+      "name": "unit1explosion",
+      "linkage": "explosion_bioload_3",
+      "depth": 800175,
+      "x": 541.0,
+      "y": 83.0,
+      "frame": 1
+    }
+  },
+  "bomberSuccess": {
+    "captureSha256": "21b6a7854f20c75fedd326d248b415fafab3353a99352dea24cc0fafef217e9b",
+    "bridge": {
+      "preStart": [
+        386.25,
+        377.25
+      ],
+      "preLocation": 1
+    },
+    "explosion": 22518,
+    "smoke": {
+      "unit1trailLeft0": 22518,
+      "unit1trailRight0": 22519,
+      "unit1trailLeft1": 22518,
+      "unit1trailRight1": 22519,
+      "unit1trailLeft2": 22520,
+      "unit1trailRight2": 22521,
+      "unit1trailLeft3": 22522,
+      "unit1trailRight3": 22523,
+      "unit1trailLeft4": 22524,
+      "unit1trailRight4": 22525,
+      "unit1trailLeft5": 22526,
+      "unit1trailRight5": 22527,
+      "unit1trailLeft6": 22528,
+      "unit1trailRight6": 22529,
+      "unit1trailLeft7": 22530,
+      "unit1trailRight7": 22531,
+      "unit1trailLeft8": 22532,
+      "unit1trailRight8": 22533,
+      "unit1trailLeft9": 22534,
+      "unit1trailRight9": 22535,
+      "unit1trailLeft10": 22536,
+      "unit1trailRight10": 22537,
+      "unit1trailLeft11": 22538,
+      "unit1trailRight11": 22539,
+      "unit1trailLeft12": 22540,
+      "unit1trailRight12": 22541,
+      "unit1trailLeft13": 22542,
+      "unit1trailRight13": 22543,
+      "unit1trailLeft14": 22544,
+      "unit1trailRight14": 22545,
+      "unit1trailLeft15": 22546,
+      "unit1trailRight15": 22547,
+      "unit1trailLeft16": 22548,
+      "unit1trailRight16": 22549,
+      "unit1trailLeft17": 22550,
+      "unit1trailRight17": 22551,
+      "unit1trailLeft18": 22552,
+      "unit1trailRight18": 22553,
+      "unit1trailLeft19": 22554,
+      "unit1trailRight19": 22555,
+      "unit1trailLeft20": 22556,
+      "unit1trailRight20": 22557,
+      "unit1trailLeft21": 22558,
+      "unit1trailRight21": 22559
+    }
+  }
+}

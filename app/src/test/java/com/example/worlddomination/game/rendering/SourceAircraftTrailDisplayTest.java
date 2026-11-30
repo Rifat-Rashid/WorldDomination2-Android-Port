@@ -59,8 +59,8 @@ public final class SourceAircraftTrailDisplayTest {
     public void legalPlaneAndShipRecordsSetPhysicalTrailNamesAndDepths() throws Exception {
         verifyFirstBirth("plane1", gameReadyForPlane(true), 22513, 1, 0);
         verifyFirstBirth("plane1-warhead1", gameReadyForPlane(false), 22513, 1, 0);
-        verifyFirstBirth("ship-intercept", gameReadyForShip(1), 800027, 3, 1);
-        verifyFirstBirth("ship-success", gameReadyForShip(2), 800027, 3, 1);
+        verifyFirstBirth("ship-intercept", gameReadyForShip(1), 800026, 3, 1);
+        verifyFirstBirth("ship-success", gameReadyForShip(2), 800026, 3, 1);
     }
 
     private static void verifyFirstBirth(String caseName, GameState game,
@@ -136,16 +136,7 @@ public final class SourceAircraftTrailDisplayTest {
         for (int slot = 0; slot < 3; slot++) {
             JsonValue source = first.get("children").get(slot);
             int depth = sourceFirstDepth + slot;
-            if (shipRecords == 3) {
-                // The trail sample is the untouched literal host. The one
-                // explicit tank linkage repair adds one occupied root depth.
-                assertEquals("literal ship smoke", 800026 + slot,
-                        source.getInt("depth"));
-                assertEquals("alias smoke follows literal by one", 1,
-                        depth - source.getInt("depth"));
-            } else {
-                assertEquals(source.getInt("depth"), depth);
-            }
+            assertEquals("literal source smoke", source.getInt("depth"), depth);
             assertEquals(source.getString("name"), "unit1trail" + slot);
             assertEquals(depth, trail.getDepth(slot));
             SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry =
@@ -201,8 +192,16 @@ public final class SourceAircraftTrailDisplayTest {
         JsonValue source = new JsonReader().parse(new String(bytes,
                 StandardCharsets.UTF_8));
         assertTrue(source.getBoolean("literalTankNoShadeMissing"));
-        assertEquals("literal control remains unmodified", 800025,
+        assertEquals("literal source root high water", firstTrailDepth - 1,
                 source.getInt("maxDepth"));
+        for (JsonValue role = source.get("roles").child; role != null; role = role.next) {
+            int depth = role.getInt("depth");
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> nativeRole =
+                    display.clips().atDepth(depth);
+            assertNotNull("missing native depth " + depth, nativeRole);
+            assertEquals("literal source root role depth " + depth,
+                    role.getString("name"), nativeRole.getValue().name);
+        }
 
         byte[] aliasBytes;
         try (InputStream input = SourceAircraftTrailDisplayTest.class.getClassLoader()
@@ -227,29 +226,22 @@ public final class SourceAircraftTrailDisplayTest {
             if (candidate.getInt("targetPlayer") == targetPlayer) caseData = candidate;
         }
         assertNotNull(caseData);
-        assertEquals("repaired source next smoke depth", firstTrailDepth,
-                caseData.get("alias").get("firstSmoke").getInt("depth"));
-        assertEquals("repaired source root high water", firstTrailDepth - 1,
-                caseData.get("alias").getInt("maxInitialDepth"));
-        assertEquals("literal smoke retained as control", 800026,
+        assertEquals("literal source next smoke depth", firstTrailDepth,
                 caseData.get("literal").get("firstSmoke").getInt("depth"));
-        String[] critical = {"targetDotunit4", "unit5", "targetDotunit5", "unit6",
-                "shadow_unit6", "targetDotunit6"};
-        for (String name : critical) {
-            JsonValue role = null;
-            for (JsonValue entry = caseData.get("alias").get("roles").child;
-                 entry != null; entry = entry.next) {
-                if (name.equals(entry.getString("name"))) role = entry;
-            }
-            assertNotNull("missing source root role " + name, role);
-            SourceDisplayList.Entry<BattlefieldDisplayState.Item> nativeRole =
-                    display.clips().atDepth(role.getInt("depth"));
-            assertNotNull("missing native depth for " + name, nativeRole);
-            assertEquals("source root role depth " + role.getInt("depth"),
-                    name, nativeRole.getValue().name);
+        assertEquals("repair shifts smoke depth by one", firstTrailDepth + 1,
+                caseData.get("alias").get("firstSmoke").getInt("depth"));
+        assertEquals("repair adds one occupied depth", firstTrailDepth,
+                caseData.get("alias").getInt("maxInitialDepth"));
+        JsonValue repairedBody = null;
+        for (JsonValue role = caseData.get("alias").get("roles").child;
+             role != null; role = role.next) {
+            if ("unit5".equals(role.getString("name"))) repairedBody = role;
         }
-        // The native alias maps the missing literal tank_noShade to symbol714;
-        // it must match this separately captured repaired display graph.
+        assertNotNull("repair creates a tank body", repairedBody);
+        assertEquals("tank_noshade", repairedBody.getString("linkage"));
+        assertEquals("the literal tank dot occupies the failed attachment depth",
+                "targetDotunit5", display.clips().atDepth(repairedBody.getInt("depth"))
+                        .getValue().name);
     }
 
     private static FlashAnimationTimeline.Frame battleFrame() throws Exception {
