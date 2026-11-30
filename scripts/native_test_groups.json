@@ -457,6 +457,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
+      "naturalIncomingOfferBlocksHelpWithoutChangingTheMatch"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
       "acceptedHumanDemandAppearsInTheBattlefieldResults"
     ],
     [

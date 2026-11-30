@@ -869,8 +869,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             drawEndgameOverlay();
         } else {
             boolean showCenterControls = !isTurnInputBlocked();
-            boolean showHelp = showCenterControls && helpState.isOpen();
-            boolean showProposal = showCenterControls && game.getPendingHumanDiplomacyProposal() != null;
+            boolean showProposal = showCenterControls && hasPendingHumanDiplomacy();
+            boolean showHelp = showCenterControls && !showProposal && helpState.isOpen();
             boolean showActionDetails = showCenterControls && modalOpen;
             boolean showDetails = showHelp ? helpState.isVisible() : showProposal || showActionDetails;
             drawPanelsAndMap(!showDetails);
@@ -4793,7 +4793,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (settingsMenu.isOpen() || isOpponentPlanning()) return GESTURE_NONE;
         if (outcomeSequence.isEndgameVisible()) return GESTURE_NONE;
         if (game != null && portraitPlayerAt(x, y) > 0) return GESTURE_PORTRAIT;
-        if (!helpState.isOpen() && modalOpen && game != null && !sourceActionMenu.isEconomyWarning(game)
+        if (!helpState.isOpen() && modalOpen && game != null && !hasPendingHumanDiplomacy()
+                && !sourceActionMenu.isEconomyWarning(game)
                 && game.getSelectedAction() == GameState.Action.PRODUCTION) {
             for (int i = 0; i < productionSliderHitTargets.length; i++) {
                 if (productionSliderHitTargets[i].contains(x, y)) {
@@ -4856,7 +4857,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private boolean canScrollMessageHistory() {
         return game != null && !helpState.isOpen() && !modalOpen
+                && !hasPendingHumanDiplomacy()
                 && !ActionScreenLayout.hasInlineActionControls(game.getSelectedAction());
+    }
+
+    private boolean hasPendingHumanDiplomacy() {
+        return game != null && game.getPendingHumanDiplomacyProposal() != null;
     }
 
     private void unproject(int screenX, int screenY) {
@@ -5518,6 +5524,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             audio.toggleOutputMuted();
             return;
         }
+        if (hasPendingHumanDiplomacy()) {
+            // An unanswered offer keeps its authored response controls active.
+            activateSourceActionMenu(x, y, true);
+            return;
+        }
         if (helpButton.contains(x, y)) {
             // The reference replaces the center view without cancelling an
             // unaccepted action or touching already reserved turn orders.
@@ -5560,10 +5571,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 }
                 closeHelpSelection();
             }
-        }
-        if (game.getPendingHumanDiplomacyProposal() != null) {
-            activateSourceActionMenu(x, y, true);
-            return;
         }
         for (int slot = 0; slot < actionSlots.length; slot++) {
             if (actionSlots[slot].contains(x, y)) {
@@ -6299,7 +6306,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             skipNextFrameDelta = true;
             return true;
         }
-        if (isTurnInputBlocked()) return true;
+        if (isTurnInputBlocked() || hasPendingHumanDiplomacy()) return true;
         if (helpState.isOpen()) {
             closeHelpSelection();
             return true;
@@ -6319,9 +6326,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             } else {
                 showExitPromptSeconds = 2.4f;
             }
-            return true;
-        }
-        if (game.getPendingHumanDiplomacyProposal() != null) {
             return true;
         }
         if (sourceActionMenu.isEconomyWarning(game)) {
@@ -6346,9 +6350,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return true;
     }
 
+    private boolean canEditHelpInput() {
+        return game != null && !isTurnInputBlocked() && !hasPendingHumanDiplomacy()
+                && helpState.isInputFocused();
+    }
+
     @Override
     public boolean keyDown(int keycode) {
-        if (game != null && !isTurnInputBlocked() && helpState.isInputFocused()) {
+        if (canEditHelpInput()) {
             if (keycode == Input.Keys.ENTER || keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK) {
                 blurHiddenHelpInput();
                 Gdx.graphics.requestRendering();
@@ -6741,12 +6750,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     @Override public boolean keyUp(int keycode) { return false; }
     @Override public boolean keyTyped(char character) {
-        if (game == null || isTurnInputBlocked() || !helpState.isInputFocused()) return false;
+        if (!canEditHelpInput()) return false;
         if (character == '\r' || character == '\n') blurHiddenHelpInput();
         else helpState.type(character);
         Gdx.graphics.requestRendering();
         return true;
     }
+
     @Override public boolean mouseMoved(int screenX, int screenY) {
         if (game != null || splashState.isVisible()) return false;
         unproject(screenX, screenY);

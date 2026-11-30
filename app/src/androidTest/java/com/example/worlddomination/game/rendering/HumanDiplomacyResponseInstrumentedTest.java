@@ -3,6 +3,7 @@ package com.example.worlddomination.game.rendering;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.math.Rectangle;
@@ -12,9 +13,13 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
+import com.example.worlddomination.game.ui.GameSettingsMenu;
+import com.example.worlddomination.game.ui.SourceHelpState;
 import com.example.worlddomination.testing.GameActivityScenario;
 import java.io.File;
 import java.lang.reflect.Constructor;
@@ -30,6 +35,64 @@ import static org.junit.Assert.*;
 /** Checks the real pending-diplomacy modal and the next source turn boundary. */
 @RunWith(AndroidJUnit4.class)
 public final class HumanDiplomacyResponseInstrumentedTest {
+    @Test public void naturalIncomingOfferBlocksHelpWithoutChangingTheMatch() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(1L);
+            assertTrue(setup.toggleOpponent(0));
+            assertTrue(setup.toggleOpponent(1));
+            GameState game = new GameState(setup);
+            for (int turn = 0; turn < 15; turn++) {
+                queue(game, GameState.Action.RESOURCES);
+                queue(game, GameState.Action.MASS_MEDIA);
+                game.confirmTurn();
+            }
+            assertEquals(15, game.getTurn());
+            GameState.DiplomacyProposal proposal = game.getPendingHumanDiplomacyProposal();
+            assertNotNull("Original seed 1 incoming offer", proposal);
+            assertEquals(2, proposal.proposerId);
+            assertEquals(1, proposal.optionIndex);
+            assertEquals(0.31536636965384823, game.createPresentationRandomCopy().nextDouble(), 0d);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+
+            byte[] pendingGame = GameSaveCodec.encode(game);
+            byte[] pendingFrame = responsePixels(app);
+            SourceHelpState help = (SourceHelpState) field("helpState").get(app);
+            Rectangle helpButton = (Rectangle) field("helpButton").get(app);
+            SettingsSaveLoadInstrumentedTest.tap(app, helpButton);
+            assertFalse("An unanswered offer blocks the Help button", help.isOpen());
+            SettingsSaveLoadInstrumentedTest.tap(app, ((Rectangle[]) field("navRows").get(app))[0]);
+            SettingsSaveLoadInstrumentedTest.tap(app, ((Rectangle[]) field("actionSlots").get(app))[0]);
+            assertTrue(app.keyDown(Input.Keys.BACK));
+            assertSame(proposal, game.getPendingHumanDiplomacyProposal());
+            assertArrayEquals(pendingGame, GameSaveCodec.encode(game));
+            assertArrayEquals("The diplomacy controls stay visible", pendingFrame, responsePixels(app));
+
+            Rectangle mute = (Rectangle) field("muteButton").get(app);
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            boolean mutedBefore = audio.isOutputMuted();
+            SettingsSaveLoadInstrumentedTest.tap(app, mute);
+            assertEquals(!mutedBefore, audio.isOutputMuted());
+            SettingsSaveLoadInstrumentedTest.tap(app, mute);
+            assertEquals(mutedBefore, audio.isOutputMuted());
+            GameSettingsMenu settings = SettingsSaveLoadInstrumentedTest.openSettings(app);
+            SettingsSaveLoadInstrumentedTest.tap(app, settings.close);
+            assertFalse(settings.isOpen());
+            assertArrayEquals(pendingGame, GameSaveCodec.encode(game));
+
+            help.open(); // An already open Help page also yields to the response.
+            assertArrayEquals(pendingFrame, responsePixels(app));
+            help.close();
+            capture(app, "source-diplomacy-keeps-priority-over-help.png");
+            sourceTap(app, 307, 258);
+            assertNull(game.getPendingHumanDiplomacyProposal());
+            assertFalse("The answer still settles on the next turn", game.getHuman().hasCeasefireWith(2));
+            byte[] answeredGame = GameSaveCodec.encode(game);
+            SettingsSaveLoadInstrumentedTest.tap(app, helpButton);
+            assertEquals("help_index", help.getTopic());
+            assertArrayEquals(answeredGame, GameSaveCodec.encode(game));
+        });
+    }
+
     @Test public void modalAnswersWaitForNextTurnWhileDemandReservesMoney() throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);
@@ -181,6 +244,16 @@ public final class HumanDiplomacyResponseInstrumentedTest {
         Rectangle modal = (Rectangle) field("modal").get(app);
         Rectangle fit = SourceActionMenuRenderer.fit(modal, new Rectangle());
         tap(app, fit.x + x * fit.width / 365, fit.y + fit.height - y * fit.height / 275);
+    }
+
+    private static byte[] responsePixels(WorldDominationGame app) throws Exception {
+        SettingsSaveLoadInstrumentedTest.render(app);
+        Rectangle modal = (Rectangle) field("modal").get(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 bottomLeft = viewport.project(new Vector2(modal.x, modal.y));
+        Vector2 topRight = viewport.project(new Vector2(modal.x + modal.width, modal.y + modal.height));
+        return ScreenUtils.getFrameBufferPixels(Math.round(bottomLeft.x), Math.round(bottomLeft.y),
+                Math.round(topRight.x - bottomLeft.x), Math.round(topRight.y - bottomLeft.y), true);
     }
 
     private static void tap(WorldDominationGame app, float x, float y) throws Exception {
