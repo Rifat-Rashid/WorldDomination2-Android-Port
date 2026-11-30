@@ -68,6 +68,7 @@ public final class SourceRocketPlayback {
     private boolean rocketFollowEllipse;
     private boolean rocketDoDrop;
     private boolean launchSound;
+    private boolean submarinePan;
     private boolean fireDefensePulse;
     private boolean selfKillPulse;
     private boolean unitDead;
@@ -207,6 +208,7 @@ public final class SourceRocketPlayback {
         if (ordinary) throw new IllegalStateException("Use tickOrdinary for a silo rocket");
         impact = false;
         launchSound = false;
+        submarinePan = false;
         if (removed) return false;
         if ("dying".equals(action)) {
             removed = true;
@@ -259,6 +261,8 @@ public final class SourceRocketPlayback {
         if (framesActive == 5) trailActive = true;
         boolean reachedEllipse = false;
         if ("default".equals(action)) {
+            // Unit.setStep updates the Sound from the old painted body position.
+            submarinePan = true;
             reachedEllipse = ascentStep();
         } else if (rocketFollowEllipse) {
             ellipseStep();
@@ -492,6 +496,11 @@ public final class SourceRocketPlayback {
     public boolean takeLaunchSound() {
         boolean pending = launchSound;
         launchSound = false;
+        return pending;
+    }
+    public boolean takeSubmarinePan() {
+        boolean pending = submarinePan;
+        submarinePan = false;
         return pending;
     }
     public boolean takeFireDefense() {
