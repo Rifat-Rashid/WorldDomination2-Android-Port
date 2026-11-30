@@ -1,0 +1,143 @@
+{
+  "source": "Python SetupMenu, seed 7, Hard, first four rival portraits. Queue Resources and Mass Media each turn and decline the recorded offers.",
+  "seed": 7,
+  "difficulty": 2,
+  "roster": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "turns": [
+    {
+      "turn": 1,
+      "rejections": 0,
+      "rng": 0.3400536522323434,
+      "population": 400
+    },
+    {
+      "turn": 2,
+      "rejections": 0,
+      "rng": 0.9880380582028602,
+      "population": 385
+    },
+    {
+      "turn": 3,
+      "rejections": 0,
+      "rng": 0.9432670340134838,
+      "population": 385
+    },
+    {
+      "turn": 4,
+      "rejections": 0,
+      "rng": 0.6877417356906914,
+      "population": 385
+    },
+    {
+      "turn": 5,
+      "rejections": 1,
+      "rng": 0.04378806669158586,
+      "population": 385
+    },
+    {
+      "turn": 6,
+      "rejections": 0,
+      "rng": 0.2313836030504699,
+      "population": 385
+    },
+    {
+      "turn": 7,
+      "rejections": 0,
+      "rng": 0.15437838548472693,
+      "population": 342
+    },
+    {
+      "turn": 8,
+      "rejections": 0,
+      "rng": 0.11921662874811256,
+      "population": 342
+    },
+    {
+      "turn": 9,
+      "rejections": 0,
+      "rng": 0.2220750869889042,
+      "population": 342
+    },
+    {
+      "turn": 10,
+      "rejections": 0,
+      "rng": 0.5509229574859135,
+      "population": 284
+    },
+    {
+      "turn": 11,
+      "rejections": 0,
+      "rng": 0.0012990573313513831,
+      "population": 284
+    },
+    {
+      "turn": 12,
+      "rejections": 1,
+      "rng": 0.355473001581198,
+      "population": 240
+    },
+    {
+      "turn": 13,
+      "rejections": 0,
+      "rng": 0.42238860019722546,
+      "population": 240
+    },
+    {
+      "turn": 14,
+      "rejections": 0,
+      "rng": 0.7096082697776753,
+      "population": 225
+    },
+    {
+      "turn": 15,
+      "rejections": 0,
+      "rng": 0.15568646062478453,
+      "population": 184
+    },
+    {
+      "turn": 16,
+      "rejections": 1,
+      "rng": 0.9343330290423322,
+      "population": 184
+    },
+    {
+      "turn": 17,
+      "rejections": 0,
+      "rng": 0.8945110760250727,
+      "population": 176
+    },
+    {
+      "turn": 18,
+      "rejections": 0,
+      "rng": 0.5003655534867459,
+      "population": 158
+    },
+    {
+      "turn": 19,
+      "rejections": 1,
+      "rng": 0.6445067397205018,
+      "population": 116
+    },
+    {
+      "turn": 20,
+      "rejections": 0,
+      "rng": 0.1954158653977348,
+      "population": 83
+    }
+  ],
+  "finalReports": [
+    "You lost 2.000.000 citizens from propaganda",
+    "You LOST 31.000.000 citizens in battle.",
+    "You GAINED $ 9.000.000 from resources"
+  ],
+  "disabledAction": "DIPLOMACY",
+  "disabledStock": [
+    "warhead1",
+    "soldier1"
+  ]
+}

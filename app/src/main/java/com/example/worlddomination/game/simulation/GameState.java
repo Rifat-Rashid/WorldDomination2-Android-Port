@@ -4877,8 +4877,6 @@ public final class GameState {
                     weapon.bioloaded = true;
                 }
             }
-            addMessage(target, "Biological agents contaminated nation " + target.id
-                    + " after a bioload strike.");
         }
     }
 
