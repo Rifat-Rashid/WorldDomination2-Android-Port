@@ -167,6 +167,8 @@ public final class SettingsSaveLoadInstrumentedTest {
     }
 
     private void checkGameplaySaveAndReload(UiAutomation automation) throws Exception {
+        String savedIncomeReport = "You GAINED $ 56.000.000 from resources";
+        String alternateIncomeReport = "You GAINED $ 41.000.000 from resources";
         Vector2 panelSampleFraction = new Vector2();
         int[] panelColor = new int[1];
         EGLDisplay[] display = new EGLDisplay[1];
@@ -177,6 +179,7 @@ public final class SettingsSaveLoadInstrumentedTest {
             try {
                 app.setGameSaveStore(AndroidGameSaveStore.create(directory));
                 GameState current = newMatch();
+                addReportHistory(current, savedIncomeReport);
                 installMatch(app, current);
                 assertEquals(SourceActionInstruction.WELCOME, actionInstruction(app).getText());
                 render(app);
@@ -231,8 +234,9 @@ public final class SettingsSaveLoadInstrumentedTest {
                 assertEquals("Game saved. Turn 1.", menu.getStatus());
                 tap(app, menu.close);
 
-                // Same turn, count and latest message, but a different first order.
+                // Preserve identical cache keys while exercising two distinct saved histories.
                 GameState alternate = newMatch();
+                addReportHistory(alternate, alternateIncomeReport);
                 queue(alternate, GameState.Action.MASS_MEDIA);
                 alternate.selectAction(GameState.Action.RESEARCH);
                 assertTrue(alternate.selectResearchTechnology("soldier2"));
@@ -244,7 +248,8 @@ public final class SettingsSaveLoadInstrumentedTest {
                 installMatch(app, alternate);
                 render(app);
                 String alternateHistory = (String) field("cachedMessageText").get(app);
-                assertTrue(alternateHistory.contains(GameState.Action.MASS_MEDIA.label + " queued."));
+                assertTrue(alternateHistory.contains(alternateIncomeReport));
+                assertFalse(alternateHistory.contains(savedIncomeReport));
 
                 GameSaveStore reopened = AndroidGameSaveStore.create(directory);
                 assertTrue(reopened.hasSave());
@@ -270,8 +275,8 @@ public final class SettingsSaveLoadInstrumentedTest {
                 assertNull("Transient instructions must not cover saved history", actionInstruction(app).getText());
                 assertFalse("Loaded match stays paused behind Settings", Gdx.graphics.isContinuousRendering());
                 String loadedHistory = (String) field("cachedMessageText").get(app);
-                assertTrue(loadedHistory.contains(GameState.Action.RESOURCES.label + " queued."));
-                assertFalse(loadedHistory.contains(GameState.Action.MASS_MEDIA.label + " queued."));
+                assertTrue(loadedHistory.contains(savedIncomeReport));
+                assertFalse(loadedHistory.contains(alternateIncomeReport));
                 assertEquals(GameState.Action.RESOURCES, loaded.getQueuedAction(0));
                 assertEquals(GameState.Action.RESEARCH, loaded.getQueuedAction(1));
                 assertEquals(55, loaded.getTurnMoneyMillions());
@@ -334,6 +339,13 @@ public final class SettingsSaveLoadInstrumentedTest {
             scenario.onActivity(activity -> assertTrue("Back keeps the match in front",
                     activity.getWindow().getDecorView().hasWindowFocus()));
         });
+    }
+
+    private static void addReportHistory(GameState game, String incomeReport) throws Exception {
+        Method addMessage = GameState.class.getDeclaredMethod("addMessage", String.class);
+        addMessage.setAccessible(true);
+        addMessage.invoke(game, incomeReport);
+        addMessage.invoke(game, "Technologies invented: SEALS");
     }
 
     private static boolean contextValid(EGLDisplay display, EGLContext context) {
