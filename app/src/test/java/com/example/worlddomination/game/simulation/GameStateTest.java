@@ -63,13 +63,45 @@ public final class GameStateTest {
         String removedActionMessage = "Mass Media removed.";
         assertTrue(state.getMessages().size() > 4);
         assertTrue(state.getMessages().contains(removedActionMessage));
+        int estimatedIncome = state.getResourceIncomeMillions();
 
         state.confirmTurn();
 
         assertFalse(state.getMessages().contains(removedActionMessage));
         assertFalse(state.getMessages().contains(
                 "Welcome, commander. Select two actions."));
-        assertTrue(state.getMessages().contains("Turn 1 complete."));
+        assertEquals(List.of("You GAINED $ " + estimatedIncome + ".000.000 from resources"),
+                state.getMessages());
+    }
+
+    @Test
+    public void sourceResourcesTurnKeepsOnlyTheSettledIncomeMessage() {
+        GameState state = settleSourceHistoryTurn(GameState.Action.RESOURCES, GameState.Action.MASS_MEDIA);
+        assertEquals(136, state.getHuman().moneyMillions);
+        assertEquals(List.of("You GAINED $ 56.000.000 from resources"), state.getMessages());
+    }
+
+    @Test
+    public void sourceTurnWithNoReportableResultLeavesShortHistoryEmpty() {
+        GameState state = settleSourceHistoryTurn(GameState.Action.MASS_MEDIA, GameState.Action.SKIP);
+        assertEquals(80, state.getHuman().moneyMillions);
+        assertTrue(state.getMessages().isEmpty());
+        assertEquals("Choose two actions, then confirm.", state.getLatestMessage());
+    }
+
+    private static GameState settleSourceHistoryTurn(GameState.Action first, GameState.Action second) {
+        GameSetup setup = new GameSetup(157L);
+        setup.setDifficulty(0);
+        for (int leader = 1; leader <= 4; leader++) assertTrue(setup.toggleOpponent(leader));
+        GameState state = new GameState(setup);
+        for (GameState.Action action : List.of(first, second)) {
+            state.selectAction(action);
+            assertTrue(state.acceptSelectedAction());
+        }
+        state.confirmTurn();
+        assertEquals(1, state.getTurn());
+        assertEquals(0, state.getQueuedActionCount());
+        return state;
     }
 
     @Test
@@ -1634,7 +1666,8 @@ public final class GameStateTest {
         state.confirmTurn();
 
         assertEquals(1, state.getWeaponStock(0, "antiRocket"));
-        assertTrue(state.getLatestMessage().contains("complete"));
+        assertEquals(1, state.getTurn());
+        assertEquals(0, state.getQueuedActionCount());
     }
 
     @Test
