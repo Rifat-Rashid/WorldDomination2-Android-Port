@@ -204,7 +204,7 @@ MESSAGE_WHOLE_LINES_EVIDENCE = {
 } | {
     f"source-turn-footer-{variant}.png"
     for variant in ("welcome", "results", "history-control")
-}
+} | {"source-research-result-footer.png"}
 
 MASS_MEDIA_FIELDS = "com.example.worlddomination.game.rendering.MassMediaValueLayoutInstrumentedTest"
 MASS_MEDIA_FIELDS_EVIDENCE = {

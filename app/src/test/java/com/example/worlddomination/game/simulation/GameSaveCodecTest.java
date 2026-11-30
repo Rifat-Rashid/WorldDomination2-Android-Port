@@ -67,7 +67,7 @@ public final class GameSaveCodecTest {
         assertEquals(117, restored.getHuman().moneyMillions);
         assertEquals(33033L, restored.getHuman().score);
         assertEquals(0, restored.getQueuedActionCount());
-        assertTrue(restored.getMessages().contains("Nation 0 invented technologies: SOLDIER2."));
+        assertTrue(restored.getMessages().contains("Technologies invented: SEALS"));
         assertEquals(0x1.8b50ed3b44d5p-5, restored.createPresentationRandomCopy().nextDouble(), 0d);
     }
 

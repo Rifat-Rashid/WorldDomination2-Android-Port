@@ -701,6 +701,61 @@ public final class GameStateTest {
     }
 
     @Test
+    public void sourceResearchSummaryFollowsProductionAndUsesAuthoredCatalogOrder() {
+        // Original Hard seed 191, rivals selected in this order. Both research
+        // checkboxes and the three production sliders were used in the reference UI.
+        GameSetup setup = new GameSetup(191L);
+        setup.setDifficulty(2);
+        for (int opponent : new int[]{5, 4, 3, 2}) {
+            assertTrue(setup.toggleOpponent(opponent));
+        }
+        GameState state = new GameState(setup);
+        state.selectAction(GameState.Action.RESEARCH);
+        assertTrue(state.selectResearchTechnology("plane2"));
+        assertTrue(state.selectResearchTechnology("warhead2"));
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.PRODUCTION);
+        assertTrue(state.configureProductionSlider("planes", 30));
+        assertTrue(state.configureProductionSlider("warhead", 30));
+        assertTrue(state.configureProductionSlider("defense", 40));
+        assertTrue(state.acceptSelectedAction());
+        state.confirmTurn();
+
+        String productionRefund = "Money returned from production: 16.000.000";
+        String research = "Technologies invented: BOMBER, WARHEAD (25 MEG)";
+        List<String> messages = state.getMessages();
+        assertTrue(messages.toString(), messages.contains(productionRefund));
+        assertEquals(messages.toString(), messages.indexOf(productionRefund) + 1, messages.indexOf(research));
+        assertEquals(1, Collections.frequency(messages, research));
+
+        while (state.getPendingHumanDiplomacyProposal() != null) {
+            assertTrue(state.respondToDiplomacyProposal(false));
+        }
+        for (GameState.Action action : new GameState.Action[]{GameState.Action.RESOURCES, GameState.Action.MASS_MEDIA}) {
+            state.selectAction(action);
+            assertTrue(state.acceptSelectedAction());
+        }
+        state.confirmTurn();
+        assertFalse(state.getMessages().toString(), state.getMessages().contains(research));
+    }
+
+    @Test
+    public void unaffordableResearchDoesNotAddAResultMessage() {
+        GameState state = new GameState(1, 0L, false);
+        state.selectAction(GameState.Action.RESEARCH);
+        assertTrue(state.selectResearchTechnology("soldier2"));
+        assertTrue(state.acceptSelectedAction());
+        state.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(state.acceptSelectedAction());
+        state.getHuman().moneyMillions = 0;
+
+        state.confirmTurn();
+        assertFalse(state.getHuman().hasTechnology("soldier2"));
+        assertFalse(state.getMessages().toString(), state.getMessages().stream()
+                .anyMatch(message -> message.contains("research") || message.startsWith("Technologies invented: ")));
+    }
+
+    @Test
     public void cancelingMultiTechnologyResearchRefundsAllReservedFunds() {
         GameState state = new GameState(1, 34L);
         state.selectAction(GameState.Action.RESEARCH);

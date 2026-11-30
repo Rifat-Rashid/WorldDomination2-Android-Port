@@ -4,8 +4,10 @@ import org.junit.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
@@ -82,14 +84,15 @@ public final class ResearchScoreParityTest {
         ordersField.setAccessible(true);
         List<?> orders = (List<?>) ordersField.get(state);
         Method resolveResearch = GameState.class.getDeclaredMethod(
-                "resolveResearch", orders.get(0).getClass(), Set.class);
+                "resolveResearch", orders.get(0).getClass(), Set.class, Map.class);
         resolveResearch.setAccessible(true);
         // Presenter.updatePlayerVars_2 was probed with only its research result
         // records and seed 826 immediately before the handler call.
         Set<String> settledResearch = new HashSet<>();
+        Map<Integer, Set<String>> newlyInvented = new HashMap<>();
         for (Object order : orders) {
             if (isResearch(order)) {
-                resolveResearch.invoke(state, order, settledResearch);
+                resolveResearch.invoke(state, order, settledResearch, newlyInvented);
             }
         }
         assertEquals(soldier2, state.getHuman().hasTechnology("soldier2"));
