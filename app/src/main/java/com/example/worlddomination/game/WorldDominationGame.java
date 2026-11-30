@@ -1291,6 +1291,17 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             animation.tick();
             animation.revealAction(revealedAction);
         }
+        if (revealedAction == GameState.Action.PROPAGANDA) {
+            for (GameState.PropagandaEvent event : game.getLastTurnPropagandaEvents()) {
+                for (FlashActionBuildingAnimation building : actionBuildingAnimations) {
+                    if (building.playerId == event.attackerPlayerId
+                            && "propaganda".equals(building.getSourceFrameName())) {
+                        building.playPropagandaBeam(game.getPlayerState(event.attackerPlayerId).getPlayerColor());
+                        break;
+                    }
+                }
+            }
+        }
         // Before labels finish, View still seeks waiting boats. Once unit
         // visitation opens, each cohort owns its single depth callback; an
         // extra pre-movement swap could displace an earlier unit's occupant.

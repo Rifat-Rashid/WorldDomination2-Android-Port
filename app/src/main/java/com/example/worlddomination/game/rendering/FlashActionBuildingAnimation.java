@@ -13,6 +13,11 @@ public final class FlashActionBuildingAnimation {
     public static final int DISCO_SYMBOL_ID = 4084;
     public static final int ACTION_SELECTION_SYMBOL_ID = 5277;
     public static final int ACTION_SELECTION_FRAME_COUNT = 30;
+    static final int PROPAGANDA_BEAM_SYMBOL_ID = 4425;
+    private static final int PROPAGANDA_INTRO_TICKS = 19;
+    private static final int PROPAGANDA_LOOP_START_FRAME = 2;
+    private static final int PROPAGANDA_LOOP_TICKS = PROPAGANDA_INTRO_TICKS - PROPAGANDA_LOOP_START_FRAME;
+    private static final int PROPAGANDA_STOP_TICK = PROPAGANDA_INTRO_TICKS + 3 * PROPAGANDA_LOOP_TICKS;
 
     public final int playerId;
     public final GameState.Action action;
@@ -30,6 +35,8 @@ public final class FlashActionBuildingAnimation {
     private boolean factorySmokePlaying;
     private int selectionFrame;
     private boolean selectionPlaying;
+    private int propagandaBeamTicks = -1;
+    private FlashColorTransform propagandaBeamTint;
     private int flameCharacterId;
     private int flameFrameOneBased;
     private int sourceAntiCharacterId;
@@ -73,6 +80,8 @@ public final class FlashActionBuildingAnimation {
             factorySmokePlaying = previous.factorySmokePlaying;
             selectionFrame = previous.selectionFrame;
             selectionPlaying = previous.selectionPlaying;
+            propagandaBeamTicks = previous.propagandaBeamTicks;
+            propagandaBeamTint = previous.propagandaBeamTint;
         }
     }
 
@@ -82,6 +91,9 @@ public final class FlashActionBuildingAnimation {
             elapsedTicks++;
         }
         playbackTicks++;
+        if (propagandaBeamTicks >= 0 && ++propagandaBeamTicks == PROPAGANDA_STOP_TICK) {
+            propagandaBeamTicks = -1;
+        }
         if (selectionPlaying) {
             selectionFrame = (selectionFrame + 1) % ACTION_SELECTION_FRAME_COUNT;
             selectionPlaying = selectionFrame != 0;
@@ -105,7 +117,18 @@ public final class FlashActionBuildingAnimation {
         }
     }
 
-    /** Zero-based frames in the source pump, research light, and factory smoke clips. */
+    /** Presenter.doPropaganda plays the physical transmitter without seeking it. */
+    public void playPropagandaBeam(int playerColor) {
+        if (!"propaganda".equals(getSourceFrameName())) return;
+        propagandaBeamTint = FlashColorTransform.forPlayerColor(playerColor);
+        if (propagandaBeamTicks < 0) propagandaBeamTicks = 0;
+    }
+
+    FlashColorTransform getPropagandaBeamTint() {
+        return propagandaBeamTint;
+    }
+
+    /** Zero-based frames in the authored child clips. */
     public int getNestedFrameIndex(int symbolId, int frameCount) {
         if (frameCount <= 0) {
             throw new IllegalArgumentException("A nested clip must have frames");
@@ -120,6 +143,13 @@ public final class FlashActionBuildingAnimation {
         }
         if (symbolId == FACTORY_SMOKE_SYMBOL_ID) {
             return Math.min(factorySmokeFrame, frameCount - 1);
+        }
+        if (symbolId == PROPAGANDA_BEAM_SYMBOL_ID && propagandaBeamTicks >= 0) {
+            // Frame 20 seeks frame 3 three times, then returns to stopped frame 1.
+            int frame = propagandaBeamTicks < PROPAGANDA_INTRO_TICKS ? propagandaBeamTicks
+                    : PROPAGANDA_LOOP_START_FRAME
+                    + (propagandaBeamTicks - PROPAGANDA_INTRO_TICKS) % PROPAGANDA_LOOP_TICKS;
+            return Math.min(frame, frameCount - 1);
         }
         if (symbolId == sourceAntiCharacterId && sourceAntiFrameOneBased > 0) {
             return Math.min(sourceAntiFrameOneBased - 1, frameCount - 1);
@@ -169,7 +199,8 @@ public final class FlashActionBuildingAnimation {
     public boolean isAnimating() {
         return !isFadeComplete() || "resources".equals(frameName) || "tech".equals(frameName)
                 || ("religion".equals(frameName) && "disco".equals(religionCode))
-                || factorySmokePlaying || selectionPlaying || flameCharacterId != 0
+                || factorySmokePlaying || selectionPlaying || propagandaBeamTicks >= 0
+                || flameCharacterId != 0
                 || sourceAntiCharacterId != 0;
     }
 
