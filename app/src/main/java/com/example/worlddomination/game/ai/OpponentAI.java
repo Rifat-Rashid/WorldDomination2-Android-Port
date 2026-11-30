@@ -486,8 +486,7 @@ public final class OpponentAI {
     }
 
     private static void reserve(GameState.PlayerState player, Decision decision) {
-        player.turnMoneyMillions = Math.max(0,
-                player.turnMoneyMillions - decision.reservedMillions);
+        player.turnMoneyMillions -= decision.reservedMillions;
         if (decision.action == GameState.Action.PRODUCTION) {
             // Model.getTarget sums an unfilled productionInvestmentArr row.
             // In the recovered source this turns turnMoney into NaN, so later
