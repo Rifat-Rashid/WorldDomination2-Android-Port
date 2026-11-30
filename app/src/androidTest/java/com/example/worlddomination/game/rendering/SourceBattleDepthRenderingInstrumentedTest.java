@@ -78,6 +78,16 @@ public final class SourceBattleDepthRenderingInstrumentedTest {
         }
         for (int actor = 0; actor < bindings.length; actor++) assertNotNull(bindings[actor]);
         addSourceUnitCommands(expectedCommands, bindings);
+        FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer) field("battleUnitRenderer").get(app);
+        SourceApacheDisplayDepths.Binding helicopter = bindings[0];
+        assertEquals(210.25f, helicopter.animation.getActor(0).sourceX, 0f);
+        GroundUnitCameraPixels.compare("Apache body, source tick 302", 10.25f, (b, m) ->
+                renderer.drawApacheActor(b, m, helicopter.animation, 0, false, helicopter.body().getDepth()));
+        GroundUnitCameraPixels.compare("Apache shadow", 10.25f, (b, m) ->
+                renderer.drawApacheShadow(b, m, helicopter.animation, helicopter.shadow().getDepth()));
+        GroundUnitCameraPixels.compare("Apache tint", 10.25f, (b, m) ->
+                renderer.drawApacheActor(b, m, helicopter.animation, 0, true, helicopter.tint().getDepth()));
+
         Collections.sort(expectedCommands, Comparator.comparingInt(command -> command.depth));
         for (int index = 1; index < expectedCommands.size(); index++) {
             assertTrue("distinct source direct depths", expectedCommands.get(index - 1).depth
@@ -213,14 +223,14 @@ public final class SourceBattleDepthRenderingInstrumentedTest {
                     break;
                 case UNIT_BODY:
                     units.drawApacheActor(batch, bounds, command.binding.animation,
-                            command.binding.actorIndex, false);
+                            command.binding.actorIndex, false, command.depth);
                     break;
                 case UNIT_TINT:
                     units.drawApacheActor(batch, bounds, command.binding.animation,
-                            command.binding.actorIndex, true);
+                            command.binding.actorIndex, true, command.depth);
                     break;
                 case UNIT_SHADOW:
-                    units.drawApacheShadow(batch, bounds, command.binding.animation);
+                    units.drawApacheShadow(batch, bounds, command.binding.animation, command.depth);
                     break;
                 case UNIT_DOT:
                     units.drawTargetDot(batch, bounds,

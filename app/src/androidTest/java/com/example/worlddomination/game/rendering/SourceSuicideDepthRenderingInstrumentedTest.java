@@ -141,6 +141,18 @@ public final class SourceSuicideDepthRenderingInstrumentedTest {
                     row.alpha / 100f, actor.alpha, 0.001f);
         }
         assertEquals("city7 source depth", 9011, state.city(CITY_ADDRESS).getDepth());
+        if (tick == 299 || tick == 300) {
+            FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer) field("battleUnitRenderer").get(app);
+            int[] roles = tick == 299 ? new int[]{0, 1} : new int[]{3};
+            String tint = attackerColor(game, binding);
+            for (int role : roles) {
+                FlashSuicideBomberAnimation.Actor actor = binding.animation.getActor(role == 3 ? 2 : role);
+                int depth = entries[role].getDepth();
+                assertEquals(206f, actor.renderX, .001f);
+                GroundUnitCameraPixels.compare("soldier4 " + rows[role].role, 6f,
+                        (b, m) -> renderer.drawSuicideActor(b, m, actor, tint, depth));
+            }
+        }
         if (tick == 299) {
             assertEquals(8125, entries[0].getDepth());
             assertEquals(8126, entries[1].getDepth());
@@ -223,7 +235,7 @@ public final class SourceSuicideDepthRenderingInstrumentedTest {
                 case EFFECT:
                     units.drawSuicideActor(batch, bounds, command.binding.animation.getActor(
                                     command.suicideRole == 3 ? 2 : command.suicideRole),
-                            attackerColor(game, command.binding));
+                            attackerColor(game, command.binding), command.depth);
                     break;
                 case UNIT_DOT:
                     units.drawTargetDot(batch, bounds, attackerColor(game, command.binding), command.depth);

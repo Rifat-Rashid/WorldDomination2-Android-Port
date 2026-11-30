@@ -2503,7 +2503,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private void drawBattlefieldDisplay() {
         SourceDisplayList<BattlefieldDisplayState.Item> clips = battlefieldDisplay.clips();
         for (int i = 0; i < clips.size(); i++) {
-            BattlefieldDisplayState.Item item = clips.entryAt(i).getValue();
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = clips.entryAt(i);
+            BattlefieldDisplayState.Item item = entry.getValue();
             switch (item.kind) {
                 case AUTHORED:
                     battleUnitRenderer.drawHiddenCreature(batch, mapBounds, item.name, hiddenBattleEffects);
@@ -2551,11 +2552,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                                     binding.animation.getColorName(), binding.dot().getDepth());
                         } else if (item.kind == BattlefieldDisplayState.Kind.UNIT_SHADOW) {
                             battleUnitRenderer.drawApacheShadow(batch, mapBounds,
-                                    binding.animation);
+                                    binding.animation, entry.getDepth());
                         } else {
                             battleUnitRenderer.drawApacheActor(batch, mapBounds,
                                     binding.animation, binding.actorIndex,
-                                    item.kind == BattlefieldDisplayState.Kind.UNIT_TINT);
+                                    item.kind == BattlefieldDisplayState.Kind.UNIT_TINT, entry.getDepth());
                         }
                     } else if (item.owner instanceof SourceInfantryDisplayDepths.Binding) {
                         SourceInfantryDisplayDepths.Binding binding =
@@ -2566,7 +2567,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         } else {
                             battleUnitRenderer.drawInfantryActor(batch, mapBounds,
                                     binding.animation, binding.actorIndex,
-                                    item.kind == BattlefieldDisplayState.Kind.UNIT_TINT);
+                                    item.kind == BattlefieldDisplayState.Kind.UNIT_TINT, entry.getDepth());
                         }
                     } else if (item.owner instanceof SourceChinookDisplayDepths.Binding) {
                         SourceChinookDisplayDepths.Binding binding =
@@ -2590,7 +2591,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                             battleUnitRenderer.drawTargetDot(batch, mapBounds, colorName, binding.dot().getDepth());
                         } else {
                             battleUnitRenderer.drawSuicideActor(batch, mapBounds,
-                                    binding.animation.getActor(item.index), colorName);
+                                    binding.animation.getActor(item.index), colorName, entry.getDepth());
                         }
                     }
                     break;

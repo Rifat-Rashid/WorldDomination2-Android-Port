@@ -47,6 +47,8 @@ public final class FlashSoldierOneAnimation {
     private int delayTicks;
     private int unloadTicks;
     private int unloadNumber;
+    private float boatTintOffsetX;
+    private float boatTintOffsetY;
     private boolean unloading;
     private boolean boatStarted;
     private boolean boatStopped;
@@ -198,6 +200,14 @@ public final class FlashSoldierOneAnimation {
         return actors[index];
     }
 
+    float clipX(int actorIndex, boolean tint) {
+        return actors[actorIndex].sourceX + (actorIndex == BOAT_ACTOR && tint ? boatTintOffsetX : 0f);
+    }
+
+    float clipY(int actorIndex, boolean tint) {
+        return actors[actorIndex].sourceY + (actorIndex == BOAT_ACTOR && tint ? boatTintOffsetY : 0f);
+    }
+
     /** Unit.curX precedes the first View seek of the boat's attached MC. */
     public float getBoatUnitSourceX() {
         return !boatStarted ? route.boatStart.x : actors[BOAT_ACTOR].sourceX;
@@ -247,6 +257,11 @@ public final class FlashSoldierOneAnimation {
         }
         if (unloading) {
             boat.visible = true;
+            // Replacing the tint clip preserves its old position for the first unload visit.
+            if ("boat001_still".equals(boat.linkage)) {
+                boatTintOffsetX = 0f;
+                boatTintOffsetY = 0f;
+            }
             boat.linkage = "boat001_still";
             if (unloadTicks == 0 && unloadNumber == 0) {
                 boat.sourceFrame = 0;
@@ -268,6 +283,8 @@ public final class FlashSoldierOneAnimation {
 
         boat.visible = true;
         boat.islandPlayerId = route.boatIslandIds[boatWaypoint];
+        float previousX = boat.sourceX;
+        float previousY = boat.sourceY;
         int previousFrame = boat.sourceFrame;
         if (!moveToward(boat, route.boatWaypoints, 7f, 2f, 2f, 15f, false)) {
             boatFinished = true;
@@ -278,6 +295,8 @@ public final class FlashSoldierOneAnimation {
             boatWaypoint++;
             if (boatWaypoint >= route.boatWaypoints.length) {
                 unloading = true;
+                boatTintOffsetX = previousX - boat.sourceX;
+                boatTintOffsetY = previousY - boat.sourceY;
                 unloadNumber = 0;
                 unloadTicks = 0;
                 boatStoppedFrame = boat.sourceFrame;

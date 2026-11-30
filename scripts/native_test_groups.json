@@ -686,6 +686,10 @@
       "widescreenRolesFollowTheOriginalPhoneCamera"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceBomberRolesRenderingInstrumentedTest",
+      "interceptedBomberExplosionUsesItsOwnPhonePosition"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourceCarrierAntiAirInstrumentedTest",
       "interceptedShipTracksThirdPhysicalUnitBeforeLiftOff"
     ],
