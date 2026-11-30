@@ -43,6 +43,8 @@ public final class BattlefieldDisplayState {
     @SuppressWarnings("unchecked")
     private final SourceDisplayList.Entry<Item>[] actionBuildings =
             new SourceDisplayList.Entry[PLAYERS * 2];
+    private final SourceSubmarineSite[] submarinePreparations = new SourceSubmarineSite[PLAYERS];
+    private final SourceSubmarineSite[] submarineLaunches = new SourceSubmarineSite[PLAYERS];
     private final float[] actionBuildingY = new float[PLAYERS * 2];
 
     public SourceDisplayList<Item> clips() { return clips; }
@@ -54,6 +56,8 @@ public final class BattlefieldDisplayState {
         java.util.Arrays.fill(cityMarkers, null);
         java.util.Arrays.fill(flags, null);
         java.util.Arrays.fill(actionBuildings, null);
+        java.util.Arrays.fill(submarinePreparations, null);
+        java.util.Arrays.fill(submarineLaunches, null);
     }
 
     /** Recreates the source battle parent before dynamically spawned units are attached. */
@@ -71,12 +75,16 @@ public final class BattlefieldDisplayState {
             }
             int preparationIsland = namedPlayer(name, "sub_", "_1");
             if (preparationIsland >= 0) {
-                attach(Kind.SUBMARINE_PREPARATION_SITE, preparationIsland, name, layer, layer.depth);
+                SourceSubmarineSite site = new SourceSubmarineSite(layer, preparationIsland);
+                submarinePreparations[preparationIsland] = site;
+                attach(Kind.SUBMARINE_PREPARATION_SITE, preparationIsland, name, site, layer.depth);
                 continue;
             }
             int launchIsland = namedPlayer(name, "sub_", "_2");
             if (launchIsland >= 0) {
-                attach(Kind.SUBMARINE_LAUNCH_SITE, launchIsland, name, null, layer.depth);
+                SourceSubmarineSite site = new SourceSubmarineSite(layer, launchIsland);
+                submarineLaunches[launchIsland] = site;
+                attach(Kind.SUBMARINE_LAUNCH_SITE, launchIsland, name, site, layer.depth);
                 continue;
             }
             int slotIndex = namedActionBuilding(name);
@@ -137,20 +145,18 @@ public final class BattlefieldDisplayState {
     }
 
     /** Bind a preparation record without attaching a Unit or changing occupied depth. */
-    public SourceSubmarinePreparation bindSubmarinePreparation(int playerId, int playerColor) {
-        for (int i = 0; i < clips.size(); i++) {
-            Item item = clips.entryAt(i).getValue();
-            if (item.kind == Kind.SUBMARINE_PREPARATION_SITE && item.index == playerId) {
-                if (item.owner instanceof SourceSubmarinePreparation) {
-                    return (SourceSubmarinePreparation) item.owner;
-                }
-                SourceSubmarinePreparation preparation = new SourceSubmarinePreparation(
-                        (FlashAnimationTimeline.Layer) item.owner, playerId, playerColor);
-                item.owner = preparation;
-                return preparation;
-            }
+    public SourceSubmarineSite bindSubmarinePreparation(int playerId, int playerColor) {
+        SourceSubmarineSite site = submarinePreparations[playerId];
+        if (site == null) {
+            throw new IllegalStateException("Missing source submarine preparation slot for " + playerId);
         }
-        throw new IllegalStateException("Missing source submarine preparation slot for " + playerId);
+        site.bindPreparation(playerColor);
+        return site;
+    }
+
+    public void retainSubmarineLaunchTint(int island, FlashColorTransform tint) {
+        SourceSubmarineSite site = submarineLaunches[island];
+        if (site != null) site.retainLaunchTint(tint);
     }
 
     public SourceDisplayList.Entry<Item> city(int address) {

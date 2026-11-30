@@ -81,7 +81,7 @@ import com.example.worlddomination.game.rendering.SourceChinookDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceSuicideDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceRocketDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceRocketPlayback;
-import com.example.worlddomination.game.rendering.SourceSubmarinePreparation;
+import com.example.worlddomination.game.rendering.SourceSubmarineSite;
 import com.example.worlddomination.game.rendering.SourceInterceptedAircraftDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceCarrierPlaneDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceAirDefenseController;
@@ -327,7 +327,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final java.util.Map<SourceAircraftTrail, SourceAircraftTrailDisplay>
             sourceAircraftTrails = new java.util.IdentityHashMap<>();
     private final List<FlashSubmarineAnimation> submarineBattleAnimations = new ArrayList<>();
-    private final List<SourceSubmarinePreparation> submarinePreparations = new ArrayList<>();
+    private final List<SourceSubmarineSite> submarinePreparations = new ArrayList<>();
     private final List<FlashCarrierPlaneAnimation> carrierPlaneAnimations = new ArrayList<>();
     private final List<SourceCarrierPlaneDisplayDepths> sourceCarrierPlaneBindings =
             new ArrayList<>();
@@ -1395,6 +1395,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (!turnPlaybackSequence.isReadyForBattle()) continue;
             animation.tick();
             if (animation.takeSurfaceCue()) {
+                battlefieldDisplay.retainSubmarineLaunchTint(
+                        animation.getRoute().targetPlayerId, animation.getTint());
                 audio.playBattleEffect(OriginalAudio.Cue.SUBMARINE_SURFACE,
                         animation.getSurfaceSoundPan());
             }
@@ -1416,7 +1418,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         });
     }
 
-    private void addSubmarinePreparationVisit(int startNum, SourceSubmarinePreparation hull) {
+    private void addSubmarinePreparationVisit(int startNum, SourceSubmarineSite hull) {
         pendingSubmarinePreparations++;
         sourceUnitPlayback.addConstructed(() -> {
             if (battleRecordActivatedThisFrame == startNum) {
@@ -2575,12 +2577,15 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     flagRenderer.drawIsland(batch, mapBounds, game, item.index);
                     break;
                 case SUBMARINE_PREPARATION_SITE:
-                    if (item.owner instanceof SourceSubmarinePreparation)
-                        battleUnitRenderer.drawSubmarinePreparation(batch, mapBounds,
-                                (SourceSubmarinePreparation) item.owner);
+                    battleUnitRenderer.drawSubmarineSite(batch, mapBounds,
+                            (SourceSubmarineSite) item.owner);
                     break;
                 case SUBMARINE_LAUNCH_SITE:
-                    battleUnitRenderer.drawSubmarinesAt(batch, mapBounds, submarineBattleAnimations, item.index);
+                    if (!battleUnitRenderer.drawSubmarinesAt(
+                            batch, mapBounds, submarineBattleAnimations, item.index)) {
+                        battleUnitRenderer.drawSubmarineSite(batch, mapBounds,
+                                (SourceSubmarineSite) item.owner);
+                    }
                     break;
                 case ACTION_BUILDING:
                     battleUnitRenderer.drawActionBuilding(batch, mapBounds,
@@ -6112,12 +6117,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
         battlePresentationRecords = game.getLastTurnBattleRecords();
         boolean hasPendingBuilding = false;
-        java.util.TreeMap<Integer, SourceSubmarinePreparation> preparationByRecord = new java.util.TreeMap<>();
+        java.util.TreeMap<Integer, SourceSubmarineSite> preparationByRecord = new java.util.TreeMap<>();
         for (GameState.BattlePresentationRecord record : battlePresentationRecords) {
             hasPendingBuilding |= record.pendingBuilding;
             if (record.prepareCarrier && record.action == GameState.Action.PREPARED_ATTACK
                     && "sub".equals(record.weaponName)) {
-                SourceSubmarinePreparation hull = battlefieldDisplay.bindSubmarinePreparation(
+                SourceSubmarineSite hull = battlefieldDisplay.bindSubmarinePreparation(
                         record.playerId, game.getPlayerState(record.playerId).getPlayerColor());
                 preparationByRecord.put(record.startNum, hull);
                 if (!submarinePreparations.contains(hull)) submarinePreparations.add(hull);
@@ -6171,7 +6176,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             // The preparation is a naked building at its record's construction
             // position. An earlier View visit can break before reaching it.
             while (!preparationByRecord.isEmpty() && preparationByRecord.firstKey() < event.battleStartNum) {
-                java.util.Map.Entry<Integer, SourceSubmarinePreparation> building =
+                java.util.Map.Entry<Integer, SourceSubmarineSite> building =
                         preparationByRecord.pollFirstEntry();
                 addSubmarinePreparationVisit(building.getKey(), building.getValue());
             }
