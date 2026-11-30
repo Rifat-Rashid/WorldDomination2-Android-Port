@@ -405,6 +405,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "spyWarningDrawsOnlyTheTwoAuthoredVisibleLines"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "technologyControlAcceptsResearchWithCanonicalTechnologyHazard"
     ],
     [

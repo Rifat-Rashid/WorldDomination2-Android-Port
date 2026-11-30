@@ -32,7 +32,7 @@ PROPAGANDA_CITY_EVIDENCE = {
     for phase in ("reveal", "resized")
 }
 ACTION_MENUS = "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest"
-ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png"}
+ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png", "source-spy-warning-text.png"}
 PREPARED_SHIP_TUBE_EVIDENCE = {"source-ship-tube-reselected.png"}
 STOCK_CONTROLS = "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest"
 LEGAL_TERMINAL = "com.example.worlddomination.game.rendering.SourceLegalTerminalPlaybackInstrumentedTest"
@@ -390,7 +390,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
         if evidence == "beta-ui-evidence":
             names = {image.name for image in images}
             for selected_class, required, label in (
-                    (ACTION_MENUS, ACTION_MENUS_EVIDENCE, "action menu zero budget"),
+                    (ACTION_MENUS, ACTION_MENUS_EVIDENCE, "source action menus"),
                     (ACTION_MENUS, PREPARED_SHIP_TUBE_EVIDENCE, "prepared ship tube reselection"),
                     (STOCK_CONTROLS, PREPARED_STOCK_EVIDENCE, "prepared stock counts"),
                     (LEGAL_TERMINAL, LEGAL_TERMINAL_EVIDENCE, "legal terminal playback"),

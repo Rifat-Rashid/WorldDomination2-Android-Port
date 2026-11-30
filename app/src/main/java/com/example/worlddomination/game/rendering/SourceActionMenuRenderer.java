@@ -20,8 +20,10 @@ import com.example.worlddomination.game.simulation.WeaponCatalog;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import com.example.worlddomination.game.ui.MassMediaText;
 import com.example.worlddomination.game.ui.SourceBudgetText;
+import com.example.worlddomination.game.ui.SourceHiddenHelpTypography;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /** Cached four-times source centerScreen artwork with live, high-resolution text. */
 public final class SourceActionMenuRenderer implements Disposable {
@@ -52,6 +54,7 @@ public final class SourceActionMenuRenderer implements Disposable {
     private String key;
     private int revision = -1, funds = Integer.MIN_VALUE, opinion;
     private GameState.DiplomacyProposal lastProposal;
+    private final Supplier<BitmapFont> sourceWarningFont;
     private final GlyphLayout propagandaLayout = new GlyphLayout();
     private int propagandaOpinion = Integer.MIN_VALUE;
     private TextField[] fields = new TextField[0];
@@ -59,11 +62,14 @@ public final class SourceActionMenuRenderer implements Disposable {
     private static final class TextField {
         final JsonValue source;
         final GlyphLayout glyph = new GlyphLayout();
+        GlyphLayout[] warningLines;
+        int warningLineCount;
         float scale, x;
         TextField(JsonValue source) { this.source = source; }
     }
 
-    public SourceActionMenuRenderer() {
+    public SourceActionMenuRenderer(Supplier<BitmapFont> sourceWarningFont) {
+        this.sourceWarningFont = sourceWarningFont;
         font.setUseIntegerPositions(false);
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
@@ -126,7 +132,7 @@ public final class SourceActionMenuRenderer implements Disposable {
         }
         if ("error_window/text1".equals(name) && state.isEconomyWarning(game)) return state.getError();
         if ("error_window/text1".equals(name)) return "spy_error".equals(key)
-                ? "Your spy readiness is not high enough to use this spy.\nChoose a different spy or wait a few turns."
+                ? "Your spy readiness is not high enough to use this spy. <br> Choose a different spy or wait a few turns."
                 : "Not enough money";
         if ("propaganda2".equals(key) && "text1".equals(name))
             return "Propaganda strength: " + opinion + " %";
@@ -140,6 +146,10 @@ public final class SourceActionMenuRenderer implements Disposable {
 
     private void layout(TextField field, String text, GameState game, SourceActionMenuState state) {
         JsonValue source = field.source, b = source.get("bounds");
+        if ("spy_error".equals(key) && "error_window/text1".equals(source.getString("name"))) {
+            layoutSpyWarning(field, text, b);
+            return;
+        }
         float width = Math.max(1, b.getFloat(2) - 4);
         field.scale = source.getFloat("size") / 48f;
         font.getData().setScale(field.scale);
@@ -162,6 +172,50 @@ public final class SourceActionMenuRenderer implements Disposable {
         field.x = b.getFloat(0) + 2;
     }
 
+    /** MenuRenderer renders this source field as literal text, then slices the wrapped lines. */
+    private void layoutSpyWarning(TextField field, String text, JsonValue bounds) {
+        BitmapFont warningFont = sourceWarningFont.get();
+        float lineHeight = field.source.getFloat("size") + 2f;
+        float wrapWidth = (float) Math.ceil(bounds.getFloat(2)) - 4f;
+        int visibleLines = Math.max(1, (int) ((Math.ceil(bounds.getFloat(3)) - 4) / lineHeight));
+        if (field.warningLines == null) {
+            field.warningLines = new GlyphLayout[visibleLines];
+            for (int index = 0; index < visibleLines; index++)
+                field.warningLines[index] = new GlyphLayout();
+        }
+        field.warningLineCount = 0;
+        String line = "";
+        for (String word : text.split("\\s+")) {
+            if (word.isEmpty()) continue;
+            String candidate = line.isEmpty() ? word : line + " " + word;
+            if (!line.isEmpty()
+                    && SourceHiddenHelpTypography.advance(warningFont.getData(), candidate) > wrapWidth) {
+                SourceHiddenHelpTypography.layout(field.warningLines[field.warningLineCount++],
+                        warningFont, line, Color.WHITE);
+                if (field.warningLineCount == visibleLines) return;
+                line = word;
+            } else {
+                line = candidate;
+            }
+        }
+        SourceHiddenHelpTypography.layout(field.warningLines[field.warningLineCount++],
+                warningFont, line, Color.WHITE);
+    }
+
+    private void drawSpyWarning(SpriteBatch batch, TextField field, JsonValue bounds) {
+        BitmapFont warningFont = sourceWarningFont.get();
+        float width = (float) Math.ceil(bounds.getFloat(2));
+        float lineHeight = field.source.getFloat("size") + 2f;
+        for (int index = 0; index < field.warningLineCount; index++) {
+            GlyphLayout line = field.warningLines[index];
+            float x = bounds.getFloat(0)
+                    + SourceHiddenHelpTypography.centeredOffset(width, line.width);
+            float top = bounds.getFloat(1) + 4f + index * lineHeight;
+            warningFont.draw(batch, line, x,
+                    -top - SourceHiddenHelpTypography.topOffset(warningFont.getData(), line));
+        }
+    }
+
     /** Rendering and all hit testing share this uniform transform. */
     public static Rectangle fit(Rectangle container, Rectangle output) {
         float scale = Math.min(container.width / 365f, container.height / 275f);
@@ -173,7 +227,6 @@ public final class SourceActionMenuRenderer implements Disposable {
                      SourceActionMenuState state, OriginalFlashAnimationAssets animationAssets,
                      TurnControlRenderer turnControls,
                      TextureRegion sourceGlass, BitmapFont propagandaFont) {
-        prepare(game, state);
         if (screen == null) return;
         fit(container, scratch);
         float scale = scratch.width / 365f;
@@ -249,6 +302,10 @@ public final class SourceActionMenuRenderer implements Disposable {
             JsonValue b = field.source.get("bounds");
             if (b.getFloat(0) >= 365 || b.getFloat(1) >= 275) continue;
             if ("propaganda2".equals(key) && "text1".equals(field.source.getString("name"))) continue;
+            if (field.warningLines != null) {
+                drawSpyWarning(batch, field, b);
+                continue;
+            }
             font.getData().setScale(field.scale);
             boolean massMediaValue = key.startsWith("religion-")
                     && "text3".equals(field.source.getString("name"));

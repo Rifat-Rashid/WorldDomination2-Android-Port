@@ -612,7 +612,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         resourceMenuRenderer = new ResourceMenuRenderer();
         helpRenderer = new SourceHelpRenderer();
         hiddenHelpRenderer = new SourceHiddenHelpRenderer();
-        sourceActionMenuRenderer = new SourceActionMenuRenderer();
+        sourceActionMenuRenderer = new SourceActionMenuRenderer(this::getSourceWarningFont);
         messagePanelRenderer = new MessagePanelRenderer();
         actionTubeAssets = new OriginalActionTubeAssets();
         turnControlRenderer = new TurnControlRenderer();
@@ -969,6 +969,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
     }
 
+    private BitmapFont getSourceWarningFont() {
+        if (hiddenHelpWarningFont == null)
+            hiddenHelpWarningFont = loadHiddenHelpFont("hidden-font-warning-40");
+        return hiddenHelpWarningFont;
+    }
+
     private void prepareHiddenHelpText() {
         if (hiddenHelpCommandFont == null) {
             hiddenHelpCommandFont = loadHiddenHelpFont("hidden-font-command-120");
@@ -976,7 +982,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             hiddenHelpCaretPixel = new TextureRegion(hiddenHelpCommandFont.getRegion().getTexture(),
                     bar.srcX + bar.width / 2, bar.srcY + bar.height / 2, 1, 1);
         }
-        if (hiddenHelpWarningFont == null) hiddenHelpWarningFont = loadHiddenHelpFont("hidden-font-warning-40");
+        getSourceWarningFont();
         String command = helpState.getInputText();
         if (!command.equals(hiddenHelpCachedCommand)) {
             SourceHiddenHelpTypography.layout(hiddenHelpCommandGlyph, hiddenHelpCommandFont,
@@ -4493,6 +4499,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawSourceActionMenu() {
+        sourceActionMenuRenderer.prepare(game, sourceActionMenu);
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
         sourceActionMenuRenderer.draw(batch, modal, game, sourceActionMenu, flashAnimationAssets, turnControlRenderer,
