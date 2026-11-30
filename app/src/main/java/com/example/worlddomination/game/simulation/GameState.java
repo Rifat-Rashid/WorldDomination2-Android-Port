@@ -5139,11 +5139,9 @@ public final class GameState {
         }
         if (transfer > 0) {
             addMessage(attacker, "You gained " + transfer
-                    + ".000.000 citizens from propaganda.");
+                    + ".000.000 citizens from propaganda");
             addMessage(defender, "You lost " + transfer
-                    + ".000.000 citizens from propaganda.");
-        } else {
-            addMessage(attacker, "Propaganda had no effect in the selected city.");
+                    + ".000.000 citizens from propaganda");
         }
     }
 

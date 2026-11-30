@@ -2014,6 +2014,59 @@ public final class GameStateTest {
     }
 
     @Test
+    public void sourcePropagandaOnlyReportsPositiveTransfersForEachNation() {
+        for (boolean constrained : new boolean[]{false, true}) {
+            GameSetup setup = new GameSetup(157L);
+            setup.setDifficulty(0);
+            for (int leader = 1; leader <= 4; leader++) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState state = new GameState(setup);
+            GameState.PlayerState rival = state.getPlayerState(1);
+            if (constrained) {
+                CityState city = rival.getCity(4);
+                rival.populationMillions -= city.populationMillions - 1;
+                city.setPopulationMillions(1);
+            }
+
+            state.selectAction(GameState.Action.PROPAGANDA);
+            assertTrue(state.configurePropaganda(1, 4));
+            assertTrue(state.acceptSelectedAction());
+            state.selectAction(GameState.Action.RESOURCES);
+            assertTrue(state.acceptSelectedAction());
+            state.confirmTurn();
+
+            GameState.PropagandaEvent mission = state.getLastTurnPropagandaEvents().stream()
+                    .filter(event -> event.attackerPlayerId == 0).findFirst().orElseThrow();
+            assertEquals(constrained ? 0 : 17, mission.transferredMillions);
+            String humanReport = constrained ? "You lost 12.000.000 citizens from propaganda"
+                    : "You gained 17.000.000 citizens from propaganda";
+            String rivalReport = constrained ? "You gained 12.000.000 citizens from propaganda"
+                    : "You lost 17.000.000 citizens from propaganda";
+            assertEquals(List.of(humanReport), propagandaMessages(state, 0));
+            assertEquals(List.of(rivalReport), propagandaMessages(state, 1));
+            assertTrue(state.getMessages().indexOf(humanReport)
+                    < state.getMessages().indexOf("You GAINED $ 56.000.000 from resources"));
+            assertEquals(136, state.getHuman().moneyMillions);
+            assertEquals(constrained ? 488 : 515, state.getHuman().populationMillions);
+            assertEquals(constrained ? 82 : 103, rival.moneyMillions);
+            assertEquals(constrained ? 275 : 433, rival.populationMillions);
+            assertEquals(constrained ? 0.4587481870499983 : 0.30887358531706166,
+                    state.createPresentationRandomCopy().nextDouble(), 0d);
+        }
+    }
+
+    private static List<String> propagandaMessages(GameState state, int nation) {
+        List<String> reports = new ArrayList<>();
+        for (String message : state.getMessages(nation)) {
+            if (message.toLowerCase(java.util.Locale.ROOT).contains("propaganda")) {
+                reports.add(message);
+            }
+        }
+        return reports;
+    }
+
+    @Test
     public void propagandaTransfersSourceCalculatedCitizensFromChosenCity() {
         GameState state = new GameState(1, 32L, false);
         GameState.PlayerState attacker = state.getHuman();
@@ -2178,9 +2231,10 @@ public final class GameStateTest {
         assertEquals(0, defender.populationMillions);
         assertEquals("The one-million city uses its source size-one ruin frame.",
                 10, defender.getCity(0).getArtworkFrame());
-        assertTrue(state.getMessages().contains("Propaganda had no effect in the selected city."));
-        assertFalse(state.getMessages().contains(
-                "Propaganda cancelled: target city is no longer available."));
+        assertEquals(1, state.getLastTurnPropagandaEvents().size());
+        assertEquals(0, state.getLastTurnPropagandaEvents().get(0).transferredMillions);
+        assertTrue(propagandaMessages(state, 0).isEmpty());
+        assertTrue(propagandaMessages(state, defender.id).isEmpty());
     }
 
     @Test

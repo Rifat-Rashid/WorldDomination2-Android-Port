@@ -15,6 +15,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -202,6 +203,50 @@ public final class SourceActionInstructionsInstrumentedTest {
             }));
             assertTrue("Source action instruction integration timed out", done.await(90, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Source action instructions", failure.get());
+        }
+    }
+
+    @Test public void propagandaFooterKeepsGenuineTransfersAndOmitsZero() throws Exception {
+        for (boolean constrained : new boolean[]{false, true}) {
+            SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+                GameSetup setup = new GameSetup(157L);
+                setup.setDifficulty(0);
+                for (int leader = 1; leader <= 4; leader++) {
+                    assertTrue(setup.toggleOpponent(leader));
+                }
+                GameState game = new GameState(setup);
+                if (constrained) {
+                    GameState.PlayerState rival = game.getPlayerState(1);
+                    CityState city = rival.getCity(4);
+                    rival.populationMillions -= city.populationMillions - 1;
+                    city.populationMillions = 1;
+                }
+                SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+                navigation(app, GameState.Action.PROPAGANDA);
+                city(app, 1, 4);
+                Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
+                tap(app, footer[2]);
+                assertEquals(GameState.Action.PROPAGANDA, game.getQueuedAction(0));
+                navigation(app, GameState.Action.RESOURCES);
+                tap(app, (Rectangle) field("modalAccept").get(app));
+                advance(app, 11);
+                tap(app, (Rectangle) field("confirmButton").get(app));
+                for (int tick = 0; tick < 40 && game.getTurn() == 0; tick++) advance(app, 1);
+                assertEquals(1, game.getTurn());
+                BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+                for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
+                assertFalse("Battle must hand off to its settled report", cities.isBattleActive());
+
+                GameState.PropagandaEvent mission = game.getLastTurnPropagandaEvents().stream()
+                        .filter(event -> event.attackerPlayerId == 0).findFirst().orElseThrow();
+                assertEquals(constrained ? 0 : 17, mission.transferredMillions);
+                capture(app, constrained ? "source-propaganda-zero-footer.png" : "source-propaganda-gain-footer.png");
+                String summary = (String) field("cachedMessageText").get(app);
+                String report = constrained ? "You lost 12.000.000 citizens from propaganda"
+                        : "You gained 17.000.000 citizens from propaganda";
+                assertTrue(summary, summary.startsWith(report + "\nYou GAINED $ 56.000.000 from resources"));
+                assertFalse(summary, summary.contains("Propaganda had no effect"));
+            });
         }
     }
 
