@@ -1629,9 +1629,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (animation.isFinished()) return false;
         boolean removedInfantry = animation.tickSourceFrame();
         animation.registerStoppedClips(sourceStoppedClips);
-        while (animation.takeAudioCue()) {
-            audio.play(animation.getAudioCue());
-        }
         // Removed wrappers keep their final clips until allUnitsDone.
         if (removedInfantry) return true;
         return false;
@@ -1641,9 +1638,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (animation.isFinished()) return false;
         boolean removedMarine = animation.tickSourceFrame();
         animation.registerStoppedClips(sourceStoppedClips);
-        while (animation.takeAudioCue()) {
-            audio.play(animation.getAudioCue());
-        }
         // The wrapper leaves the active source array before its clip is
         // detached by allUnitsDone. A marine removal ends this unit frame.
         return removedMarine;
@@ -1748,6 +1742,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         audio.finishSatelliteAudio();
         audio.finishAircraftAudio();
         audio.finishAntiDefenseAudio();
+        audio.finishInfantryAudio();
         battleRecordClock.finishBattle();
         battleInterfaceFrames.reset();
         sourceStoppedClips.reset();
@@ -4477,6 +4472,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         audio.finishSatelliteAudio();
         audio.finishAircraftAudio();
         audio.finishAntiDefenseAudio();
+        audio.finishInfantryAudio();
         stopScoreCounterSound();
         audio.finishBattleAmbient();
         audio.finishBattleActionSounds();
@@ -5141,6 +5137,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         antiDefenseTrackingAnimations.clear();
         clearSourceAirDefenses();
         audio.finishAntiDefenseAudio();
+        audio.finishInfantryAudio();
         satelliteBattleAnimations.clear();
         satelliteAudioOwners.clear();
         satelliteFlightCuePlayed = false;
@@ -5874,6 +5871,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 game.getBattlePresentationPopulatedCities(true));
         // A fresh isolated battle root has a fresh anti-defense child timeline.
         audio.finishAntiDefenseAudio();
+        audio.finishInfantryAudio();
         clearSourceAirDefenses();
         // Canonical refresh seeks resolved city frames immediately. The fresh
         // battle root instead starts from the pre-casualty presentation snapshot.
@@ -6126,6 +6124,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 FlashSoldierOneAnimation animation = new FlashSoldierOneAnimation(route,
                         presentationRandom, cue, recordDelay,
                         game.getPlayerState(event.attackerPlayerId).getPlayerColor());
+                animation.setAudioListener(audio.createInfantryAudio());
                 animation.setCityImpactCallback(bindInfantryCityImpact(event, presentationRandom));
                 soldierBattleAnimations.add(animation);
                 new SourceInfantryDisplayDepths(battlefieldDisplay, animation,
@@ -6139,6 +6138,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 FlashApacheMarineAnimation animation = new FlashApacheMarineAnimation(route,
                         presentationRandom, cue, recordDelay, GameSetup.colorName(
                                 game.getPlayerState(event.attackerPlayerId).getPlayerColor()));
+                animation.setAudioListener(audio.createInfantryAudio());
                 animation.setCityImpactCallback(bindInfantryCityImpact(event, presentationRandom));
                 apacheMarineAnimations.add(animation);
                 new SourceApacheDisplayDepths(battlefieldDisplay, animation,

@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.audio.InfantrySoundListener;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
@@ -42,6 +43,7 @@ public final class FlashApacheMarineAnimation {
                            boolean walking, boolean firstShoot);
     }
 
+    private static final int APACHE_ACTOR = 0;
     private static final int MARINE_COUNT = 3;
     // DefineSprite443 (marine) autoplays before View first seeks its visible pose.
     public static final int MARINE_TIMELINE_FRAMES = 432;
@@ -75,6 +77,14 @@ public final class FlashApacheMarineAnimation {
     private ApachePhase apachePhase = ApachePhase.HELIPAD;
     private MarineFrameListener marineFrameListener;
     private Runnable cityImpactCallback;
+    private InfantrySoundListener audioListener;
+    private boolean apacheSoundAttached;
+    private boolean apacheFlyOffSoundStarted;
+    private int apacheSoundVolume = 100;
+
+    public void setAudioListener(InfantrySoundListener listener) {
+        audioListener = listener;
+    }
 
     public void setMarineFrameListener(MarineFrameListener listener) {
         marineFrameListener = listener;
@@ -162,7 +172,7 @@ public final class FlashApacheMarineAnimation {
             MarineTrack marine = marines[index];
             if (marine.started && !marine.finished) {
                 String oldLinkage = marine.actor.linkage;
-                if (marine.tick(cityImpactCallback)) pendingAudioCues++;
+                if (marine.tick(cityImpactCallback, audioListener, index + 1)) pendingAudioCues++;
                 if (marineFrameListener != null && !marine.removedThisTick) {
                     boolean firstShoot = "marine".equals(oldLinkage)
                             && "soldier001_shoot".equals(marine.actor.linkage);
@@ -253,13 +263,33 @@ public final class FlashApacheMarineAnimation {
 
     public boolean isMarineRemoved(int index) { return marines[index].finished; }
 
+    private boolean soundEnabled() {
+        return audioListener != null && audioListener.isSoundEnabled();
+    }
+
+    private static void panSound(InfantrySoundListener listener, int actorIndex, double sourceX) {
+        // Unit.setStep reads the pre-move clip position and Sound clamps its pan.
+        long pan = Math.round((sourceX / 8d - 50d) * 2d);
+        listener.pan(actorIndex, Math.max(-100, Math.min(100, pan)) / 100f);
+    }
+
+    private void panApache(Actor apache) {
+        if (apacheSoundAttached && audioListener != null)
+            panSound(audioListener, APACHE_ACTOR, apache.sourceX);
+    }
+
     private void tickApache() {
-        Actor apache = actors[0];
+        Actor apache = actors[APACHE_ACTOR];
         switch (apachePhase) {
             case HELIPAD:
                 presentWaitingFrame();
                 break;
             case LIFTOFF:
+                if (liftOffTicks == 0 && soundEnabled()) {
+                    audioListener.start(APACHE_ACTOR, OriginalAudio.Cue.SEAL_CHOPPER, 999);
+                    apacheSoundAttached = true;
+                }
+                panApache(apache);
                 if (liftOffTicks < LIFTOFF_SETUP_TICKS) {
                     // setStep caches the pre-movement direction during the
                     // first two active Apache frames. Its View frame uses
@@ -298,6 +328,7 @@ public final class FlashApacheMarineAnimation {
                 }
                 throw new IllegalStateException("Apache lift off passed its final frame");
             case FLIGHT:
+                panApache(apache);
                 int flightOffset = apacheFrameOffset;
                 if (moveApacheToward(apache, route.unloadPoint)) {
                     apachePhase = ApachePhase.UNLOAD;
@@ -312,6 +343,15 @@ public final class FlashApacheMarineAnimation {
                 }
                 break;
             case UNLOAD:
+                // Unit.heli_unload replaces the loop on its first visit,
+                // several callbacks before the Apache actually flies away.
+                if (!apacheFlyOffSoundStarted && soundEnabled()) {
+                    if (apacheSoundAttached) audioListener.stop(APACHE_ACTOR);
+                    audioListener.start(APACHE_ACTOR, OriginalAudio.Cue.SEAL_CHOPPER, 2);
+                    apacheSoundAttached = true;
+                    apacheFlyOffSoundStarted = true;
+                    apacheSoundVolume = 100;
+                }
                 if (apache.sourceY < apacheUnloadInitialY + 20f) {
                     apache.sourceY += 2f;
                     apacheShadowYOffset -= 2f;
@@ -329,6 +369,7 @@ public final class FlashApacheMarineAnimation {
                         flyOffTicks = 0;
                         // Source switches to flyOff inside moveUnit and advances
                         // once on that same tick with the retained flight step.
+                        panApache(apache);
                         continueApacheFlight(apache);
                         break;
                     }
@@ -342,8 +383,18 @@ public final class FlashApacheMarineAnimation {
             case FLY_OFF:
                 // Unit.flyOff increments curCountToStop twice on ordinary ticks.
                 if (flyOffTicks > 0 && flyOffTicks < 250) flyOffTicks++;
-                else if (flyOffTicks >= 250) apachePhase = ApachePhase.STOPPED;
+                else if (flyOffTicks >= 250) {
+                    if (apacheSoundAttached && audioListener != null)
+                        audioListener.stop(APACHE_ACTOR);
+                    apacheSoundAttached = false;
+                    apachePhase = ApachePhase.STOPPED;
+                }
                 flyOffTicks++;
+                if (apacheSoundAttached && audioListener != null && apacheSoundVolume > 0) {
+                    apacheSoundVolume -= 2;
+                    audioListener.volume(APACHE_ACTOR, apacheSoundVolume / 100f);
+                }
+                panApache(apache);
                 continueApacheFlight(apache);
                 break;
             case STOPPED:
@@ -484,6 +535,8 @@ public final class FlashApacheMarineAnimation {
         private boolean finished;
         private boolean removedThisTick;
         private boolean startedThisTick;
+        private boolean soundAttached;
+        private boolean gunSoundStarted;
 
         MarineTrack(FlashBattleRoutes.SoldierPath path, Actor actor) {
             this.path = path;
@@ -509,10 +562,14 @@ public final class FlashApacheMarineAnimation {
             range = 5 + random.nextInt(6);
         }
 
-        boolean tick(Runnable cityImpactCallback) {
+        boolean tick(Runnable cityImpactCallback, InfantrySoundListener audio, int actorIndex) {
             removedThisTick = false;
             if (startedThisTick) {
                 startedThisTick = false;
+                if (audio != null && audio.isSoundEnabled()) {
+                    audio.start(actorIndex, OriginalAudio.Cue.SEAL_RUNNING, 999);
+                    soundAttached = true;
+                }
                 direction = directionFrame(x - previousX, y - previousY,
                         yIsFloat || previousYIsFloat);
                 actor.sourceFrame = Math.max(0,
@@ -527,12 +584,20 @@ public final class FlashApacheMarineAnimation {
                 return false;
             }
             if (shooting) {
+                if (!gunSoundStarted && audio != null && audio.isSoundEnabled()) {
+                    if (soundAttached) audio.stop(actorIndex);
+                    audio.start(actorIndex, OriginalAudio.Cue.SEAL_GUN, 5);
+                    soundAttached = true;
+                    gunSoundStarted = true;
+                }
                 if (shotCount >= MARINE_SHOT_COUNT) {
                     // Unit.shoot reports the impact before stopping on this visit.
                     if (cityImpactCallback != null) cityImpactCallback.run();
                     stopped = true;
                     return false;
                 }
+                // The first shot calls setStep before replacing the walking clip.
+                if (shotCount == 0 && soundAttached && audio != null) panSound(audio, actorIndex, x);
                 actor.linkage = "soldier001_shoot";
                 actor.sourceFrame = (direction - 1) * SHOOT_FRAMES_PER_DIRECTION
                         + frameOffset;
@@ -549,6 +614,7 @@ public final class FlashApacheMarineAnimation {
 
             FlashBattleRoutes.Point target = path.waypoints[waypointIndex];
             boolean reached = insideRange(x, y, target, range);
+            if (soundAttached && audio != null) panSound(audio, actorIndex, x);
             moveToward(target);
             direction = directionFrame(x - previousX, y - previousY,
                     yIsFloat || previousYIsFloat);

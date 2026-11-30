@@ -39,6 +39,26 @@ public final class FlashSoldierOneSourceTraceTest {
         verifySourceCase(1, 0, 2, FINAL_SOURCE_TICK, TWO_OPPONENT_FIXTURE);
     }
 
+    @Test public void motorboatAndSoldiersMatchSourceSoundCallbacks() throws Exception {
+        Harness harness = new Harness();
+        SourceInfantrySoundTrace sound = new SourceInfantrySoundTrace(true);
+        harness.animation.setAudioListener(sound);
+        for (int tick = 1; tick <= FINAL_SOURCE_TICK; tick++) {
+            sound.atTick(tick);
+            harness.tick();
+        }
+        sound.assertMatches("source-soldier1-audio-callbacks.tsv");
+    }
+
+    @Test public void mutedSoldiersIssueNoSoundCallbacks() throws Exception {
+        Harness harness = new Harness();
+        SourceInfantrySoundTrace sound = new SourceInfantrySoundTrace(false);
+        harness.animation.setAudioListener(sound);
+        harness.runUntil(FINAL_SOURCE_TICK);
+        assertTrue(harness.animation.isFinished());
+        sound.assertSilent();
+    }
+
     @Test public void fourOpponentNorthEastLandingMatchesEverySourceFrame() throws Exception {
         verifySourceCase(2, 1, 4, 476,
                 "/source/infantry-seed0-4op-target2-city1.csv");
