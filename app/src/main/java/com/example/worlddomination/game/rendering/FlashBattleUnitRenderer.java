@@ -115,17 +115,19 @@ public final class FlashBattleUnitRenderer {
         }
     }
 
-    /** Unit attaches a separate tinted dot at the battle parent's origin. */
-    public void drawTargetDot(SpriteBatch batch, Rectangle bounds, String colorName) {
-        drawTargetDot(batch, bounds, apacheTint(colorName));
+    /** The retained target dot is a direct battle child with stage origin (0, 0). */
+    public void drawTargetDot(SpriteBatch batch, Rectangle bounds, String colorName, int depth) {
+        drawTargetDot(batch, bounds, apacheTint(colorName), depth);
     }
 
-    public void drawTargetDot(SpriteBatch batch, Rectangle bounds, FlashColorTransform tint) {
+    public void drawTargetDot(SpriteBatch batch, Rectangle bounds, FlashColorTransform tint, int depth) {
         if (!assets.isLoaded()) return;
         ShaderProgram previousShader = batch.getShader();
         float previousColor = batch.getPackedColor();
         try {
-            drawApacheClip(batch, bounds, targetDotActor, "redDot", tint);
+            float offsetX = BattlefieldCityLayout.rootClipX(bounds, 0f, depth)
+                    - BattlefieldCityLayout.sourceX(bounds, 0f, 0);
+            drawApacheClip(batch, bounds, targetDotActor, "redDot", tint, offsetX);
         } finally {
             batch.setShader(previousShader);
             batch.setPackedColor(previousColor);
@@ -466,6 +468,11 @@ public final class FlashBattleUnitRenderer {
     private void drawApacheClip(SpriteBatch batch, Rectangle bounds,
                                 FlashApacheMarineAnimation.Actor actor, String linkage,
                                 FlashColorTransform tint) {
+        drawApacheClip(batch, bounds, actor, linkage, tint, 0f);
+    }
+
+    private void drawApacheClip(SpriteBatch batch, Rectangle bounds, FlashApacheMarineAnimation.Actor actor,
+                                String linkage, FlashColorTransform tint, float offsetX) {
         FlashAnimationTimeline timeline = assets.getTimeline(linkage);
         if (timeline == null || timeline.getFrameCount() == 0) return;
         deploymentTransformScratch[0].setIdentity();
@@ -478,12 +485,12 @@ public final class FlashBattleUnitRenderer {
             deploymentColorScratch[1].setProduct(deploymentColorScratch[1], tint);
         }
         drawApacheFrame(batch, bounds, timeline.getFrame(Math.min(actor.sourceFrame,
-                timeline.getFrameCount() - 1)), actor, 1);
+                timeline.getFrameCount() - 1)), actor, offsetX, 1);
     }
 
     private void drawApacheFrame(SpriteBatch batch, Rectangle bounds,
                                  FlashAnimationTimeline.Frame frame,
-                                 FlashApacheMarineAnimation.Actor actor, int depth) {
+                                 FlashApacheMarineAnimation.Actor actor, float offsetX, int depth) {
         if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
         FlashAffineTransform parent = deploymentTransformScratch[depth];
         FlashAffineTransform transform = deploymentTransformScratch[depth + 1];
@@ -495,13 +502,13 @@ public final class FlashBattleUnitRenderer {
             TextureRegion region = assets.getShape(layer.shapeId);
             if (region != null) {
                 drawTransformedLeaf(batch, bounds, region, layer.shapeId, transform, color,
-                        actor.sourceX, actor.sourceY, actor.islandPlayerId, 0f);
+                        actor.sourceX, actor.sourceY, actor.islandPlayerId, offsetX);
                 continue;
             }
             FlashAnimationTimeline nested = assets.getTimelineBySymbolId(layer.shapeId);
             if (nested != null && nested.getFrameCount() > 0) {
                 int nestedFrame = Math.min(actor.sourceFrame, nested.getFrameCount() - 1);
-                drawApacheFrame(batch, bounds, nested.getFrame(nestedFrame), actor, depth + 1);
+                drawApacheFrame(batch, bounds, nested.getFrame(nestedFrame), actor, offsetX, depth + 1);
             }
         }
     }
@@ -799,7 +806,7 @@ public final class FlashBattleUnitRenderer {
             }
         } else if (kind == BattlefieldDisplayState.Kind.UNIT_DOT) {
             if (binding.dot() != null && binding.dot().isAttached()) {
-                drawTargetDot(batch, mapBounds, binding.animation.getSourceTint());
+                drawTargetDot(batch, mapBounds, binding.animation.getSourceTint(), binding.dot().getDepth());
             }
         } else if (kind == BattlefieldDisplayState.Kind.EFFECT) {
               if (index <= SourceRocketDisplayDepths.EXPLOSION_ROLE_INDEX) {
@@ -1164,7 +1171,7 @@ public final class FlashBattleUnitRenderer {
         SourceCarrierPlanePlayback core = animation.getSourcePlayback();
         if (kind == BattlefieldDisplayState.Kind.UNIT_DOT) {
             if (core.getDotRole().isAttached() && core.getDotRole().isVisible())
-                drawTargetDot(batch, mapBounds, animation.getTint());
+                drawTargetDot(batch, mapBounds, animation.getTint(), binding.dot().getDepth());
             return;
         }
         boolean shadow = kind == BattlefieldDisplayState.Kind.UNIT_SHADOW;
@@ -1246,7 +1253,7 @@ public final class FlashBattleUnitRenderer {
             return;
         }
         if (kind == BattlefieldDisplayState.Kind.UNIT_DOT) {
-            drawTargetDot(batch, mapBounds, animation.getTint());
+            drawTargetDot(batch, mapBounds, animation.getTint(), binding.dot().getDepth());
             return;
         }
         if (!actor.visible) return;

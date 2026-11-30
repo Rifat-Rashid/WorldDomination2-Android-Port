@@ -86,6 +86,11 @@ public final class BattlefieldCityLayout {
         return mapBounds.x + margin + sourceX * scale + shift * margin;
     }
 
+    /** Ungrouped battle roots at low display depths retain the centered stage transform. */
+    public static float rootClipX(Rectangle mapBounds, float stageX, int occupiedDepth) {
+        return occupiedDepth > 300 ? movingClipX(mapBounds, stageX) : sourceX(mapBounds, stageX, 0);
+    }
+
     /** Projects a moving source-stage point between the crops used by two player islands. */
     public static float sourceXBetween(Rectangle mapBounds, float sourceX,
                                        int fromPlayerId, int toPlayerId, float progress) {

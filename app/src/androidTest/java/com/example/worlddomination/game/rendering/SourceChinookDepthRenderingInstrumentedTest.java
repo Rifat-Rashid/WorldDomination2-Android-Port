@@ -500,7 +500,7 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
                     units.drawTargetDot(batch, bounds,
                             GameSetup.colorName(game.getPlayerState(
                                     command.binding.animation.getAttackerPlayerId())
-                                    .getPlayerColor()));
+                                    .getPlayerColor()), command.depth);
                     break;
                 default: throw new AssertionError("unexpected command " + command.kind);
             }

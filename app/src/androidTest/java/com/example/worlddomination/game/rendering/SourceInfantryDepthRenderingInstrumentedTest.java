@@ -239,7 +239,7 @@ public final class SourceInfantryDepthRenderingInstrumentedTest {
                     break;
                 case UNIT_DOT:
                     units.drawTargetDot(batch, bounds,
-                            command.binding.animation.getTint());
+                            command.binding.animation.getTint(), command.depth);
                     break;
                 default: throw new AssertionError("unexpected command " + command.kind);
             }

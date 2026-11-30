@@ -9,6 +9,16 @@ import static org.junit.Assert.assertTrue;
 
 public final class BattlefieldCityLayoutTest {
     @Test
+    public void targetDotAtStageOriginChangesCameraOnlyAboveDepth300() {
+        Rectangle phone = new Rectangle(40, 0, 1200, 600);
+        assertEquals(240f, BattlefieldCityLayout.rootClipX(phone, 0f, 300), 0f);
+        assertEquals(40f, BattlefieldCityLayout.rootClipX(phone, 0f, 301), 0f);
+        Rectangle original = new Rectangle(40, 0, 800, 600);
+        assertEquals(40f, BattlefieldCityLayout.rootClipX(original, 0f, 300), 0f);
+        assertEquals(40f, BattlefieldCityLayout.rootClipX(original, 0f, 301), 0f);
+    }
+
+    @Test
     public void movingClipsFollowThePhoneCameraAcrossTheExtraOcean() {
         Rectangle map = new Rectangle(10, 0, 600, 300);
         // Original IslandCamera.tree root placements, including actual flying and smoking rocket clips.
