@@ -18,6 +18,7 @@ import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 
 import org.json.JSONArray;
@@ -88,6 +89,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                     game, cities, binding, core, privateRandom, playback);
             for (int tick = 1; tick <= LAST_TICK; tick++) {
                 advance(app);
+                if (tick == 466) assertRocketInFrontOfHull(app, binding);
                 assertTick(tick, ticks[tick], units[tick], clouds[tick], smoke[tick],
                         roles[tick], game, cities, binding, core, privateRandom, playback);
             }
@@ -453,6 +455,40 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
         assertEquals(child + " x", x, cloud.getSourceX(index), 1e-9);
         assertEquals(child + " y", y, cloud.getSourceY(index), 1e-9);
         assertEquals(child + " alpha", alpha, cloud.getSourceAlpha(index), 1e-9);
+    }
+
+    private static void assertRocketInFrontOfHull(WorldDominationGame app,
+                                                   SourceRocketDisplayDepths.Binding rocket) throws Exception {
+        BattlefieldDisplayState display = (BattlefieldDisplayState)
+                field(WorldDominationGame.class, "battlefieldDisplay").get(app);
+        SourceDisplayList<BattlefieldDisplayState.Item> clips = display.clips();
+        SourceDisplayList.Entry<BattlefieldDisplayState.Item> hull = clips.atDepth(261);
+        assertEquals("sub_1_2", hull.getValue().name);
+        assertTrue(rocket.body().getDepth() > hull.getDepth());
+
+        // Python's independently rendered hull/rocket composites differ around
+        // (100, 333) at this tick, in both 800- and 1194-wide handset cameras.
+        Rectangle map = (Rectangle) field(WorldDominationGame.class, "mapBounds").get(app);
+        Viewport viewport = (Viewport) field(WorldDominationGame.class, "viewport").get(app);
+        Vector2 low = viewport.project(new Vector2(BattlefieldCityLayout.sourceX(map, 95, 1),
+                BattlefieldCityLayout.sourceY(map, 361)));
+        Vector2 high = viewport.project(new Vector2(BattlefieldCityLayout.sourceX(map, 108, 1),
+                BattlefieldCityLayout.sourceY(map, 312)));
+        int x = (int) Math.floor(low.x), y = (int) Math.floor(low.y);
+        int width = (int) Math.ceil(high.x) - x, height = (int) Math.ceil(high.y) - y;
+        renderStill(app);
+        byte[] original = ScreenUtils.getFrameBufferPixels(x, y, width, height, false);
+        captureEvidence("source-submarine-hull-behind-rocket.png");
+        int sourceDepth = hull.getDepth();
+        clips.swapDepths(hull, display.nextDepth());
+        try {
+            renderStill(app);
+            byte[] reversed = ScreenUtils.getFrameBufferPixels(x, y, width, height, false);
+            assertFalse("Drawing the hull last must cover part of the launched rocket",
+                    java.util.Arrays.equals(original, reversed));
+        } finally {
+            clips.swapDepths(hull, sourceDepth);
+        }
     }
 
     private static void renderStill(WorldDominationGame app) throws Exception {

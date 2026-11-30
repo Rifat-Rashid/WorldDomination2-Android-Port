@@ -97,6 +97,26 @@ public final class BattlefieldDisplayStateTest {
         }
     }
 
+    @Test public void eachTargetIslandLaunchesFromItsSecondAuthoredHull() throws Exception {
+        FlashAnimationTimeline.Frame authored = battleFrame();
+        BattlefieldDisplayState state = new BattlefieldDisplayState();
+        state.reset(authored, game(2), true);
+        int sites = 0;
+        for (FlashAnimationTimeline.Layer layer : authored.layers) {
+            if (layer.name == null || !layer.name.startsWith("sub_")) continue;
+            BattlefieldDisplayState.Item item = state.clips().atDepth(layer.depth).getValue();
+            if (layer.name.endsWith("_2")) {
+                assertEquals(BattlefieldDisplayState.Kind.SUBMARINE_LAUNCH_SITE, item.kind);
+                assertEquals("sub_" + item.index + "_2", layer.name);
+                sites++;
+            } else {
+                assertEquals(BattlefieldDisplayState.Kind.AUTHORED, item.kind);
+            }
+        }
+        assertEquals(5, sites);
+        assertEquals("sub_1_2", state.clips().atDepth(261).getValue().name);
+    }
+
     @Test public void inactiveAuthoredSlotsStayAtTheirOriginalDepths() throws Exception {
         FlashAnimationTimeline.Frame authored = battleFrame();
         BattlefieldDisplayState state = new BattlefieldDisplayState();

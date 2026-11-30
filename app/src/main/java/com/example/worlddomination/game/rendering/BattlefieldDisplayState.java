@@ -10,7 +10,7 @@ import java.util.Objects;
 /** The battle root's direct children, including authored and dynamically attached clips. */
 public final class BattlefieldDisplayState {
     public enum Kind {
-        AUTHORED, CITY, CITY_MARKER, FLAG, ACTION_BUILDING,
+        AUTHORED, CITY, CITY_MARKER, FLAG, SUBMARINE_LAUNCH_SITE, ACTION_BUILDING,
         UNIT_BODY, UNIT_SHADOW, UNIT_TINT, UNIT_DOT, EFFECT
     }
 
@@ -64,9 +64,14 @@ public final class BattlefieldDisplayState {
 
         for (FlashAnimationTimeline.Layer layer : authored.layers) {
             String name = layer.name;
-            int player = namedPlayer(name, "flag");
+            int player = namedPlayer(name, "flag", "");
             if (player >= 0) {
                 flags[player] = attach(Kind.FLAG, player, name, null, layer.depth);
+                continue;
+            }
+            int launchIsland = namedPlayer(name, "sub_", "_2");
+            if (launchIsland >= 0) {
+                attach(Kind.SUBMARINE_LAUNCH_SITE, launchIsland, name, null, layer.depth);
                 continue;
             }
             int slotIndex = namedActionBuilding(name);
@@ -196,9 +201,9 @@ public final class BattlefieldDisplayState {
         return (int) Math.floor(y / 10.0) * 500 + offset;
     }
 
-    private static int namedPlayer(String name, String prefix) {
-        return name != null && name.length() == prefix.length() + 1
-                && name.startsWith(prefix) && name.charAt(prefix.length()) >= '0'
+    private static int namedPlayer(String name, String prefix, String suffix) {
+        return name != null && name.length() == prefix.length() + 1 + suffix.length()
+                && name.startsWith(prefix) && name.endsWith(suffix) && name.charAt(prefix.length()) >= '0'
                 && name.charAt(prefix.length()) < '0' + PLAYERS
                 ? name.charAt(prefix.length()) - '0' : -1;
     }

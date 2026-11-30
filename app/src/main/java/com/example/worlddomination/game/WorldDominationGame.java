@@ -2464,7 +2464,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         setScissor(mapBounds);
         terrainRenderer.draw(batch, mapBounds);
         drawBattlefieldDisplay();
-        battleUnitRenderer.drawSubmarines(batch, mapBounds, submarineBattleAnimations);
         battleUnitRenderer.drawRocket(batch, mapBounds, rocketBattleAnimations);
         battleUnitRenderer.drawCarrierPlanes(batch, mapBounds, carrierPlaneAnimations);
         battleUnitRenderer.drawStandalonePlanes(batch, mapBounds, standalonePlaneAnimations);
@@ -2510,6 +2509,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     break;
                 case FLAG:
                     flagRenderer.drawIsland(batch, mapBounds, game, item.index);
+                    break;
+                case SUBMARINE_LAUNCH_SITE:
+                    battleUnitRenderer.drawSubmarinesAt(batch, mapBounds, submarineBattleAnimations, item.index);
                     break;
                 case ACTION_BUILDING:
                     battleUnitRenderer.drawActionBuilding(batch, mapBounds,

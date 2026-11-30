@@ -1040,9 +1040,9 @@ public final class FlashBattleUnitRenderer {
     }
 
     /** Draws the original hull and source-colored tint clips during submarine launches. */
-    public void drawSubmarines(SpriteBatch batch, Rectangle mapBounds,
-                               List<FlashSubmarineAnimation> animations) {
-        if (!assets.isLoaded()) {
+    public void drawSubmarinesAt(SpriteBatch batch, Rectangle mapBounds,
+                                 List<FlashSubmarineAnimation> animations, int island) {
+        if (animations.isEmpty() || !assets.isLoaded()) {
             return;
         }
         FlashAnimationTimeline timeline = assets.getTimeline("submarine");
@@ -1051,18 +1051,24 @@ public final class FlashBattleUnitRenderer {
         if (rootFrame == null) {
             return;
         }
-        for (FlashSubmarineAnimation animation : animations) {
-            if (!animation.isStarted() || animation.isFinished()) {
+        for (int i = 0; i < animations.size(); i++) {
+            FlashSubmarineAnimation animation = animations.get(i);
+            if (animation.getRoute().targetPlayerId != island
+                    || !animation.isStarted() || animation.isFinished()) {
                 continue;
             }
             FlashBattleRoutes.RocketStrike route = animation.getRoute();
-            drawSubmarineTimelineFrame(batch, mapBounds, rootFrame,
-                    route.silo.x, route.silo.y, route.targetPlayerId,
-                    animation.getSourceFrameIndex(), animation.getTint(), false, 1f, 0);
-        }
-        batch.setColor(com.badlogic.gdx.graphics.Color.WHITE);
-        if (batch.getShader() == submarineTintShader && submarineTintShader != null) {
-            batch.setShader(null);
+            ShaderProgram previousShader = batch.getShader();
+            float previousColor = batch.getPackedColor();
+            try {
+                batch.setShader(null);
+                drawSubmarineTimelineFrame(batch, mapBounds, rootFrame,
+                        route.silo.x, route.silo.y, island, animation.getSourceFrameIndex(),
+                        animation.getTint(), false, 1f, 0);
+            } finally {
+                batch.setShader(previousShader);
+                batch.setPackedColor(previousColor);
+            }
         }
     }
 
