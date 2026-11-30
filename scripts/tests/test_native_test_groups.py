@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import copy
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -127,7 +128,16 @@ class NativeGroupTests(unittest.TestCase):
 
     def test_manifest_is_exact_closed_inventory_and_both_groups_make_beta(self):
         self.assertEqual(125, len(self.manifest["requiredClasses"]))
-        self.assertEqual(213, len(self.manifest["expectedCases"]))
+        java_root = Path(__file__).resolve().parents[2] / "app/src/androidTest/java"
+        test_declaration = re.compile(
+            r"@Test\b(?:\s*\([^)]*\))?\s*(?:@\w+(?:\([^)]*\))?\s*)*"
+            r"(?:public\s+)?void\s+(\w+)\s*\(")
+        source_cases = set()
+        for name in self.manifest["requiredClasses"]:
+            source = java_root.joinpath(*name.split(".")).with_suffix(".java")
+            source_cases.update((name, method) for method in
+                                test_declaration.findall(source.read_text(encoding="utf-8")))
+        self.assertEqual(source_cases, {tuple(case) for case in self.manifest["expectedCases"]})
         self.assertEqual({"a", "b"}, {g["id"] for g in self.manifest["groups"]})
         self.assertEqual({"beta-ui-evidence", "propaganda-evidence"},
                          {e for g in self.manifest["groups"] for e in g["evidence"]})
@@ -344,7 +354,8 @@ class NativeGroupTests(unittest.TestCase):
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
         self.assertEqual(125, sum(row["classes"] for row in result.values()))
-        self.assertEqual(213, sum(row["executed"] for row in result.values()))
+        self.assertEqual(len(self.manifest["expectedCases"]),
+                         sum(row["executed"] for row in result.values()))
         self.assertEqual(243, sum(row["requiredPngs"] for row in result.values()))
 
     def test_rival_ceasefire_requires_the_zero_turns_left_capture(self):
