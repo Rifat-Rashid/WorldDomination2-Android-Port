@@ -122,7 +122,7 @@ public final class SourceBattlePhaseRenderingInstrumentedTest {
                 byte[] actual = render(target, batch,
                         () -> invoke(app, "drawBattlefieldDisplay"));
                 byte[] expected = render(target, batch, () -> drawExpected(batch, bounds, game,
-                        expectedDisplay, expectedCity, expectedFlag, menu));
+                        expectedDisplay, expectedCity, expectedFlag, units, menu));
                 byte[] negative = render(target, batch, () -> drawOldBattle(batch, bounds, game,
                         oldBattle, expectedCity, oldBattleFlag, units, menu));
                 String prefix = "source-phase-t" + sourceTick + '-';
@@ -158,7 +158,9 @@ public final class SourceBattlePhaseRenderingInstrumentedTest {
             if (item.kind == BattlefieldDisplayState.Kind.CITY
                     || item.kind == BattlefieldDisplayState.Kind.CITY_MARKER
                     || item.kind == BattlefieldDisplayState.Kind.FLAG
-                    || item.kind == BattlefieldDisplayState.Kind.ACTION_BUILDING) {
+                    || item.kind == BattlefieldDisplayState.Kind.ACTION_BUILDING
+                    || item.kind == BattlefieldDisplayState.Kind.SUBMARINE_PREPARATION_SITE
+                    || item.kind == BattlefieldDisplayState.Kind.SUBMARINE_LAUNCH_SITE) {
                 result.add(new Clip(entry.getDepth(), item.kind, item.index, item.owner));
             }
         }
@@ -169,12 +171,13 @@ public final class SourceBattlePhaseRenderingInstrumentedTest {
                                      BattlefieldDisplayState display,
                                      BattlefieldCityRenderer cities,
                                      BattlefieldFlagRenderer flags,
+                                     FlashBattleUnitRenderer units,
                                      SourceActionMenuState menu) {
         SourceDisplayList<BattlefieldDisplayState.Item> clips = display.clips();
         for (int index = 0; index < clips.size(); index++) {
             BattlefieldDisplayState.Item item = clips.entryAt(index).getValue();
-            draw(batch, bounds, game, cities, flags, null, menu,
-                    item.kind, item.index, null);
+            draw(batch, bounds, game, cities, flags, units, menu,
+                    item.kind, item.index, item.owner);
         }
     }
 
@@ -202,6 +205,10 @@ public final class SourceBattlePhaseRenderingInstrumentedTest {
                 break;
             case FLAG:
                 flags.drawIsland(batch, bounds, game, index);
+                break;
+            case SUBMARINE_PREPARATION_SITE:
+            case SUBMARINE_LAUNCH_SITE:
+                units.drawSubmarineSite(batch, bounds, (SourceSubmarineSite) owner);
                 break;
             case ACTION_BUILDING:
                 if (units != null && owner instanceof FlashActionBuildingAnimation) {
