@@ -19,6 +19,7 @@ import java.util.ArrayList;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -204,6 +205,17 @@ public final class FlashApacheMarineAnimationTest {
                 presentationRandom);
         FlashApacheMarineAnimation animation = new FlashApacheMarineAnimation(route,
                 presentationRandom, OriginalAudio.Cue.SEAL_GUN, recordDelay);
+        assertEquals(8, event.casualtiesMillions);
+        GameState.BattleCitySnapshot city = game.getBattlePresentationCity(1, 0);
+        SourceCityImpactState privateCity = new SourceCityImpactState(
+                city.populationMillions, city.artworkFrame);
+        List<Double> reportedCasualties = new ArrayList<>();
+        double casualtyShare = event.casualtiesMillions / 3d;
+        animation.setCityImpactCallback(() -> {
+            assertNull("source city stays on frame six", privateCity.apply(casualtyShare,
+                    presentationRandom));
+            reportedCasualties.add(privateCity.getCumulativeCasualties());
+        });
         SourceStoppedClipQueue queue = new SourceStoppedClipQueue();
         TurnPlaybackSequence labels = new TurnPlaybackSequence();
         List<GameState.Action> resolvedActions = new ArrayList<>();
@@ -239,6 +251,7 @@ public final class FlashApacheMarineAnimationTest {
         compareDouble(mismatches, "post-host-initialization RNG", 0.4740046511372964,
                 presentationRandom.copy().nextDouble());
         for (int tick = 0; tick < 526; tick++) {
+            int priorReports = reportedCasualties.size();
             boolean earlyReturn = false;
             if (tick > 0) {
                 flame.tick(tick);
@@ -272,6 +285,9 @@ public final class FlashApacheMarineAnimationTest {
                     animation.registerStoppedClips(queue);
                 }
             }
+            int expectedReports = tick == 414 || tick == 424 || tick == 431 ? 1 : 0;
+            assertEquals("source marine city callback at tick " + tick,
+                    expectedReports, reportedCasualties.size() - priorReports);
             boolean marineRemovedThisTick = false;
             if (tick == 290) compareDouble(mismatches,
                     "RNG before first marine activation", 0.8943997782145745,
@@ -362,6 +378,8 @@ public final class FlashApacheMarineAnimationTest {
                         animation.getActor(queueNativeOrder[index]), actualQueued.get(index));
             }
         }
+        assertEquals(List.of(8d / 3d, 16d / 3d, 8d), reportedCasualties);
+        assertEquals(82, game.getPlayerState(1).getCity(0).populationMillions);
         assertTrue("Native replay differs from source on " + mismatches.size()
                 + " observations: " + mismatches.subList(0, Math.min(24, mismatches.size())),
                 mismatches.isEmpty());

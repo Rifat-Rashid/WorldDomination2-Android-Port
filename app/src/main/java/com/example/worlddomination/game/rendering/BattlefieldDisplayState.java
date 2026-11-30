@@ -172,6 +172,15 @@ public final class BattlefieldDisplayState {
                 name, owner), depth);
     }
 
+    /** Assigns an animation to the original Unit constructor's already occupied role. */
+    SourceDisplayList.Entry<Item> bindUnitRole(String name, Kind kind, Object owner) {
+        for (int i = 0; i < clips.size(); i++) {
+            SourceDisplayList.Entry<Item> entry = clips.entryAt(i);
+            if (name.equals(entry.getValue().name)) return attach(kind, 0, name, owner, entry.getDepth());
+        }
+        throw new IllegalStateException("Missing constructed unit role " + name);
+    }
+
     public void remove(SourceDisplayList.Entry<Item> entry) { clips.remove(entry); }
 
     public int nextDepth() { return clips.nextHighestDepth(); }

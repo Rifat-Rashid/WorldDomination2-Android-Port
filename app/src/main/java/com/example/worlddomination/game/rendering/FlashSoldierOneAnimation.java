@@ -56,9 +56,15 @@ public final class FlashSoldierOneAnimation {
     private boolean boatFinished;
     private int pendingAudioCues;
     private ActorFrameListener actorFrameListener;
+    private Runnable cityImpactCallback;
 
     public void setActorFrameListener(ActorFrameListener listener) {
         actorFrameListener = listener;
+    }
+
+    /** Runs once per shooter on the source visit that completes its shots. */
+    public void setCityImpactCallback(Runnable callback) {
+        cityImpactCallback = callback;
     }
 
     public FlashSoldierOneAnimation(FlashBattleRoutes.SoldierOneAttack route,
@@ -430,6 +436,7 @@ public final class FlashSoldierOneAnimation {
                 }
                 // The 75th shot remains visible. The next source tick stops;
                 // View removes this stopped wrapper on the following tick.
+                if (cityImpactCallback != null) cityImpactCallback.run();
                 shooting = false;
                 stopped = true;
                 return false;

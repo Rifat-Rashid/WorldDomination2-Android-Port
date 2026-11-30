@@ -32,21 +32,10 @@ public final class SourceCarrierPlaneDisplayDepths implements SourceStoppedClipQ
         unitName = "unit" + (precedingUnitParameter + 5) / 5;
         // SourceBattleUnitAllocation already installed these physical handles.
         // Rebind each role at its occupied depth rather than allocating peers.
-        body = bind(unitName, BattlefieldDisplayState.Kind.UNIT_BODY);
-        shadow = bind("shadow_" + unitName, BattlefieldDisplayState.Kind.UNIT_SHADOW);
-        tint = bind("tint" + unitName, BattlefieldDisplayState.Kind.UNIT_TINT);
-        dot = bind("targetDot" + unitName, BattlefieldDisplayState.Kind.UNIT_DOT);
-    }
-
-    private SourceDisplayList.Entry<BattlefieldDisplayState.Item> bind(
-            String name, BattlefieldDisplayState.Kind kind) {
-        SourceDisplayList<BattlefieldDisplayState.Item> clips = display.clips();
-        for (int index = 0; index < clips.size(); index++) {
-            SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = clips.entryAt(index);
-            if (name.equals(entry.getValue().name))
-                return display.attach(kind, 0, name, this, entry.getDepth());
-        }
-        throw new IllegalStateException("Missing constructed ship role " + name);
+        body = display.bindUnitRole(unitName, BattlefieldDisplayState.Kind.UNIT_BODY, this);
+        shadow = display.bindUnitRole("shadow_" + unitName, BattlefieldDisplayState.Kind.UNIT_SHADOW, this);
+        tint = display.bindUnitRole("tint" + unitName, BattlefieldDisplayState.Kind.UNIT_TINT, this);
+        dot = display.bindUnitRole("targetDot" + unitName, BattlefieldDisplayState.Kind.UNIT_DOT, this);
     }
 
     /** MovieClip autoplay precedes Unit visits; the impact frame itself is frame 1. */

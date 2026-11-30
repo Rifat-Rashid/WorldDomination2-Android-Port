@@ -15,7 +15,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
 
-/** Real World soldier3 depth replay against the explicitly alias-resolved source capture. */
+/** Real World soldier3 depth replay against the literal source capture. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceChinookDepthsInstrumentedTest {
     private static final int LAST_TICK = 479;
@@ -26,7 +26,7 @@ public final class SourceChinookDepthsInstrumentedTest {
             + "attached,parentName,sourceDepth,lastDepth,linkage,visible,frame,curX,curY,"
             + "clipX,clipY,activeIndex,deleteIndex,unitDepthParam";
 
-    @Test public void legalChinookBattleMatchesAliasResolvedSourceDepthsEveryFrame()
+    @Test public void legalChinookBattleMatchesLiteralSourceDepthsEveryFrame()
             throws Exception {
         Expected[][][] source = readSource();
         double[] sourceRandom = readRandom();
@@ -56,8 +56,6 @@ public final class SourceChinookDepthsInstrumentedTest {
                     named(display, "land01");
             assertNotNull("authored land01 slot", authoredLand);
             assertTrue("land01 initially attached", authoredLand.isAttached());
-            SourceDisplayList.Entry<BattlefieldDisplayState.Item> originalTankBody =
-                    bindings[1].body();
             assertTick(0, source[0], bindings);
             assertCityImpact(0, sourceCity[0], cityRenderer);
             for (int tick = 1; tick < LAST_TICK; tick++) {
@@ -67,15 +65,13 @@ public final class SourceChinookDepthsInstrumentedTest {
                 assertTick(tick, source[tick], bindings);
                 assertCityImpact(tick, sourceCity[tick], cityRenderer);
                 if (tick == 288) {
-                    assertSame("tank_noShade still attached before drop completion",
-                            originalTankBody, bindings[1].body());
+                    assertNull("tank body is absent before drop completion",
+                            bindings[1].body());
                     assertTrue("land01 remains before tankBase replacement",
                             authoredLand.isAttached());
                 }
                 if (tick == 289) {
-                    assertNotSame("source tankBase replacement creates a new clip",
-                            originalTankBody, bindings[1].body());
-                    assertFalse("old tank body removed", originalTankBody.isAttached());
+                    assertNotNull("tankBase creates the first body", bindings[1].body());
                     assertFalse("tankBase low-depth attach replaces land01",
                             authoredLand.isAttached());
                 }
@@ -273,14 +269,14 @@ public final class SourceChinookDepthsInstrumentedTest {
         Expected[][][] result = new Expected[LAST_TICK + 1][ACTORS][ROLES];
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 InstrumentationRegistry.getInstrumentation().getContext().getAssets()
-                        .open("source-chinook-depths-alias.csv"), StandardCharsets.UTF_8))) {
-            assertEquals("alias-resolved source schema", HEADER, reader.readLine());
+                        .open("source-chinook-depths-literal.csv"), StandardCharsets.UTF_8))) {
+            assertEquals("literal source schema", HEADER, reader.readLine());
             String line;
             int rows = 0;
             while ((line = reader.readLine()) != null) {
                 String[] cells = line.split(",", -1);
                 assertEquals("source Chinook columns", 22, cells.length);
-                assertEquals("source repair mode", "alias", cells[0]);
+                assertEquals("source capture mode", "literal", cells[0]);
                 int tick = Integer.parseInt(cells[1]);
                 int actor = Integer.parseInt(cells[2]);
                 int role = role(cells[6]);
@@ -305,6 +301,7 @@ public final class SourceChinookDepthsInstrumentedTest {
     }
 
     private static double[] readRandom() throws Exception {
+        // The source provenance verifies identical RNG state in both captures.
         double[] result = new double[LAST_TICK + 1];
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 InstrumentationRegistry.getInstrumentation().getContext().getAssets()

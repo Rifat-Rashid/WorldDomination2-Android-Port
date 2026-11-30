@@ -12,6 +12,8 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.viewport.Viewport;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -22,6 +24,7 @@ import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.audio.SatelliteAudioPlayback;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.testing.GameActivityScenario;
 import java.io.BufferedReader;
 import java.io.File;
@@ -30,6 +33,7 @@ import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.function.Function;
@@ -276,7 +280,18 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
             ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
             ((SourceBattleRecordClock) field("battleRecordClock").get(app)).reset();
             invoke(app, "confirmTurnAndPreparePlayback");
-            for (int tick = 1; tick <= 396; tick++) advance(app);
+            BattlefieldDisplayState display =
+                    (BattlefieldDisplayState) field("battlefieldDisplay").get(app);
+            SourceDisplayList<BattlefieldDisplayState.Item> clips = display.clips();
+            for (int tick = 1; tick < 396; tick++) advance(app);
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> body =
+                    requireClip(clips, 22509, "unit1");
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> dot =
+                    requireClip(clips, 22510, "targetDotunit1");
+            assertNull("No impact one tick before the firing callback", clips.atDepth(22516));
+            advance(app);
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> impactClip =
+                    requireClip(clips, 22516, "unit1explosion");
             @SuppressWarnings("unchecked")
             List<BattleAnimationSequence> active =
                     (List<BattleAnimationSequence>) field("battleAnimations").get(app);
@@ -297,6 +312,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
             compareImpactArtwork(renderer, assets, impact, 1581, 405);
             for (int tick = 406; tick <= 410; tick++) advance(app);
             compareImpactArtwork(renderer, assets, impact, 1585, 410);
+            assertImpactCoversLaser(app, game, renderer, impact, clips, body, impactClip);
             for (int tick = 411; tick <= 531; tick++) {
                 advance(app);
                 if (tick >= 486) {
@@ -304,10 +320,132 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
                     assertEquals("Stopped on source frame 91", 1661, impact.getCurrentFrame().shapeId);
                 }
             }
+            assertTrue("Stopped satellite body stays on the battlefield", body.isAttached());
+            assertTrue("Target dot stays attached to the battlefield", dot.isAttached());
+            assertTrue("Stopped explosion stays on the battlefield", impactClip.isAttached());
             advance(app);
             assertFalse("The owner releases its explosion on tick 532", active.contains(impact));
+            assertFalse("Cleanup detaches the satellite body", body.isAttached());
+            assertTrue("The target dot stays on the private root during local cleanup", dot.isAttached());
+            assertFalse("Cleanup detaches the independent impact", impactClip.isAttached());
         });
     }
+
+    private static SourceDisplayList.Entry<BattlefieldDisplayState.Item> requireClip(
+            SourceDisplayList<BattlefieldDisplayState.Item> clips, int depth, String name) {
+        SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = clips.atDepth(depth);
+        assertNotNull(name + " at source depth " + depth, entry);
+        assertEquals(name, entry.getValue().name);
+        return entry;
+    }
+
+    private static void assertImpactCoversLaser(WorldDominationGame app, GameState game,
+            BattleExplosionRenderer renderer, BattleAnimationSequence impact,
+            SourceDisplayList<BattlefieldDisplayState.Item> clips,
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> body,
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> impactClip) throws Exception {
+        ((BattlefieldTerrainRenderer) field("terrainRenderer").get(app)).prepare(game);
+        invoke(app, "preparePhonePanels");
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Rectangle bounds = (Rectangle) field("mapBounds").get(app);
+        SpriteBatch batch = (SpriteBatch) field("batch").get(app);
+        float scale = BattlefieldCityLayout.sourceScale(bounds);
+        float impactX = BattlefieldCityLayout.movingClipX(bounds, impact.sourceX);
+        float impactY = BattlefieldCityLayout.sourceY(bounds, impact.sourceY);
+        // This tight crop includes the laser endpoint on the authored plume at tick 410.
+        Vector2 lower = viewport.project(new Vector2(impactX - 8f * scale, impactY - 54f * scale));
+        Vector2 upper = viewport.project(new Vector2(impactX + 98f * scale, impactY + 8f * scale));
+        Rectangle crop = new Rectangle(Math.round(lower.x), Math.round(lower.y),
+                Math.round(upper.x) - Math.round(lower.x), Math.round(upper.y) - Math.round(lower.y));
+        Method drawPanels = WorldDominationGame.class.getDeclaredMethod(
+                "drawPanelsAndMap", boolean.class);
+        drawPanels.setAccessible(true);
+        Field frame = SourceBattleCleanupInstrumentedTest.field(
+                BattleAnimationSequence.class, "currentFrameIndex");
+        int impactFrame = frame.getInt(impact);
+        FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888,
+                Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(), false, true);
+        try {
+            byte[] actual = paintBattlefield(app, drawPanels, viewport, buffer, crop, () -> {
+                Pixmap image = Pixmap.createFromFrameBuffer(0, 0, buffer.getWidth(), buffer.getHeight());
+                try {
+                    File directory = InstrumentationRegistry.getInstrumentation()
+                            .getTargetContext().getExternalFilesDir("beta-ui-evidence");
+                    assertNotNull(directory);
+                    File png = new File(directory, "satellite-battle-t410.png");
+                    PixmapIO.writePNG(Gdx.files.absolute(png.getAbsolutePath()), image, -1, true);
+                } finally {
+                    image.dispose();
+                }
+            });
+            byte[] expected;
+            try {
+                frame.setInt(impact, 0); // The attached but empty first authored frame.
+                expected = paintBattlefield(app, drawPanels, viewport, buffer, crop, () -> {
+                    // Paint the original registered impact above a complete backdrop with its laser.
+                    frame.setInt(impact, impactFrame);
+                    batch.begin();
+                    try {
+                        renderer.draw(batch, bounds, Collections.singletonList(impact));
+                    } finally {
+                        batch.end();
+                    }
+                });
+            } finally {
+                frame.setInt(impact, impactFrame);
+            }
+            clips.swapDepths(body, impactClip);
+            byte[] reversed;
+            try {
+                reversed = paintBattlefield(app, drawPanels, viewport, buffer, crop, () -> {});
+            } finally {
+                clips.swapDepths(body, impactClip);
+            }
+            int overlap = 0;
+            for (int pixel = 0; pixel < expected.length; pixel += 4) {
+                if (pixelDiffers(expected, reversed, pixel)) {
+                    overlap++;
+                    assertFalse("The impact must cover the laser at crop pixel " + pixel / 4,
+                            pixelDiffers(expected, actual, pixel));
+                }
+            }
+            assertTrue("Reversing source depths exposes laser pixels through the plume", overlap > 5);
+            assertEquals(GL20.GL_NO_ERROR, Gdx.gl.glGetError());
+        } finally {
+            buffer.dispose();
+        }
+    }
+
+    private static byte[] paintBattlefield(WorldDominationGame app, Method drawPanels,
+            Viewport viewport, FrameBuffer buffer, Rectangle crop, PaintOverlay overlay)
+            throws Exception {
+        buffer.begin();
+        try {
+            Gdx.gl.glViewport(viewport.getScreenX(), viewport.getScreenY(),
+                    viewport.getScreenWidth(), viewport.getScreenHeight());
+            Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
+            Gdx.gl.glStencilMask(0xff);
+            Gdx.gl.glClearStencil(0);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_STENCIL_BUFFER_BIT);
+            drawPanels.invoke(app, true);
+            overlay.draw();
+            return ScreenUtils.getFrameBufferPixels((int) crop.x, (int) crop.y,
+                    (int) crop.width, (int) crop.height, false);
+        } finally {
+            buffer.end();
+        }
+    }
+
+    private static boolean pixelDiffers(byte[] first, byte[] second, int pixel) {
+        for (int channel = 0; channel < 3; channel++) {
+            if (Math.abs((first[pixel + channel] & 255) - (second[pixel + channel] & 255)) > 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private interface PaintOverlay { void draw() throws Exception; }
 
     private static void compareImpactArtwork(BattleExplosionRenderer renderer,
             OriginalFlashAnimationAssets assets, BattleAnimationSequence impact, int shapeId, int tick) {

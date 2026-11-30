@@ -1,10 +1,13 @@
 package com.example.worlddomination.game.rendering;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -31,6 +34,9 @@ public final class FlashBattleUnitRenderer {
     private final FlashAffineTransform[] deploymentTransformScratch = createPlaneTransformScratch();
     private final FlashColorTransform.Composition[] deploymentColorScratch =
             createDeploymentColorScratch();
+    private final Matrix4 previousLineProjection = new Matrix4();
+    private final Matrix4 previousLineTransform = new Matrix4();
+    private final Color previousLineColor = new Color();
     private final float[] deploymentVertices = new float[20];
     private static final String SUBMARINE_TINT_VERTEX_SHADER =
             "attribute vec4 a_position;\n"
@@ -1403,93 +1409,112 @@ public final class FlashBattleUnitRenderer {
     /** Draws original satellite clips through their retained cleanup poses. */
     public void drawSatellites(SpriteBatch batch, Rectangle mapBounds,
                                List<FlashSatelliteAnimation> animations) {
-        if (!assets.isLoaded()) {
-            return;
+        for (int i = 0; i < animations.size(); i++) {
+            drawSatellite(batch, null, mapBounds, animations.get(i), Integer.MAX_VALUE);
         }
+    }
+
+    /** Paint one root peer. Flash draws the dynamic graphics inside mc before its children. */
+    public void drawSatellite(SpriteBatch batch, ShapeRenderer lines, Rectangle bounds,
+                              FlashSatelliteAnimation animation, int occupiedDepth) {
+        if (!assets.isLoaded() || !animation.isClipVisible()) return;
         FlashAnimationTimeline timeline = assets.getTimeline("satellite");
-        if (timeline == null) {
-            return;
-        }
-        boolean visible = false;
-        for (int index = 0; index < animations.size(); index++) {
-            FlashSatelliteAnimation animation = animations.get(index);
-            visible |= animation.isClipVisible();
-        }
-        if (!visible) return;
+        if (timeline == null) return;
         ShaderProgram previousShader = batch.getShader();
         float previousColor = batch.getPackedColor();
         try {
-            for (int index = 0; index < animations.size(); index++) {
-                FlashSatelliteAnimation animation = animations.get(index);
-                if (!animation.isClipVisible()) continue;
-                FlashBattleRoutes.SatelliteStrike route = animation.getRoute();
-                float x = animation.getDisplaySourceX();
-                float crop = BattlefieldCityLayout.movingClipX(mapBounds, x)
-                        - BattlefieldCityLayout.sourceX(mapBounds, x, route.attackerPlayerId);
-                deploymentTransformScratch[0].setIdentity();
-                deploymentColorScratch[0].identity();
-                drawSatelliteTimelineFrame(batch, mapBounds,
-                        timeline.getFrameByLabel(route.religionCode),
-                        x, animation.getDisplaySourceY(),
-                        route.attackerPlayerId, crop, animation.getSourceClipFrameNumber() - 1, 0);
-            }
+            FlashBattleRoutes.SatelliteStrike route = animation.getRoute();
+            float x = animation.getDisplaySourceX();
+            float crop = rootOffsetX(bounds, x, route.attackerPlayerId, occupiedDepth);
+            deploymentTransformScratch[0].setIdentity();
+            deploymentColorScratch[0].identity();
+            drawSatelliteTimelineFrame(batch, bounds, timeline.getFrameByLabel(route.religionCode),
+                    x, animation.getDisplaySourceY(), route.attackerPlayerId, crop,
+                    animation.getSourceClipFrameNumber() - 1, 0, lines, animation, occupiedDepth);
         } finally {
             batch.setShader(previousShader);
             batch.setPackedColor(previousColor);
         }
     }
 
-    /** Draws the source-colored multi-stroke laser between satellite and target city. */
+    /** Draw only the source strokes for an isolated rendering pass. */
     public void drawSatelliteBeams(ShapeRenderer renderer, Rectangle mapBounds,
                                    List<FlashSatelliteAnimation> animations) {
-        if (!assets.isLoaded()) {
+        if (!assets.isLoaded()) return;
+        for (int i = 0; i < animations.size(); i++) {
+            FlashSatelliteAnimation animation = animations.get(i);
+            if (animation.isFiring() && animation.getLaserAlpha() > 0f) {
+                paintSatelliteBeam(renderer, mapBounds, animation, Integer.MAX_VALUE);
+            }
+        }
+    }
+
+    private void paintSatelliteBeam(ShapeRenderer renderer, Rectangle mapBounds,
+                                    FlashSatelliteAnimation animation, int occupiedDepth) {
+        float alpha = Math.min(1f, animation.getLaserAlpha());
+        FlashBattleRoutes.SatelliteStrike route = animation.getRoute();
+        if (!findSatelliteLaserOrigin(animation, satelliteLaserOriginScratch)) {
             return;
         }
-        for (FlashSatelliteAnimation animation : animations) {
-            float alpha = Math.max(0f, Math.min(1f, animation.getLaserAlpha()));
-            if (!animation.isFiring() || alpha <= 0f) {
-                continue;
-            }
-            FlashBattleRoutes.SatelliteStrike route = animation.getRoute();
-            if (!findSatelliteLaserOrigin(animation, satelliteLaserOriginScratch)) {
-                continue;
-            }
-            // The source paints both ends into the satellite's nested mc.
-            float x = animation.getDisplaySourceX();
-            float rootX = BattlefieldCityLayout.movingClipX(mapBounds, x);
-            float scale = BattlefieldCityLayout.sourceScale(mapBounds);
-            float startX = rootX + (satelliteLaserOriginScratch[0]
-                    + satelliteLaserOriginScratch[2]) * scale;
-            float endX = rootX + (route.targetCity.x - x) * scale;
-            float sourceY = animation.getDisplaySourceY() + satelliteLaserOriginScratch[1]
-                    + satelliteLaserOriginScratch[3];
-            int[] colors = SATELLITE_LASER_COLORS[route.attackerColor];
-            for (int offset = 0; offset < 4; offset++) {
-                int color = colors[6 - offset];
-                renderer.setColor(((color >>> 16) & 0xFF) / 255f,
-                        ((color >>> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, alpha);
-                float firstStartY = BattlefieldCityLayout.sourceY(mapBounds,
-                        sourceY - offset);
-                float firstEndX = endX + offset * scale;
-                float firstEndY = BattlefieldCityLayout.sourceY(mapBounds,
-                        route.targetCity.y - offset);
-                renderer.line(startX, firstStartY, firstEndX, firstEndY);
+        // The source paints both ends into the satellite's nested mc.
+        float x = animation.getDisplaySourceX();
+        float rootX = BattlefieldCityLayout.rootClipX(mapBounds, x, occupiedDepth);
+        float scale = BattlefieldCityLayout.sourceScale(mapBounds);
+        float startX = rootX + (satelliteLaserOriginScratch[0]
+                + satelliteLaserOriginScratch[2]) * scale;
+        float endX = rootX + (route.targetCity.x - x) * scale;
+        float sourceY = animation.getDisplaySourceY() + satelliteLaserOriginScratch[1]
+                + satelliteLaserOriginScratch[3];
+        int[] colors = SATELLITE_LASER_COLORS[route.attackerColor];
+        for (int offset = 0; offset < 4; offset++) {
+            int color = colors[6 - offset];
+            renderer.setColor(((color >>> 16) & 0xFF) / 255f,
+                    ((color >>> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, alpha);
+            float firstStartY = BattlefieldCityLayout.sourceY(mapBounds,
+                    sourceY - offset);
+            float firstEndX = endX + offset * scale;
+            float firstEndY = BattlefieldCityLayout.sourceY(mapBounds,
+                    route.targetCity.y - offset);
+            renderer.line(startX, firstStartY, firstEndX, firstEndY);
 
-                float secondStartY = BattlefieldCityLayout.sourceY(mapBounds,
-                        sourceY + offset);
-                float secondEndY = BattlefieldCityLayout.sourceY(mapBounds,
-                        route.targetCity.y + offset);
-                renderer.line(startX, secondStartY, endX, secondEndY);
-            }
+            float secondStartY = BattlefieldCityLayout.sourceY(mapBounds,
+                    sourceY + offset);
+            float secondEndY = BattlefieldCityLayout.sourceY(mapBounds,
+                    route.targetCity.y + offset);
+            renderer.line(startX, secondStartY, endX, secondEndY);
         }
         renderer.setColor(com.badlogic.gdx.graphics.Color.WHITE);
+    }
+
+    private void drawNestedSatelliteBeam(SpriteBatch batch, ShapeRenderer lines, Rectangle bounds,
+                                         FlashSatelliteAnimation animation, int occupiedDepth) {
+        previousLineProjection.set(lines.getProjectionMatrix());
+        previousLineTransform.set(lines.getTransformMatrix());
+        previousLineColor.set(lines.getColor());
+        batch.end();
+        lines.setProjectionMatrix(batch.getProjectionMatrix());
+        lines.setTransformMatrix(batch.getTransformMatrix());
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        lines.begin(ShapeRenderer.ShapeType.Line);
+        try {
+            paintSatelliteBeam(lines, bounds, animation, occupiedDepth);
+        } finally {
+            lines.end();
+            lines.setProjectionMatrix(previousLineProjection);
+            lines.setTransformMatrix(previousLineTransform);
+            lines.setColor(previousLineColor);
+            Gdx.gl.glDisable(GL20.GL_BLEND);
+            batch.begin();
+        }
     }
 
     private void drawSatelliteTimelineFrame(SpriteBatch batch, Rectangle mapBounds,
                                             FlashAnimationTimeline.Frame frame,
                                             float sourceX, float sourceY,
                                             int islandPlayerId, float crop, int clipFrameIndex,
-                                            int depth) {
+                                            int depth, ShapeRenderer lines,
+                                            FlashSatelliteAnimation animation, int occupiedDepth) {
         if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
         FlashAffineTransform parent = deploymentTransformScratch[depth];
         FlashAffineTransform transform = deploymentTransformScratch[depth + 1];
@@ -1510,8 +1535,12 @@ public final class FlashBattleUnitRenderer {
                 continue;
             }
             int nestedFrameIndex = Math.min(clipFrameIndex, nested.getFrameCount() - 1);
+            if (depth == 0 && "mc".equals(layer.name) && lines != null
+                    && animation.isFiring() && animation.getLaserAlpha() > 0f) {
+                drawNestedSatelliteBeam(batch, lines, mapBounds, animation, occupiedDepth);
+            }
             drawSatelliteTimelineFrame(batch, mapBounds, nested.getFrame(nestedFrameIndex),
-                    sourceX, sourceY, islandPlayerId, crop, clipFrameIndex, depth + 1);
+                    sourceX, sourceY, islandPlayerId, crop, clipFrameIndex, depth + 1, lines, animation, occupiedDepth);
         }
     }
 
