@@ -22,6 +22,23 @@ public final class FlashChinookCropProjectionTest {
     private static final Rectangle ORIGINAL = new Rectangle(0f, 0f, 800f, 600f);
 
     @Test
+    public void physicalCarrierAndTurretFollowSourceRootDepth() throws Exception {
+        FlashChinookTankAnimation flight = new FlashChinookTankAnimation(
+                FlashBattleRoutes.createSoldierThreeAttack(0, 2, 0, 2, "blue", loadAnchors()), 0);
+        flight.tick();
+        FlashChinookTankAnimation.Actor carrier = flight.getActor(0);
+        assertEquals(434.25f, carrier.renderX, 0f);
+        float baseX = BattlefieldCityLayout.sourceX(WIDE, carrier.renderX, carrier.islandPlayerId);
+        // Original phone camera at 1194 x 600, applied to the same clip on either side
+        // of its strict depth threshold. Geography and source clip scale stay fixed.
+        assertEquals(631.25f, baseX + FlashBattleUnitRenderer.deploymentCropOffset(
+                WIDE, carrier, 300), .0001f);
+        assertEquals(664.98625f, baseX + FlashBattleUnitRenderer.deploymentCropOffset(
+                WIDE, carrier, 301), .0001f);
+        assertEquals(0f, FlashBattleUnitRenderer.deploymentCropOffset(ORIGINAL, carrier, 22512), 0f);
+    }
+
+    @Test
     public void sourceRouteReachesTargetCropBeforeDropAndKeepsAllActorsAligned()
             throws Exception {
         FlashChinookTankAnimation flight = new FlashChinookTankAnimation(

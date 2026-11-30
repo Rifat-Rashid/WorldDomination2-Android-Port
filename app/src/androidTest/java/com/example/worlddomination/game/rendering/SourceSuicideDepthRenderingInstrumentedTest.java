@@ -226,7 +226,7 @@ public final class SourceSuicideDepthRenderingInstrumentedTest {
                             attackerColor(game, command.binding));
                     break;
                 case UNIT_DOT:
-                    units.drawTargetDot(batch, bounds, attackerColor(game, command.binding));
+                    units.drawTargetDot(batch, bounds, attackerColor(game, command.binding), command.depth);
                     break;
                 default:
                     throw new AssertionError("unexpected source command " + command.kind);

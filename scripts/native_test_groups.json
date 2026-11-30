@@ -575,6 +575,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceChinookDepthRenderingInstrumentedTest",
+      "widescreenCameraTracksOccupiedClipDepthDuringDeployment"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceChinookDepthRenderingInstrumentedTest",
       "actualBattleDisplayFollowsSourceDepthAtPaintedTankCityOverlap"
     ],
     [
@@ -678,6 +682,10 @@
       "firstVisibleBomberUsesNestedShadowAndSourceTint"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceBomberRolesRenderingInstrumentedTest",
+      "widescreenRolesFollowTheOriginalPhoneCamera"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourceCarrierAntiAirInstrumentedTest",
       "interceptedShipTracksThirdPhysicalUnitBeforeLiftOff"
     ],
@@ -700,6 +708,10 @@
     [
       "com.example.worlddomination.game.rendering.SourceCarrierRolesRenderingInstrumentedTest",
       "carrierBodyShadowTintUseOriginalAffinesAndPalette"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceCarrierRolesRenderingInstrumentedTest",
+      "widescreenRolesFollowTheOriginalPhoneCamera"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceCarrierExplosionRenderingInstrumentedTest",

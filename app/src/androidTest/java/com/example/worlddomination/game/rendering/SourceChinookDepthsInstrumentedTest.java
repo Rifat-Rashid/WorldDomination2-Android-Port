@@ -107,7 +107,7 @@ public final class SourceChinookDepthsInstrumentedTest {
         });
     }
 
-    private static SourceChinookDisplayDepths.Binding[] bindings(BattlefieldDisplayState state) {
+    static SourceChinookDisplayDepths.Binding[] bindings(BattlefieldDisplayState state) {
         SourceChinookDisplayDepths.Binding[] result =
                 new SourceChinookDisplayDepths.Binding[ACTORS];
         SourceDisplayList<BattlefieldDisplayState.Item> clips = state.clips();
