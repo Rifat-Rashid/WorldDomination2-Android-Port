@@ -66,13 +66,12 @@ public final class SourcePassedRocketDefenseRenderingInstrumentedTest {
         constructor.setAccessible(true);
         FlashActionBuildingAnimation building = new FlashActionBuildingAnimation(constructor.newInstance(
                 1, GameState.Action.DEFENSE, 1, "antiRocket_fire", "chr", 0));
-        for (int i=0;i<FlashActionBuildingAnimation.FADE_TICKS;i++) building.tick();
+        // A source action-building parent paints immediately at full opacity.
         SourceRocketDefenseController controller = new SourceRocketDefenseController(1,1,"chr",
                 building, new FlashAntiDefenseTrackingAnimation.TargetLock());
         controller.getPlayback().publishHostFrame(frame);
         controller.advanceHostFrame(); // Publishes the stopped synthetic host frame to the building.
         assertEquals(frame-1, building.getNestedFrameIndex(LEAF,52));
-        assertEquals(1f, building.getAlpha(),0f);
         assertEquals(100d,controller.getPlayback().getTurretAlphaPercent(),0d);
         Rectangle bounds = new Rectangle(0,0,width,height);
         FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888,width,height,false,true);

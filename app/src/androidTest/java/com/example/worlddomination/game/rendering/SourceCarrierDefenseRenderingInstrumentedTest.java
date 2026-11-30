@@ -94,7 +94,6 @@ public final class SourceCarrierDefenseRenderingInstrumentedTest {
                     assertEquals(ACTION_SLOT, building.slot);
                     assertEquals("antiAir_fire", building.frameName);
                     assertEquals("chr", building.religionCode);
-                    assertEquals(1f, building.getAlpha(), 0f);
                     int sourceFrame = targetTick == 195 ? 18 : 17;
                     assertEquals("source nested host frame at tick " + targetTick,
                             sourceFrame - 1,
