@@ -27,6 +27,13 @@ public final class BattleExplosionRenderer {
             if (frame == null) {
                 continue;
             }
+            float sourceX = animation.hasSourcePosition ? animation.sourceX
+                    : BattlefieldCityLayout.sourceCityX(animation.targetPlayerId, animation.cityIndex);
+            float sourceY = animation.hasSourcePosition ? animation.sourceY
+                    : BattlefieldCityLayout.sourceCityY(animation.targetPlayerId, animation.cityIndex);
+            float anchorX = animation.isBattleRootImpact() ? BattlefieldCityLayout.movingClipX(mapBounds, sourceX)
+                    : BattlefieldCityLayout.sourceX(mapBounds, sourceX, animation.targetPlayerId);
+            float anchorY = BattlefieldCityLayout.sourceY(mapBounds, sourceY);
             for (FlashAnimationTimeline.Layer layer : frame.layers) {
                 if (layer.b != 0f || layer.c != 0f) {
                     throw new IllegalStateException("Unsupported rotated Flash effect frame in "
@@ -39,17 +46,14 @@ public final class BattleExplosionRenderer {
                 }
                 float width = region.getRegionWidth() * mapScale;
                 float height = region.getRegionHeight() * mapScale;
-                float anchorX = animation.hasSourcePosition
-                        ? BattlefieldCityLayout.sourceX(mapBounds, animation.sourceX,
-                        animation.targetPlayerId)
-                        : BattlefieldCityLayout.x(mapBounds, animation.targetPlayerId,
-                        animation.cityIndex);
-                float anchorY = animation.hasSourcePosition
-                        ? BattlefieldCityLayout.sourceY(mapBounds, animation.sourceY)
-                        : BattlefieldCityLayout.y(mapBounds, animation.targetPlayerId,
-                        animation.cityIndex);
-                float x = anchorX + layer.tx * mapScale;
-                float top = anchorY - layer.ty * mapScale;
+                float localX = layer.tx;
+                float localY = layer.ty;
+                if (animation.isBattleRootImpact()) {
+                    localX += layer.a * assets.getShapeOriginX(layer.shapeId);
+                    localY += layer.d * assets.getShapeOriginY(layer.shapeId);
+                }
+                float x = anchorX + localX * mapScale;
+                float top = anchorY - localY * mapScale;
                 batch.draw(region, x, top - height, 0f, 0f, width, height,
                         layer.a, layer.d, 0f);
             }

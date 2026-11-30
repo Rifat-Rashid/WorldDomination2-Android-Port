@@ -1599,9 +1599,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             FlashAnimationTimeline impact = flashAnimationAssets.getTimeline(
                     "explosion_warhead_4");
             if (impact != null) {
-                FlashBattleRoutes.SatelliteStrike route = animation.getRoute();
-                battleAnimations.add(new BattleAnimationSequence(impact,
-                        route.targetPlayerId, route.targetCityIndex, 0, null));
+                battleAnimations.add(BattleAnimationSequence.satelliteImpact(impact, animation));
             }
         }
         SatelliteAudioPlayback.Owner voice = satelliteAudioOwners.get(animation);
