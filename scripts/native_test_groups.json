@@ -402,6 +402,14 @@
       "panelDragsStayIndependentAndNeverActivateRows"
     ],
     [
+      "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
+      "navigationTapRequiresTheRowPressedAtTouchDown"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
+      "equipmentTapRequiresTheStockControlPressedAtTouchDown"
+    ],
+    [
       "com.example.worlddomination.game.rendering.EconomyWarningsInstrumentedTest",
       "originalWarningsBlockAcceptanceAndRetainSelectionsAfterOk"
     ],

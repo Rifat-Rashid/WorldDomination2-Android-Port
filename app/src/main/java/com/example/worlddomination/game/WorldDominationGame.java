@@ -47,6 +47,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Align;
@@ -393,6 +394,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle preparedStrikeAdd = new Rectangle();
     private final Rectangle[] navRows = new Rectangle[ACTIONS.length];
     private final Rectangle[] equipmentRows = new Rectangle[EQUIPMENT_ROWS.length];
+    private final Rectangle pressedPanelBounds = new Rectangle();
     private final Rectangle[] equipmentCards = new Rectangle[EQUIPMENT_GROUP_STARTS.length];
     private final Rectangle productionAccept = new Rectangle();
     private final Rectangle productionCancel = new Rectangle();
@@ -518,6 +520,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private float messageLayoutWidth = -1f;
     private float showExitPromptSeconds;
     private int gestureArea;
+    private Rectangle pressedPanelRow;
     private int messageDragStartScroll = 1;
     private int cachedMessageCount = -1;
     private int cachedMessageTurn = -1;
@@ -4836,6 +4839,31 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return GESTURE_NONE;
     }
 
+    private static boolean isPanelGesture(int area) {
+        return area == GESTURE_NAV || area == GESTURE_EQUIPMENT;
+    }
+
+    private Rectangle panelRowAt(int area, float x, float y) {
+        boolean navigation = area == GESTURE_NAV;
+        Rectangle[] rows = navigation ? navRows : equipmentRows;
+        for (int i = 0; i < rows.length; i++) {
+            if ((navigation || !isEquipmentHeading(i)) && rows[i].contains(x, y)) {
+                return rows[i];
+            }
+        }
+        return null;
+    }
+
+    private boolean canActivateTap(Rectangle pressedRow, float x, float y) {
+        if (game == null) return true;
+        int releaseArea = pointArea(x, y);
+        if (!isPanelGesture(gestureArea)) return !isPanelGesture(releaseArea);
+        // The panel remembers its clipped target from touch down. Empty space
+        // owns the scroll gesture but cannot activate another control on release.
+        return pressedRow != null && releaseArea == gestureArea
+                && pressedPanelBounds.contains(x, y) && pressedRow == panelRowAt(releaseArea, x, y);
+    }
+
     private int portraitPlayerAt(float x, float y) {
         for (int slot = 0; slot < portraitCards.length; slot++) {
             if (portraitCards[slot].contains(x, y)) return slot + 1;
@@ -6517,6 +6545,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (pointerIndex != 0) {
             return false;
         }
+        pressedPanelRow = null;
         if (splashState.isVisible()) {
             unproject(screenX, screenY);
             splashPointerDown = true;
@@ -6547,6 +6576,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (relationshipChanged) Gdx.graphics.requestRendering();
         if (gestureArea == GESTURE_NAV) navigationScroll.beginGesture();
         else if (gestureArea == GESTURE_EQUIPMENT) equipmentScroll.beginGesture();
+        if (game != null && isPanelGesture(gestureArea)) {
+            Rectangle row = panelRowAt(gestureArea, pointer.x, pointer.y);
+            Rectangle clip = gestureArea == GESTURE_NAV ? navViewport : equipmentViewport;
+            if (row != null && Intersector.intersectRectangles(row, clip, pressedPanelBounds)) {
+                pressedPanelRow = row;
+            }
+        }
         if (gestureArea == GESTURE_MESSAGE) {
             messageDragStartScroll = messageHistoryScroll.getScroll();
         }
@@ -6567,6 +6603,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (pointerIndex != 0) {
             return false;
         }
+        Rectangle pressedRow = pressedPanelRow;
+        pressedPanelRow = null;
         if (splashPointerDown) {
             splashPointerDown = false;
             TitleMenuLayout.Action pressed = titlePressed;
@@ -6607,7 +6645,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             } else if (gestureArea == GESTURE_EQUIPMENT) {
                 equipmentScroll.endGesture(gestureVelocityY);
             }
-        } else if (!dragging && distance < TAP_SLOP) {
+        } else if (!dragging && distance < TAP_SLOP
+                && canActivateTap(pressedRow, pointer.x, pointer.y)) {
             activateAt(pointer.x, pointer.y);
         }
         gestureArea = GESTURE_NONE;
@@ -6628,6 +6667,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (pointerIndex == 0) {
             ignorePlaybackTouchUntilUp = false;
             gestureArea = GESTURE_NONE;
+            pressedPanelRow = null;
             productionGestureSlider = -1;
             productionGestureHandleOffsetX = 0f;
             dragging = false;
@@ -6753,6 +6793,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (localOpponentRuntime != null) localOpponentRuntime.setForeground(false);
         splashPointerDown = false;
         titlePressed = TitleMenuLayout.Action.NONE;
+        pressedPanelRow = null;
         productionGestureSlider = -1;
         populationPopupCity = -1;
         cancelIdleInputFrame();
