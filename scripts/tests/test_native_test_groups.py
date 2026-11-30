@@ -138,7 +138,7 @@ class NativeGroupTests(unittest.TestCase):
                                 (folder / name).write_bytes(PNG)
 
     def test_manifest_is_exact_closed_inventory_and_both_groups_make_beta(self):
-        self.assertEqual(129, len(self.manifest["requiredClasses"]))
+        self.assertEqual(130, len(self.manifest["requiredClasses"]))
         java_root = Path(__file__).resolve().parents[2] / "app/src/androidTest/java"
         test_declaration = re.compile(
             r"@Test\b(?:\s*\([^)]*\))?\s*(?:@\w+(?:\([^)]*\))?\s*)*"
@@ -391,7 +391,7 @@ class NativeGroupTests(unittest.TestCase):
     def test_downloaded_groups_require_exact_junit_sets_and_valid_png_headers(self):
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(129, sum(row["classes"] for row in result.values()))
+        self.assertEqual(130, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
         self.assertEqual(275, sum(row["requiredPngs"] for row in result.values()))

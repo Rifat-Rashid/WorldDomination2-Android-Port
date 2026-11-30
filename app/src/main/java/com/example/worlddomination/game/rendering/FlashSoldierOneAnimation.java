@@ -1,6 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
-import com.example.worlddomination.game.audio.InfantrySoundListener;
+import com.example.worlddomination.game.audio.UnitSoundListener;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
@@ -57,12 +57,12 @@ public final class FlashSoldierOneAnimation {
     private boolean boatFinished;
     private int pendingAudioCues;
     private ActorFrameListener actorFrameListener;
-    private InfantrySoundListener audioListener;
+    private UnitSoundListener audioListener;
     private boolean boatSoundAttached;
     private Runnable cityGunfireCallback;
     private Runnable cityImpactCallback;
 
-    public void setAudioListener(InfantrySoundListener listener) {
+    public void setAudioListener(UnitSoundListener listener) {
         audioListener = listener;
     }
 
@@ -280,12 +280,6 @@ public final class FlashSoldierOneAnimation {
         return audioListener != null && audioListener.isSoundEnabled();
     }
 
-    private void panSound(int actorIndex, double sourceX) {
-        // Unit.setStep reads the pre-move clip position and Sound clamps its pan.
-        long pan = Math.round((sourceX / 8d - 50d) * 2d);
-        audioListener.pan(actorIndex, Math.max(-100, Math.min(100, pan)) / 100f);
-    }
-
     private void tickBoat() {
         Actor boat = actors[BOAT_ACTOR];
         if (boatStopped) {
@@ -330,7 +324,7 @@ public final class FlashSoldierOneAnimation {
         float previousX = boat.sourceX;
         float previousY = boat.sourceY;
         int previousFrame = boat.sourceFrame;
-        if (boatSoundAttached && audioListener != null) panSound(BOAT_ACTOR, previousX);
+        if (boatSoundAttached && audioListener != null) audioListener.panAtSourceX(BOAT_ACTOR, previousX);
         if (!moveToward(boat, route.boatWaypoints, 7f, 2f, 2f, 15f, false)) {
             boatFinished = true;
             return;
@@ -469,7 +463,7 @@ public final class FlashSoldierOneAnimation {
                 if (shotCount < SOLDIER_SHOT_COUNT) {
                     // The first shot calls setStep before replacing the walking clip.
                     if (shotCount == 0 && soundAttached && audioListener != null)
-                        panSound(actorIndex, actor.sourceX);
+                        audioListener.panAtSourceX(actorIndex, actor.sourceX);
                     if (shotCount == 0 && invalidStep) {
                         direction = directionFrame(actor.sourceX - previousX, actor.sourceY - previousY);
                         invalidStep = false;
@@ -500,7 +494,7 @@ public final class FlashSoldierOneAnimation {
 
             FlashBattleRoutes.Point target = path.waypoints[waypointIndex];
             boolean reachedTarget = insideRange(target, range);
-            if (soundAttached && audioListener != null) panSound(actorIndex, actor.sourceX);
+            if (soundAttached && audioListener != null) audioListener.panAtSourceX(actorIndex, actor.sourceX);
             moveSoldierStep(target);
             float dx = actor.sourceX - previousX;
             float dy = actor.sourceY - previousY;

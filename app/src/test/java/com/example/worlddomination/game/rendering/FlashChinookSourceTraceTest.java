@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.audio.UnitSoundListener;
 
 import org.junit.Test;
 
@@ -50,11 +51,74 @@ public final class FlashChinookSourceTraceTest {
         verifySourceTrace(4, 1);
     }
 
-    private static void verifySourceTrace(int target, int city) throws Exception {
+    @Test public void legalChinookAndTankMatchEverySourceSoundCommand() throws Exception {
+        SourceInfantrySoundTrace sound = replayAudio(true);
+        sound.assertMatches("source-chinook-audio-callbacks.tsv");
+    }
+
+    @Test public void mutedChinookAndTankIssueNoSoundCommands() throws Exception {
+        replayAudio(false).assertSilent();
+    }
+
+    @Test public void enablingSoundLaterStartsOnlyTheNextSourceSoundActions() throws Exception {
+        // These three controls enable the original option before the indicated
+        // host tick. The transport constructor and earlier attempts stay silent.
+        assertEquals(List.of("269:0:TANK_CHOPPER:2", "289:1:TANK_DRIVE:6", "345:2:TANK_GUN:2"),
+                replayStartsAfterUnmute(234));
+        assertEquals(List.of("275:0:TANK_CHOPPER:2", "289:1:TANK_DRIVE:6", "345:2:TANK_GUN:2"),
+                replayStartsAfterUnmute(275));
+        assertEquals(List.of("371:2:TANK_GUN:2"), replayStartsAfterUnmute(360));
+    }
+
+    private static List<String> replayStartsAfterUnmute(int unmuteTick) throws Exception {
+        FlashChinookTankAnimation animation = legalAudioPlayback();
+        List<String> starts = new ArrayList<>();
+        int[] tick = {0};
+        animation.setAudioListener(new UnitSoundListener() {
+            @Override public boolean isSoundEnabled() { return tick[0] >= unmuteTick; }
+            @Override public void start(int actor, OriginalAudio.Cue cue, int plays) {
+                starts.add(tick[0] + ":" + actor + ":" + cue + ":" + plays);
+            }
+            @Override public void stop(int actor) {}
+            @Override public void stopLinkage(OriginalAudio.Cue cue) {}
+            @Override public void pan(int actor, float pan) {}
+            @Override public void volume(int actor, float volume) {}
+        });
+        for (tick[0] = 1; tick[0] <= 479; tick[0]++) stepLegalAudioPlayback(animation, tick[0]);
+        return starts;
+    }
+
+    private static SourceInfantrySoundTrace replayAudio(boolean enabled) throws Exception {
+        FlashChinookTankAnimation animation = legalAudioPlayback();
+        SourceInfantrySoundTrace sound = new SourceInfantrySoundTrace(enabled);
+        animation.setAudioListener(sound); // The constructor voice starts on host tick zero.
+        for (int tick = 1; tick <= 479; tick++) {
+            sound.atTick(tick);
+            stepLegalAudioPlayback(animation, tick);
+        }
+        assertTrue(animation.isFinished());
+        return sound;
+    }
+
+    private static FlashChinookTankAnimation legalAudioPlayback() throws Exception {
+        return new FlashChinookTankAnimation(FlashBattleRoutes.createSoldierThreeAttack(
+                0, 1, 2, 1, "green", battleAnchors()), 0);
+    }
+
+    private static void stepLegalAudioPlayback(FlashChinookTankAnimation animation, int tick) {
+        if (tick < 234) animation.presentWaitingFrame();
+        else animation.tick();
+    }
+
+    private static Map<String, FlashBattleRoutes.Point> battleAnchors() throws Exception {
         Path anchors = Paths.get("src/main/assets/original/runtime/battle_anchors.json");
         if (!Files.isRegularFile(anchors)) anchors = Paths.get("app").resolve(anchors);
-        Map<String, FlashBattleRoutes.Point> points = FlashBattleRoutes.parseAnchors(
+        return FlashBattleRoutes.parseAnchors(
                 new String(Files.readAllBytes(anchors), StandardCharsets.UTF_8));
+    }
+
+    private static void verifySourceTrace(int target, int city) throws Exception {
+        Map<String, FlashBattleRoutes.Point> points = battleAnchors();
         FlashChinookTankAnimation animation = new FlashChinookTankAnimation(
                 FlashBattleRoutes.createSoldierThreeAttack(0, target, city, 2, "green", points), 0);
         String resource = "/source/chinook-target" + target + "-city" + city + ".csv";

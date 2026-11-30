@@ -2,15 +2,17 @@ package com.example.worlddomination.game.audio;
 
 import java.util.Arrays;
 
-/** A transport and its three troops each retain their own source Sound object. */
-final class InfantryBattleAudioPlayback implements InfantrySoundListener {
+/** Each physical actor retains its own Sound within the private battle host. */
+final class UnitFormationAudio implements UnitSoundListener {
     private final OriginalAudio audio;
-    private final OriginalAudio.Cue[] cues = new OriginalAudio.Cue[4];
-    private final long[] handles = new long[4];
+    private final OriginalAudio.Cue[] cues;
+    private final long[] handles;
     private boolean closed;
 
-    InfantryBattleAudioPlayback(OriginalAudio audio) {
+    UnitFormationAudio(OriginalAudio audio, int actorCount) {
         this.audio = audio;
+        cues = new OriginalAudio.Cue[actorCount];
+        handles = new long[actorCount];
         Arrays.fill(handles, -1L);
     }
 
@@ -22,7 +24,7 @@ final class InfantryBattleAudioPlayback implements InfantrySoundListener {
         if (!isSoundEnabled()) return;
         stop(actor);
         cues[actor] = cue;
-        handles[actor] = audio.startInfantryVoice(cue, plays);
+        handles[actor] = audio.startUnitVoice(cue, plays);
     }
 
     @Override public void stop(int actor) {
@@ -31,12 +33,22 @@ final class InfantryBattleAudioPlayback implements InfantrySoundListener {
         cues[actor] = null;
     }
 
+    @Override public void stopLinkage(OriginalAudio.Cue cue) {
+        if (!closed) audio.stopUnitLinkage(cue);
+    }
+
+    void stopMatchingVoices(OriginalAudio.Cue cue) {
+        for (int actor = 0; actor < cues.length; actor++) {
+            if (cues[actor] == cue) stop(actor);
+        }
+    }
+
     @Override public void pan(int actor, float pan) {
         if (handles[actor] >= 0L) audio.setInstancePan(cues[actor], handles[actor], pan);
     }
 
     @Override public void volume(int actor, float volume) {
-        if (handles[actor] >= 0L) audio.setInfantryVolume(cues[actor], handles[actor], volume);
+        if (handles[actor] >= 0L) audio.setUnitVolume(cues[actor], handles[actor], volume);
     }
 
     void close() {

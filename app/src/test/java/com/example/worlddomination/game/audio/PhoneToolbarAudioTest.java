@@ -99,8 +99,8 @@ public final class PhoneToolbarAudioTest {
 
     @Test public void infantryOwnersKeepSeparateHandlesAndRestoreCurrentFadeAfterMute() throws Exception {
         Fixture f = new Fixture();
-        InfantrySoundListener first = f.audio.createInfantryAudio();
-        InfantrySoundListener second = f.audio.createInfantryAudio();
+        UnitSoundListener first = f.audio.createUnitAudio(4);
+        UnitSoundListener second = f.audio.createUnitAudio(4);
         first.start(0, OriginalAudio.Cue.SEAL_CHOPPER, 999);
         second.start(0, OriginalAudio.Cue.SEAL_CHOPPER, 2);
         assertEquals(2, f.sound.finitePlays);
@@ -116,12 +116,33 @@ public final class PhoneToolbarAudioTest {
         f.sound.assertVoice(2L, -.5f, 0f);
         f.audio.toggleOutputMuted();
         f.sound.assertVoice(2L, -.5f, .98f);
-        f.audio.finishInfantryAudio();
-        f.audio.finishInfantryAudio();
+        f.audio.finishUnitAudio();
+        f.audio.finishUnitAudio();
         second.start(0, OriginalAudio.Cue.SEAL_CHOPPER, 2);
         assertEquals(2, f.sound.starts);
         assertEquals(2, f.sound.stops);
         assertTrue(f.sound.voices.isEmpty());
+    }
+
+    @Test public void namedTankStopCrossesFormationsAndPreservesTheTurretVoice() throws Exception {
+        Fixture f = new Fixture();
+        UnitSoundListener first = f.audio.createUnitAudio(3);
+        UnitSoundListener second = f.audio.createUnitAudio(3);
+        first.start(1, OriginalAudio.Cue.TANK_DRIVE, 6);
+        second.start(1, OriginalAudio.Cue.TANK_DRIVE, 6);
+        second.start(2, OriginalAudio.Cue.TANK_GUN, 2);
+        first.stopLinkage(OriginalAudio.Cue.TANK_DRIVE);
+        assertEquals(2, f.sound.stops);
+        assertEquals(1, f.sound.voices.size());
+        f.sound.assertVoice(3, 0f, 1f);
+        second.start(1, OriginalAudio.Cue.TANK_DRIVE, 6);
+        first.stopLinkage(OriginalAudio.Cue.TANK_DRIVE);
+        assertFalse(f.sound.voices.containsKey(4L));
+        f.audio.finishUnitAudio();
+        UnitSoundListener nextBattle = f.audio.createUnitAudio(3);
+        nextBattle.start(1, OriginalAudio.Cue.TANK_DRIVE, 6);
+        first.stopLinkage(OriginalAudio.Cue.TANK_DRIVE);
+        f.sound.assertVoice(5, 0f, 1f);
     }
 
     @Test public void musicOptionAndLifecycleKeepOutputMuteAndSoundOptionIndependent() throws Exception {
@@ -251,6 +272,8 @@ public final class PhoneToolbarAudioTest {
                     (Map<OriginalAudio.Cue, Sound>) field(audio, "sounds");
             sounds.put(OriginalAudio.Cue.WARROCKET, sound);
             sounds.put(OriginalAudio.Cue.SEAL_CHOPPER, sound);
+            sounds.put(OriginalAudio.Cue.TANK_DRIVE, sound);
+            sounds.put(OriginalAudio.Cue.TANK_GUN, sound);
             sounds.put(OriginalAudio.Cue.GAME_AMBIENT, sound);
             sounds.put(OriginalAudio.Cue.RESOURCES_AMBIENT, sound);
             Field f = OriginalAudio.class.getDeclaredField("theme");
