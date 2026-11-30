@@ -3770,7 +3770,10 @@ public final class GameState {
             tickCeasefires();
         }
         refreshMatchStatus();
-        appendTurnSummaryMessages(humanSurvivedBattle ? newlyInvented : Collections.emptyMap());
+        // Presenter.updatePlayerVars_1 skips the later summaries on human defeat.
+        if (humanSurvivedBattle) {
+            appendTurnSummaryMessages(newlyInvented);
+        }
         for (PlayerState player : players) {
             // Presenter.updatePlayerVars_4 clears this comparison value after
             // all turn results have been applied. Keep the attacker itself.
@@ -5318,7 +5321,6 @@ public final class GameState {
         if (!getHuman().alive) {
             matchStatus = MatchStatus.DEFEAT;
             captureFinalScore();
-            addMessage(getHuman(), "Your nation has been defeated.");
             return;
         }
         for (int playerId = 1; playerId < players.length; playerId++) {
@@ -5328,12 +5330,13 @@ public final class GameState {
         }
         matchStatus = MatchStatus.VICTORY;
         captureFinalScore();
-        addMessage(getHuman(), "Victory. All rival nations have fallen.");
     }
 
     /** Matches Model.killPlayer cleanup without changing prior victims' flag credit. */
     private void eliminatePlayer(PlayerState eliminated) {
-        addMessage(eliminated, "Nation " + eliminated.id + " has been eliminated.");
+        // Player.kill discards this nation's early battle reports. If the
+        // human survived, updatePlayerVars_4 can still append fresh summaries.
+        eliminated.shortMessages.clear();
         for (CityState city : eliminated.cities) {
             city.setPopulationMillions(0);
             city.bioloaded = false;

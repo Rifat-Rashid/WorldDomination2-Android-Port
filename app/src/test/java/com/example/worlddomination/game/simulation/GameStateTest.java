@@ -2507,8 +2507,7 @@ public final class GameStateTest {
         for (CityState city : opponent.getCities()) {
             assertEquals(0, city.populationMillions);
         }
-        assertTrue(state.getMessages(1).contains("Nation 1 has been eliminated."));
-        assertFalse(state.getMessages().contains("Nation 1 has been eliminated."));
+        assertTrue(state.getMessages(1).isEmpty());
     }
 
     @Test
