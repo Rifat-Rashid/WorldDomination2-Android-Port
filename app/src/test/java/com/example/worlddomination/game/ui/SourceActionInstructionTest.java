@@ -91,7 +91,7 @@ public final class SourceActionInstructionTest {
         assertEquals(SourceActionInstruction.CEASEFIRE, instruction.getText());
     }
 
-    @Test public void welcomeYieldsTheFooterToBattleHistoryAndKeepsItsDeadline() {
+    @Test public void welcomeYieldsTheFooterToSettledHistoryAndKeepsItsDeadline() {
         assertFalse(instruction.showsInPortraitStrip(false, true));
         instruction.resetWelcome();
         assertFalse(instruction.showsInPortraitStrip(false, false));
