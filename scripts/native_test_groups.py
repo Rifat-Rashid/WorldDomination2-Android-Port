@@ -193,7 +193,7 @@ MESSAGE_WHOLE_LINES_EVIDENCE = {
     f"source-message-whole-lines-{size}-{variant}.png"
     for size in ("800x600", "1194x552")
     for variant in ("actual", "expected", "unrestricted")
-}
+} | {"source-research-result-footer.png"}
 
 MASS_MEDIA_FIELDS = "com.example.worlddomination.game.rendering.MassMediaValueLayoutInstrumentedTest"
 MASS_MEDIA_FIELDS_EVIDENCE = {

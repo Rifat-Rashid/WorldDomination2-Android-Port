@@ -3551,6 +3551,7 @@ public final class GameState {
         TurnPopulationChanges populationChanges = new TurnPopulationChanges();
         List<PlayerMessage> spyResultMessages = new ArrayList<>();
         List<SpyOutcome> spyOutcomes = new ArrayList<>();
+        Map<Integer, Set<String>> newlyInvented = new LinkedHashMap<>();
         for (ActionOrder order : turnOrders) {
             if (order.action == Action.DEFENSE) {
                 resolveDefense(order, resolvedDefenses);
@@ -3590,7 +3591,7 @@ public final class GameState {
         // Battle.createBattleScriptVars replays spy results in reverse order.
         // Build every theft first; only then clamp transfers to live balances.
         for (int index = spyOutcomes.size() - 1; index >= 0; index--) {
-            applySpyOutcome(spyOutcomes.get(index), spyResultMessages);
+            applySpyOutcome(spyOutcomes.get(index), spyResultMessages, newlyInvented);
         }
         // Battle.createBattleScriptVars builds its result list in action order,
         // then replays that list backwards. Its score/event order is therefore
@@ -3694,7 +3695,7 @@ public final class GameState {
                     PlayerState defender = playerById(order.targetPlayerId);
                     applyPropagandaHostilityEffects(actor, defender);
                 } else if (order.action == Action.RESEARCH) {
-                    resolveResearch(order, settledResearch);
+                    resolveResearch(order, settledResearch, newlyInvented);
                 } else if (order.action == Action.DIPLOMACY) {
                     resolveDiplomacy(order);
                 }
@@ -3758,7 +3759,7 @@ public final class GameState {
             tickCeasefires();
         }
         refreshMatchStatus();
-        appendTurnSummaryMessages();
+        appendTurnSummaryMessages(humanSurvivedBattle ? newlyInvented : Collections.emptyMap());
         for (PlayerState player : players) {
             // Presenter.updatePlayerVars_4 clears this comparison value after
             // all turn results have been applied. Keep the attacker itself.
@@ -3804,8 +3805,21 @@ public final class GameState {
     }
 
     /** Adds the per-player economy and battle summaries built by Presenter.updatePlayerVars_4. */
-    private void appendTurnSummaryMessages() {
+    private void appendTurnSummaryMessages(Map<Integer, Set<String>> newlyInvented) {
+        List<TechnologyCatalog.Definition> catalog = TechnologyCatalog.all();
         for (PlayerState player : players) {
+            Set<String> inventions = newlyInvented.get(player.id);
+            if (inventions != null) {
+                // TechTree.shortMSG scans the original technology array in descending key order.
+                List<String> labels = new ArrayList<>(inventions.size());
+                for (int index = catalog.size() - 1; index >= 0; index--) {
+                    TechnologyCatalog.Definition technology = catalog.get(index);
+                    if (inventions.contains(technology.name)) {
+                        labels.add(technology.prettyName);
+                    }
+                }
+                addMessage(player, "Technologies invented: " + String.join(", ", labels));
+            }
             if (player.turnBattleCasualties > 0) {
                 addMessage(player, "You LOST " + player.turnBattleCasualties
                         + ".000.000 citizens in battle.");
@@ -4161,9 +4175,9 @@ public final class GameState {
         addToHighscore(player, 6, gain);
     }
 
-    private void resolveResearch(ActionOrder order, Set<String> settledResearch) {
+    private void resolveResearch(ActionOrder order, Set<String> settledResearch,
+                                 Map<Integer, Set<String>> newlyInvented) {
         PlayerState researcher = playerById(order.playerId);
-        List<String> invented = new ArrayList<>();
         for (String technologyName : order.technologies) {
             TechnologyCatalog.Definition technology = TechnologyCatalog.byName(technologyName);
             if (technology == null) {
@@ -4182,7 +4196,10 @@ public final class GameState {
                     && !researcher.hasTechnology(technology.prerequisite))) {
                 continue;
             }
-            researcher.inventedTechnologies.add(technology.name);
+            if (researcher.inventedTechnologies.add(technology.name)) {
+                newlyInvented.computeIfAbsent(researcher.id, id -> new LinkedHashSet<>())
+                        .add(technology.name);
+            }
             if (researcher.id == 0) {
                 invalidateResearchChoices();
             }
@@ -4192,13 +4209,6 @@ public final class GameState {
             }
             researcher.moneyMillions -= technology.costMillions;
             settledResearch.add(technology.name);
-            invented.add(technology.name.toUpperCase(java.util.Locale.US));
-        }
-        if (invented.isEmpty()) {
-            addMessage(researcher, "Nation " + researcher.id + " could not complete research.");
-        } else {
-            addMessage(researcher, "Nation " + researcher.id + " invented technologies: "
-                    + String.join(", ", invented) + ".");
         }
     }
 
@@ -4997,7 +5007,8 @@ public final class GameState {
         outcomes.add(new SpyOutcome(attacker, defender, moneyAmount, stolenWeapons));
     }
 
-    private void applySpyOutcome(SpyOutcome outcome, List<PlayerMessage> resultMessages) {
+    private void applySpyOutcome(SpyOutcome outcome, List<PlayerMessage> resultMessages,
+                                 Map<Integer, Set<String>> newlyInvented) {
         PlayerState attacker = outcome.attacker;
         PlayerState defender = outcome.defender;
         int stolenMoney = (int) Math.min(defender.moneyMillions, outcome.money);
@@ -5017,7 +5028,11 @@ public final class GameState {
                 defenderDetails.add("STOLEN: " + prettyName);
             } else {
                 matchingWeapon.active = true;
-                attacker.inventedTechnologies.add(targetWeapon.definition.technology);
+                String technology = targetWeapon.definition.technology;
+                if (attacker.inventedTechnologies.add(technology)) {
+                    newlyInvented.computeIfAbsent(attacker.id, id -> new LinkedHashSet<>())
+                            .add(technology);
+                }
                 if (attacker.id == 0) {
                     invalidateResearchChoices();
                 }

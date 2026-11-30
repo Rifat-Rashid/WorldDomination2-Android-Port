@@ -23,7 +23,9 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.MessageHistoryScrollState;
+import com.example.worlddomination.game.ui.SourceActionInstruction;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -48,6 +50,46 @@ public final class MessageWholeLineInstrumentedTest {
             "The penultimate message remains available",
             "Last line can be reached by scrolling"
     };
+
+    @Test public void researchAndIncomeAppearInTheOriginalFooterOrder() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(191L);
+            setup.setDifficulty(2);
+            for (int leader : new int[]{5, 4, 3, 2}) assertTrue(setup.toggleOpponent(leader));
+            GameState game = new GameState(setup);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            game.selectAction(GameState.Action.RESEARCH);
+            assertTrue(game.selectResearchTechnology("plane2"));
+            assertTrue(game.selectResearchTechnology("warhead2"));
+            assertTrue(game.acceptSelectedAction());
+            game.selectAction(GameState.Action.RESOURCES);
+            assertTrue(game.acceptSelectedAction());
+
+            Method step = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
+            step.setAccessible(true);
+            ConfirmTurnAnimation hatch = (ConfirmTurnAnimation) field(app, "confirmTurnAnimation");
+            for (int tick = 0; tick < 70 && hatch.getFrame() != ConfirmTurnAnimation.OPEN_FRAME; tick++) {
+                step.invoke(app, 1f / 24f);
+            }
+            assertEquals(ConfirmTurnAnimation.OPEN_FRAME, hatch.getFrame());
+            SettingsSaveLoadInstrumentedTest.tap(app, (Rectangle) field(app, "confirmButton"));
+            for (int tick = 0; tick < 70 && game.getTurn() == 0; tick++) {
+                step.invoke(app, 1f / 24f);
+            }
+
+            assertEquals(1, game.getTurn());
+            SourceActionInstruction instruction = (SourceActionInstruction) field(app, "sourceActionInstruction");
+            int remaining = instruction.getTicksRemaining();
+            for (int tick = 0; tick < remaining; tick++) {
+                step.invoke(app, 1f / 24f);
+            }
+            assertNull("The footer is visible after the welcome timer", instruction.getText());
+            SourceBattleCleanupInstrumentedTest.capture(app, "source-research-result-footer.png");
+            String history = (String) field(app, "cachedMessageText");
+            assertTrue(history, history.startsWith("Technologies invented: BOMBER, WARHEAD (25 MEG)\n"
+                    + "You GAINED $ 31.000.000 from resources"));
+        });
+    }
 
     @Test public void completeRowsMatchIndependentVisibleTextAtBothSizes() throws Exception {
         runInWorld(app -> {
