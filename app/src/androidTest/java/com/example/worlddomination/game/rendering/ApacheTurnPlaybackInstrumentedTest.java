@@ -3,8 +3,10 @@ package com.example.worlddomination.game.rendering;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.ReferenceRandom;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
@@ -25,7 +27,7 @@ public final class ApacheTurnPlaybackInstrumentedTest {
             throws Exception {
         Observation[][] source = readSource();
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
-            GameState game = prepareThirdTurn();
+            GameState game = prepareThirdTurn(0);
             field(WorldDominationGame.class, "game").set(app, game);
             ((BattlefieldCityRenderer) field(WorldDominationGame.class,
                     "cityRenderer").get(app)).reset(game);
@@ -96,7 +98,96 @@ public final class ApacheTurnPlaybackInstrumentedTest {
         });
     }
 
-    private static GameState prepareThirdTurn() {
+    @Test public void marinesApplyCityDamageOnTheirOwnStopVisits() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app ->
+                SourceBiologicalPlaybackInstrumentedTest.withSourceSound(app, ignored -> {
+            GameState game = prepareThirdTurn(2);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            invoke(app, "confirmTurnAndPreparePlayback");
+            assertEquals(3, game.getTurn());
+            assertTrue("The resolved soldier2 attack costs the city eight million citizens",
+                    game.getLastTurnCombatEvents().stream().anyMatch(event ->
+                            event.type == GameState.CombatEventType.DIRECT_ATTACK
+                            && event.attackerPlayerId == 0 && event.defenderPlayerId == 1
+                            && event.cityIndex == 2 && "soldier2".equals(event.weaponName)
+                            && event.casualtiesMillions == 8));
+
+            CityState canonical = game.getPlayerState(1).getCity(2);
+            assertEquals(39, canonical.populationMillions);
+            assertEquals(3, canonical.getArtworkFrame());
+            assertEquals(47, game.getBattlePresentationCity(1, 2).populationMillions);
+            double nextCanonicalRandom = game.createPresentationRandomCopy().nextDouble();
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer)
+                    field(WorldDominationGame.class, "cityRenderer").get(app);
+            Field impacts = field(BattlefieldCityRenderer.class, "sourceImpacts");
+            SourceCityImpactState[] isolatedCities = (SourceCityImpactState[]) impacts.get(cities);
+            ReferenceRandom privateRandom = (ReferenceRandom)
+                    field(WorldDominationGame.class, "battlePresentationRandom").get(app);
+            TurnPlaybackSequence playback = (TurnPlaybackSequence)
+                    field(WorldDominationGame.class, "turnPlaybackSequence").get(app);
+            @SuppressWarnings("unchecked")
+            List<FlashApacheMarineAnimation> groups = (List<FlashApacheMarineAnimation>)
+                    field(WorldDominationGame.class, "apacheMarineAnimations").get(app);
+            assertEquals(1, groups.size());
+            FlashApacheMarineAnimation animation = groups.get(0);
+
+            // Source SetupMenu trace of seed-0 turn 3, with city7 selected for the attack.
+            int address = 7;
+            int[] stopTicks = {376, 403, 410};
+            for (int tick = 0; tick < LAST_TICK; tick++) {
+                if (tick > 0) advance(app);
+                String at = "city7 at tick " + tick;
+                double casualties = tick < 376 ? 0d : tick < 403 ? 2.6666666666666665d
+                        : tick < 410 ? 5.333333333333333d : 8d;
+                SourceCityImpactState impact = isolatedCities[address];
+                if (tick >= 376) assertNotNull(at + " source city callback state", impact);
+                assertEquals(at + " accumulated casualties", casualties,
+                        impact == null ? 0d : impact.getCumulativeCasualties(), 0d);
+                if (impact != null) assertEquals(at + " private population", 47, impact.getPrivatePopulation());
+                assertEquals(at + " source artwork", tick < 384 ? 4 : 3, cities.getSourceCityFrame(address));
+                assertEquals(at + " dust depth", tick >= 376 && tick < 384 ? 30 : -1,
+                        cities.getCityDustDepth(address));
+                for (int index = 0; index < stopTicks.length; index++) {
+                    if (tick != stopTicks[index] - 1 && tick != stopTicks[index]) continue;
+                    assertEquals(at + " marine " + index + " stopped", tick == stopTicks[index],
+                            animation.isMarineStopped(index));
+                    assertFalse(at + " marine " + index + " still active", animation.isMarineRemoved(index));
+                }
+
+                if (tick == 375) {
+                    assertEquals(at + " no fade before the first marine stops", 100, cities.getSourceCityAlpha(address));
+                    assertEquals(at + " no dust random draw", 0.48861880442715255,
+                            privateRandom.copy().nextDouble(), 0d);
+                }
+                if (tick == 376) {
+                    assertEquals(at + " first marine starts the fade", 85, cities.getSourceCityAlpha(address));
+                    assertEquals(at + " dust name", 53975, cities.getCityDustName(address));
+                    assertEquals(at + " first dust frame", 0, cities.getCityDustFrame(address));
+                    SourceBattleCleanupInstrumentedTest.capture(app, "source-apache-city7-t376-impact.png");
+                }
+                if (tick == 384) assertEquals(at + " raw seek alpha", -5, cities.getSourceCityAlpha(address));
+                if (tick == 391) {
+                    assertEquals(at + " restored alpha", 100, cities.getSourceCityAlpha(address));
+                    SourceBattleCleanupInstrumentedTest.capture(app, "source-apache-city7-t391-resized.png");
+                }
+                if (tick == 376 || tick == 403 || tick == 410) {
+                    assertEquals(at + " private RNG after the only dust draw", 0.5848887019932744,
+                            privateRandom.copy().nextDouble(), 0d);
+                }
+            }
+            assertEquals(TurnPlaybackSequence.Phase.CLEANUP_HANDOFF, playback.getPhase());
+            advance(app);
+            assertEquals("Source handoff at tick 525", TurnPlaybackSequence.Phase.IDLE, playback.getPhase());
+            assertFalse(cities.isBattleActive());
+            assertNull(((SourceCityImpactState[]) impacts.get(cities))[address]);
+            assertEquals(3, cities.getSourceCityFrame(address));
+            assertEquals(39, canonical.populationMillions);
+            assertEquals("Marine callbacks leave canonical RNG unchanged", nextCanonicalRandom,
+                    game.createPresentationRandomCopy().nextDouble(), 0d);
+        }));
+    }
+
+    private static GameState prepareThirdTurn(int city) {
         GameSetup setup = new GameSetup(0L);
         setup.setDifficulty(1);
         assertTrue(setup.toggleOpponent(0));
@@ -113,7 +204,7 @@ public final class ApacheTurnPlaybackInstrumentedTest {
         resources(game);
         game.confirmTurn();
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "soldier2"));
+        assertTrue(game.configureAttack(1, city, "soldier2"));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         assertEquals(2, game.getQueuedActionCount());
