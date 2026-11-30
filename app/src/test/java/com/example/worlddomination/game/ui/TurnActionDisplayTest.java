@@ -87,6 +87,8 @@ public final class TurnActionDisplayTest {
         }
         assertFalse(display.isAnimating());
         display.hide();
+        assertNull(display.getAction());
+        assertFalse(display.includesPlayer(0));
         for (int step = 3; step >= 0; step--) {
             display.tick();
             assertEquals(step * 0.2f, display.getAlpha(), 0.0001f);

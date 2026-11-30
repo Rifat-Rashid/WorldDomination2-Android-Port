@@ -29,6 +29,7 @@ import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
+import com.example.worlddomination.game.ui.TurnActionDisplay;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -295,8 +296,17 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                     field(WorldDominationGame.class, "turnPlaybackSequence").get(app);
             assertTick(0, ticks[0], units[0], clouds[0], smoke[0], roles[0],
                     game, cities, binding, core, privateRandom, playback);
+            TurnActionDisplay caption = (TurnActionDisplay)
+                    field(WorldDominationGame.class, "turnActionDisplay").get(app);
             for (int tick = 1; tick <= LAST_TICK; tick++) {
                 advance(app);
+                if (tick == 39) {
+                    assertEquals(GameState.Action.RESOURCES, caption.getAction());
+                    assertEquals("The interval fires after the host's fade tick", 0f, caption.getAlpha(), 0f);
+                }
+                if (tick == 40) assertEquals(0.2f, caption.getAlpha(), 0f);
+                if (tick == 234) assertEquals(GameState.Action.DIPLOMACY, caption.getAction());
+                if (tick == 235) assertNull("The first moving Unit clears the caption", caption.getAction());
                 if (tick == 466) assertRocketInFrontOfHull(app, binding);
                 assertTick(tick, ticks[tick], units[tick], clouds[tick], smoke[tick],
                         roles[tick], game, cities, binding, core, privateRandom, playback);

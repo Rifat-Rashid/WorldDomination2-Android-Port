@@ -22,6 +22,7 @@ import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
+import com.example.worlddomination.game.ui.TurnActionDisplay;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -275,8 +276,28 @@ public final class SourceActionInstructionsInstrumentedTest {
                 for (int tick = 0; tick < 40 && game.getTurn() == 0; tick++) advance(app, 1);
                 assertEquals(1, game.getTurn());
                 BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+                SourceActionInstruction instruction =
+                        (SourceActionInstruction) field("sourceActionInstruction").get(app);
+                if (!constrained) {
+                    advance(app, 230);
+                    assertTrue(cities.isBattleActive());
+                    assertEquals("The canonical handset keeps its instruction during private playback",
+                            SourceActionInstruction.SELECT_CITY, instruction.getText());
+                    TurnActionDisplay display = (TurnActionDisplay) field("turnActionDisplay").get(app);
+                    assertEquals("The source keeps the last economic announcement until handoff",
+                            GameState.Action.PROPAGANDA, display.getAction());
+                    assertEquals(0.8f, display.getAlpha(), 0f);
+                    capture(app, "source-propaganda-private-instruction.png");
+                }
                 for (int tick = 0; tick < 1500 && cities.isBattleActive(); tick++) advance(app, 1);
                 assertFalse("Battle must hand off to its settled report", cities.isBattleActive());
+
+                if (!constrained) {
+                    assertEquals("The handoff frame still shows the source instruction",
+                            SourceActionInstruction.SELECT_CITY, instruction.getText());
+                    advance(app, 1);
+                    assertNull("The first canonical tick dispatches the overdue timer", instruction.getText());
+                }
 
                 GameState.PropagandaEvent mission = game.getLastTurnPropagandaEvents().stream()
                         .filter(event -> event.attackerPlayerId == 0).findFirst().orElseThrow();
