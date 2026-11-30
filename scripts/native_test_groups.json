@@ -667,6 +667,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+      "legalSubmarinePreparationPaintsTheOwnHullAndCleansItsSourceSplash"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
       "legalSubmarineBattleMatchesSourceThroughCanonicalHandoff"
     ],
     [

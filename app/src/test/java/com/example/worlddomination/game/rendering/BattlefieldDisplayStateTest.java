@@ -110,11 +110,52 @@ public final class BattlefieldDisplayStateTest {
                 assertEquals("sub_" + item.index + "_2", layer.name);
                 sites++;
             } else {
-                assertEquals(BattlefieldDisplayState.Kind.AUTHORED, item.kind);
+                assertEquals(BattlefieldDisplayState.Kind.SUBMARINE_PREPARATION_SITE, item.kind);
+                assertEquals("sub_" + item.index + "_1", layer.name);
+                assertSame(layer, item.owner);
             }
         }
         assertEquals(5, sites);
         assertEquals("sub_1_2", state.clips().atDepth(261).getValue().name);
+    }
+
+    @Test public void preparedHullVisitsItsOwnDepthAndAdvancesEachSourceChild()
+            throws Exception {
+        BattlefieldDisplayState state = new BattlefieldDisplayState();
+        FlashAnimationTimeline.Frame authored = battleFrame();
+        state.reset(authored, game(4), true);
+        int nextDepth = state.nextDepth();
+        for (int player = 0; player < 5; player++) {
+            FlashAnimationTimeline.Layer own = named(authored, "sub_" + player + "_1");
+            FlashAnimationTimeline.Layer target = named(authored, "sub_" + player + "_2");
+            SourceSubmarinePreparation hull = state.bindSubmarinePreparation(player, 5);
+            assertSame(hull, state.clips().atDepth(own.depth).getValue().owner);
+            assertNull(state.clips().atDepth(target.depth).getValue().owner);
+            assertEquals("No new occupied depth", nextDepth, state.nextDepth());
+            assertEquals(player, hull.getPlayerId());
+            assertSame(own, hull.getSite());
+            assertEquals(0, hull.getBodyFrameIndex());
+            assertNull("Parked frame still shows its authored tint", hull.getTint());
+            assertSame("A second record shares the same physical slot",
+                    hull, state.bindSubmarinePreparation(player, 5));
+            hull.play();
+            for (int frame = 1; frame <= 65; frame++) {
+                if (frame == 3) hull.play();
+                assertEquals(frame, hull.getBodyFrameIndex());
+                assertEquals(frame % 65, hull.getTintFrameIndex());
+                assertEquals(.75f, hull.getTint().alphaMultiplier, 0f);
+                hull.advanceTimelines();
+            }
+            assertEquals(0, hull.getBodyFrameIndex());
+            assertEquals(0, hull.getTintFrameIndex());
+            assertTrue(hull.isStarted());
+            assertEquals(1f, hull.getTint().greenAdd, 0f);
+            hull.play();
+            assertEquals(1, hull.getBodyFrameIndex());
+        }
+        assertEquals("sub_0_1", state.clips().atDepth(269).getValue().name);
+        state.reset(authored, game(4), false);
+        assertSame(named(authored, "sub_0_1"), state.clips().atDepth(269).getValue().owner);
     }
 
     @Test public void inactiveAuthoredSlotsStayAtTheirOriginalDepths() throws Exception {

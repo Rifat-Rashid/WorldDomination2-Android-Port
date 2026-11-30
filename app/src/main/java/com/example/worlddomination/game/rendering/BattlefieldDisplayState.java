@@ -10,7 +10,7 @@ import java.util.Objects;
 /** The battle root's direct children, including authored and dynamically attached clips. */
 public final class BattlefieldDisplayState {
     public enum Kind {
-        AUTHORED, CITY, CITY_MARKER, FLAG, SUBMARINE_LAUNCH_SITE, ACTION_BUILDING,
+        AUTHORED, CITY, CITY_MARKER, FLAG, SUBMARINE_LAUNCH_SITE, SUBMARINE_PREPARATION_SITE, ACTION_BUILDING,
         UNIT_BODY, UNIT_SHADOW, UNIT_TINT, UNIT_DOT, EFFECT
     }
 
@@ -67,6 +67,11 @@ public final class BattlefieldDisplayState {
             int player = namedPlayer(name, "flag", "");
             if (player >= 0) {
                 flags[player] = attach(Kind.FLAG, player, name, null, layer.depth);
+                continue;
+            }
+            int preparationIsland = namedPlayer(name, "sub_", "_1");
+            if (preparationIsland >= 0) {
+                attach(Kind.SUBMARINE_PREPARATION_SITE, preparationIsland, name, layer, layer.depth);
                 continue;
             }
             int launchIsland = namedPlayer(name, "sub_", "_2");
@@ -129,6 +134,23 @@ public final class BattlefieldDisplayState {
             SourceDisplayList.Entry<Item> entry = actionBuildings[index];
             if (entry != null && entry.isAttached()) entry.getValue().owner = animation;
         }
+    }
+
+    /** Bind a preparation record without attaching a Unit or changing occupied depth. */
+    public SourceSubmarinePreparation bindSubmarinePreparation(int playerId, int playerColor) {
+        for (int i = 0; i < clips.size(); i++) {
+            Item item = clips.entryAt(i).getValue();
+            if (item.kind == Kind.SUBMARINE_PREPARATION_SITE && item.index == playerId) {
+                if (item.owner instanceof SourceSubmarinePreparation) {
+                    return (SourceSubmarinePreparation) item.owner;
+                }
+                SourceSubmarinePreparation preparation = new SourceSubmarinePreparation(
+                        (FlashAnimationTimeline.Layer) item.owner, playerId, playerColor);
+                item.owner = preparation;
+                return preparation;
+            }
+        }
+        throw new IllegalStateException("Missing source submarine preparation slot for " + playerId);
     }
 
     public SourceDisplayList.Entry<Item> city(int address) {

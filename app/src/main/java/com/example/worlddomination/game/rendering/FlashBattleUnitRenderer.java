@@ -1072,6 +1072,57 @@ public final class FlashBattleUnitRenderer {
         }
     }
 
+    /** Paint the preparation hull at its authored root depth and child transforms. */
+    public void drawSubmarinePreparation(SpriteBatch batch, Rectangle bounds,
+                                         SourceSubmarinePreparation preparation) {
+        FlashAnimationTimeline.Layer site = preparation.getSite();
+        FlashAnimationTimeline timeline = assets.getTimeline("submarine");
+        if (timeline == null) return;
+        ShaderProgram oldShader = batch.getShader();
+        float oldColor = batch.getPackedColor();
+        try {
+            deploymentTransformScratch[0].setIdentity();
+            deploymentTransformScratch[1].setProduct(deploymentTransformScratch[0],
+                    site.a, site.b, site.c, site.d, 0, 0);
+            deploymentColorScratch[0].identity();
+            deploymentColorScratch[1].setProduct(deploymentColorScratch[0], site.colorTransform);
+            drawSubmarinePreparationFrame(batch, bounds, preparation, timeline.getFrame(0), 1);
+        } finally {
+            batch.setShader(oldShader);
+            batch.setPackedColor(oldColor);
+        }
+    }
+
+    private void drawSubmarinePreparationFrame(SpriteBatch batch, Rectangle bounds,
+                                               SourceSubmarinePreparation preparation,
+                                               FlashAnimationTimeline.Frame frame, int depth) {
+        if (frame == null || depth >= MAX_DEPLOYMENT_CLIP_DEPTH) return;
+        FlashAnimationTimeline.Layer site = preparation.getSite();
+        FlashAffineTransform parent = deploymentTransformScratch[depth];
+        FlashAffineTransform transform = deploymentTransformScratch[depth + 1];
+        FlashColorTransform.Composition parentColor = deploymentColorScratch[depth];
+        FlashColorTransform.Composition color = deploymentColorScratch[depth + 1];
+        for (FlashAnimationTimeline.Layer layer : frame.layers) {
+            boolean tint = depth == 1 && "tintMC".equals(layer.name);
+            FlashColorTransform override = tint ? preparation.getTint() : null;
+            transform.setProduct(parent, layer.a, layer.b, layer.c, layer.d, layer.tx, layer.ty);
+            color.setProduct(parentColor, override == null ? layer.colorTransform : override);
+            TextureRegion region = assets.getShape(layer.shapeId);
+            if (region != null) {
+                drawTransformedLeaf(batch, bounds, region, layer.shapeId, transform, color,
+                        site.tx, site.ty, preparation.getPlayerId(), 0f);
+                continue;
+            }
+
+            FlashAnimationTimeline nested = assets.getTimelineBySymbolId(layer.shapeId);
+            if (nested == null) continue;
+            int childFrame = tint ? preparation.getTintFrameIndex()
+                    : depth == 1 && "subMC".equals(layer.name) ? preparation.getBodyFrameIndex() : 0;
+            drawSubmarinePreparationFrame(batch, bounds, preparation, nested.getFrame(childFrame),
+                    depth + 1);
+        }
+    }
+
     /** Releases the cached player-tint shader with the other renderer-owned resources. */
     public void dispose() {
         actionBuildingMasks.dispose();
