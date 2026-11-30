@@ -575,6 +575,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceChinookDepthRenderingInstrumentedTest",
+      "widescreenCameraTracksOccupiedClipDepthDuringDeployment"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceChinookDepthRenderingInstrumentedTest",
       "actualBattleDisplayFollowsSourceDepthAtPaintedTankCityOverlap"
     ],
     [

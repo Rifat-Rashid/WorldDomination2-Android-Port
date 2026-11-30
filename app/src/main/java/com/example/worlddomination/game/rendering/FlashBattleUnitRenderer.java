@@ -601,16 +601,19 @@ public final class FlashBattleUnitRenderer {
 
     /** Draws one direct Chinook/tank clip at its occupied battle-parent depth. */
     public void drawChinookActor(SpriteBatch batch, Rectangle mapBounds,
-                                 FlashChinookTankAnimation animation, int actorIndex,
+                                 SourceChinookDisplayDepths.Binding binding,
                                  boolean shadow) {
         if (!assets.isLoaded()) return;
+        FlashChinookTankAnimation animation = binding.animation;
         FlashChinookTankAnimation.Actor actor = shadow
-                ? animation.getChinookShadow() : animation.getActor(actorIndex);
+                ? animation.getChinookShadow() : animation.getActor(binding.actorIndex);
         if (!actor.visible) return;
         ShaderProgram previousShader = batch.getShader();
         float previousColor = batch.getPackedColor();
         try {
-            drawDeploymentActor(batch, mapBounds, animation, actor);
+            int depth = (shadow ? binding.shadow() : binding.body()).getDepth();
+            drawDeploymentActor(batch, mapBounds, animation, actor,
+                    deploymentCropOffset(mapBounds, actor, depth));
         } finally {
             batch.setShader(previousShader);
             batch.setPackedColor(previousColor);
@@ -620,17 +623,32 @@ public final class FlashBattleUnitRenderer {
     private void drawDeploymentActor(SpriteBatch batch, Rectangle mapBounds,
                                       FlashChinookTankAnimation animation,
                                       FlashChinookTankAnimation.Actor actor) {
+        drawDeploymentActor(batch, mapBounds, animation, actor,
+                deploymentCropOffset(mapBounds, animation, actor));
+    }
+
+    private void drawDeploymentActor(SpriteBatch batch, Rectangle mapBounds,
+                                      FlashChinookTankAnimation animation,
+                                      FlashChinookTankAnimation.Actor actor, float cropOffsetX) {
         if (!actor.visible) return;
         FlashAnimationTimeline timeline = assets.getTimeline(actor.linkage);
         if (timeline == null || timeline.getFrameCount() == 0) return;
         deploymentTransformScratch[0].setIdentity();
         deploymentColorScratch[0].identity();
-        float cropOffsetX = deploymentCropOffset(mapBounds, animation, actor);
         drawDeploymentFrame(batch, mapBounds, timeline.getFrame(
                 Math.min(actor.sourceFrame, timeline.getFrameCount() - 1)), animation, actor,
                 cropOffsetX, 0);
     }
 
+    // IslandCamera.tree leaves low-depth, ungrouped root clips in the centered stage.
+    static float deploymentCropOffset(Rectangle mapBounds, FlashChinookTankAnimation.Actor actor,
+                                      int occupiedDepth) {
+        float screenX = occupiedDepth > 300 ? BattlefieldCityLayout.movingClipX(mapBounds, actor.renderX)
+                : BattlefieldCityLayout.sourceX(mapBounds, actor.renderX, 0);
+        return screenX - BattlefieldCityLayout.sourceX(mapBounds, actor.renderX, actor.islandPlayerId);
+    }
+
+    // Standalone artwork previews have no retained display tree or occupied depth.
     static float deploymentCropOffset(Rectangle mapBounds,
                                       FlashChinookTankAnimation animation,
                                       FlashChinookTankAnimation.Actor actor) {
