@@ -526,6 +526,10 @@
       "satelliteFramesMatchExportedAffineLeavesAtBothMapWidths"
     ],
     [
+      "com.example.worlddomination.game.rendering.SatelliteRenderingInstrumentedTest",
+      "firingSatelliteCarriesBothLaserEndpointsThroughThePhoneCamera"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
       "satelliteAndConcurrentChinookKeepSourceOrderThroughCleanup"
     ],
