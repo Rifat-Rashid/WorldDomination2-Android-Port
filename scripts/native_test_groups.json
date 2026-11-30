@@ -567,6 +567,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceInfantryDepthsInstrumentedTest",
+      "soldierOneCompletesEachCityCallbackBeforeRemoval"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceInfantryDepthsInstrumentedTest",
       "twoOpponentSoldierOneBattleMatchesSourceDepthsAndPaintedPoses"
     ],
     [
@@ -784,6 +788,10 @@
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalAudioInstrumentedTest",
       "legalSubmarineStopsItsLaunchVoiceAtBiologicalImpact"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ApacheTurnPlaybackInstrumentedTest",
+      "marinesApplyCityDamageOnTheirOwnStopVisits"
     ],
     [
       "com.example.worlddomination.game.rendering.ApacheTurnPlaybackInstrumentedTest",

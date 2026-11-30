@@ -74,9 +74,15 @@ public final class FlashApacheMarineAnimation {
     private final boolean[] marineQueued = new boolean[MARINE_COUNT];
     private ApachePhase apachePhase = ApachePhase.HELIPAD;
     private MarineFrameListener marineFrameListener;
+    private Runnable cityImpactCallback;
 
     public void setMarineFrameListener(MarineFrameListener listener) {
         marineFrameListener = listener;
+    }
+
+    /** Runs once per shooter on the source visit that completes its shots. */
+    public void setCityImpactCallback(Runnable callback) {
+        cityImpactCallback = callback;
     }
 
     public FlashApacheMarineAnimation(FlashBattleRoutes.ApacheMarineAttack route,
@@ -156,7 +162,7 @@ public final class FlashApacheMarineAnimation {
             MarineTrack marine = marines[index];
             if (marine.started && !marine.finished) {
                 String oldLinkage = marine.actor.linkage;
-                if (marine.tick()) pendingAudioCues++;
+                if (marine.tick(cityImpactCallback)) pendingAudioCues++;
                 if (marineFrameListener != null && !marine.removedThisTick) {
                     boolean firstShoot = "marine".equals(oldLinkage)
                             && "soldier001_shoot".equals(marine.actor.linkage);
@@ -503,7 +509,7 @@ public final class FlashApacheMarineAnimation {
             range = 5 + random.nextInt(6);
         }
 
-        boolean tick() {
+        boolean tick(Runnable cityImpactCallback) {
             removedThisTick = false;
             if (startedThisTick) {
                 startedThisTick = false;
@@ -522,7 +528,8 @@ public final class FlashApacheMarineAnimation {
             }
             if (shooting) {
                 if (shotCount >= MARINE_SHOT_COUNT) {
-                    // Unit.shoot sets stop one tick after its final shot.
+                    // Unit.shoot reports the impact before stopping on this visit.
+                    if (cityImpactCallback != null) cityImpactCallback.run();
                     stopped = true;
                     return false;
                 }

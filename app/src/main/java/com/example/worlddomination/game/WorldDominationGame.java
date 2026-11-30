@@ -1616,6 +1616,15 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return false;
     }
 
+    private Runnable bindInfantryCityImpact(GameState.CombatEvent event,
+                                            ReferenceRandom presentationRandom) {
+        int address = event.defenderPlayerId * BattlefieldCityLayout.CITIES_PER_PLAYER
+                + event.cityIndex;
+        cityRenderer.beginSourceTankCity(game, address);
+        double casualtyShare = event.casualtiesMillions / 3d;
+        return () -> cityRenderer.applySourceTankImpact(address, casualtyShare, presentationRandom);
+    }
+
     private boolean advanceInfantryUnit(FlashSoldierOneAnimation animation) {
         if (animation.isFinished()) return false;
         boolean removedInfantry = animation.tickSourceFrame();
@@ -6117,6 +6126,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 FlashSoldierOneAnimation animation = new FlashSoldierOneAnimation(route,
                         presentationRandom, cue, recordDelay,
                         game.getPlayerState(event.attackerPlayerId).getPlayerColor());
+                animation.setCityImpactCallback(bindInfantryCityImpact(event, presentationRandom));
                 soldierBattleAnimations.add(animation);
                 new SourceInfantryDisplayDepths(battlefieldDisplay, animation,
                         precedingUnitParameter);
@@ -6129,6 +6139,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 FlashApacheMarineAnimation animation = new FlashApacheMarineAnimation(route,
                         presentationRandom, cue, recordDelay, GameSetup.colorName(
                                 game.getPlayerState(event.attackerPlayerId).getPlayerColor()));
+                animation.setCityImpactCallback(bindInfantryCityImpact(event, presentationRandom));
                 apacheMarineAnimations.add(animation);
                 new SourceApacheDisplayDepths(battlefieldDisplay, animation,
                         precedingUnitParameter);

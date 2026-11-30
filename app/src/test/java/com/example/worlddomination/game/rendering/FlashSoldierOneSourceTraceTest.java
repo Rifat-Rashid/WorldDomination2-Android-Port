@@ -66,6 +66,58 @@ public final class FlashSoldierOneSourceTraceTest {
         }
     }
 
+    @Test public void completedInfantryShotsResizeThePrivateCityAfterThreeShares() throws Exception {
+        Harness harness = new Harness(1, 2, 2);
+        GameState.CombatEvent event = harness.game.getLastTurnCombatEvents().stream()
+                .filter(candidate -> candidate.attackerPlayerId == 0
+                        && FlashBattleRoutes.supports(candidate))
+                .findFirst().orElseThrow();
+        assertEquals(2, event.casualtiesMillions);
+        int address = 7;
+        assertEquals(47, harness.game.getBattlePresentationCity(1, 2).populationMillions);
+        assertEquals(45, harness.game.getPlayerState(1).getCity(2).populationMillions);
+        ReferenceRandom canonical = harness.game.createPresentationRandomCopy();
+        BattlefieldCityRenderer cities = new BattlefieldCityRenderer(null, null);
+        cities.reset(harness.game);
+        cities.beginBattle(harness.game);
+        cities.beginSourceTankCity(harness.game, address);
+        List<Integer> completionTicks = new ArrayList<>();
+        harness.animation.setCityImpactCallback(() -> {
+            completionTicks.add(harness.globalTick);
+            cities.applySourceTankImpact(address, event.casualtiesMillions / 3d,
+                    harness.presentationRandom);
+        });
+
+        for (int tick = 1; tick <= 375; tick++) {
+            harness.tick();
+            cities.tickSourceCities(harness.game);
+            assertEquals("city frame at tick " + tick, tick < 367 ? 4 : 3,
+                    cities.getSourceCityFrame(address));
+            if (tick == 358) {
+                assertEquals(List.of(314, 334), completionTicks);
+                assertEquals(-1, cities.getCityDustFrame(address));
+                assertEquals(0.5796950107456059, harness.presentationRandom.copy().nextDouble(), 0d);
+            }
+            if (tick == 359) {
+                assertEquals(85, cities.getSourceCityAlpha(address));
+                assertEquals(0, cities.getCityDustFrame(address));
+                assertEquals(62172, cities.getCityDustName(address));
+                assertEquals(0.4505631066311552, harness.presentationRandom.copy().nextDouble(), 0d);
+            }
+            if (tick == 367) {
+                assertEquals(-5, cities.getSourceCityAlpha(address));
+                assertEquals(-1, cities.getCityDustFrame(address));
+            }
+        }
+
+        assertEquals(List.of(314, 334, 359), completionTicks);
+        assertEquals(45, harness.game.getPlayerState(1).getCity(2).populationMillions);
+        assertEquals(canonical.nextDouble(), harness.game.createPresentationRandomCopy().nextDouble(), 0d);
+        cities.endBattle();
+        assertEquals(3, cities.getSourceCityFrame(address));
+        assertEquals(100, cities.getSourceCityAlpha(address));
+    }
+
     private static void verifySourceCase(int target, int city, int opponentCount,
                                          int finalTick, String resource) throws Exception {
         Harness harness = new Harness(target, city, opponentCount);
