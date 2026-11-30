@@ -23,6 +23,7 @@ import java.util.zip.GZIPInputStream;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -736,6 +737,29 @@ public final class OriginalFlashAnimationAssetsTest {
 
         assertEquals(52.25f, origin[0], 0.001f);
         assertEquals(-0.35f, origin[1], 0.001f);
+    }
+
+    @Test
+    public void propagandaTransmitterPreservesTheSourceMirroredBeamPlacements() throws IOException {
+        JsonValue scene = loadScene();
+        Map<String, FlashAnimationTimeline> clips = OriginalFlashAnimationAssets.loadTimelines(scene);
+        FlashAnimationTimeline buildings = clips.get(OriginalFlashAnimationAssets.ACTION_BUILDINGS_TIMELINE);
+        Map<Integer, FlashAnimationTimeline> nested = OriginalFlashAnimationAssets.loadNestedTimelines(
+                scene, buildings);
+        FlashAnimationTimeline beam = nested.get(4425);
+        assertNotNull(beam);
+        assertEquals(109, beam.getFrameCount());
+        assertNull(beam.getFrame(0));
+        FlashAnimationTimeline.Layer[] firstBurst = beam.getFrame(2).layers;
+        assertEquals(2, firstBurst.length);
+        assertEquals(1308, firstBurst[0].shapeId);
+        assertEquals(1308, firstBurst[1].shapeId);
+        assertEquals(-1f, firstBurst[0].a, 0f);
+        assertEquals(1f, firstBurst[1].a, 0f);
+        assertEquals(230f / 256f, beam.getFrame(3).layers[0].alpha, 0f);
+        assertEquals(1307, nested.get(1308).getFrame(0).layers[0].shapeId);
+        assertTrue(OriginalFlashAnimationAssets.collectShapeIds(
+                clips, nested, shapeId -> Files.isRegularFile(shapeAsset(shapeId))).contains(1307));
     }
 
     @Test

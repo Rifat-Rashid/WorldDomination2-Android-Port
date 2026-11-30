@@ -205,6 +205,39 @@ public final class FlashActionBuildingAnimationTest {
         assertFalse(repeated.isAnimating());
     }
 
+    @Test
+    public void propagandaTransmitterFollowsTheCapturedSourceLoopAndStops() {
+        GameState game = new GameState(0, 157L);
+        game.selectAction(GameState.Action.PROPAGANDA);
+        assertTrue(game.configurePropaganda(1, 4));
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        GameState.ActionBuildingEvent event = game.getLastTurnActionBuildings().stream()
+                .filter(building -> building.playerId == 0 && "propaganda".equals(building.frameName))
+                .findFirst().orElseThrow();
+        FlashActionBuildingAnimation animation = new FlashActionBuildingAnimation(event);
+        for (int tick = 0; tick < 24; tick++) animation.tick();
+        assertFalse(animation.isAnimating());
+        assertEquals(0, animation.getNestedFrameIndex(4425, 109));
+
+        animation.playPropagandaBeam(4);
+        assertEquals(.75f, animation.getPropagandaBeamTint().alphaMultiplier, 0f);
+        assertEquals(1f, animation.getPropagandaBeamTint().redAdd, 0f);
+        assertEquals(1f, animation.getPropagandaBeamTint().greenAdd, 0f);
+        int[] ticks = {0, 1, 2, 12, 18, 19, 35, 36, 52, 53, 69, 70, 71};
+        int[] frames = {1, 2, 3, 13, 19, 3, 19, 3, 19, 3, 19, 1, 1};
+        assertFrameTrace(animation, 4425, 109, ticks, frames);
+        assertFalse(animation.isAnimating());
+
+        animation.playPropagandaBeam(4);
+        assertFrameTrace(animation, 4425, 109, new int[]{2}, new int[]{3});
+        animation.playPropagandaBeam(4);
+        assertEquals("Flash play does not seek an active clip",
+                2, animation.getNestedFrameIndex(4425, 109));
+    }
+
     private static List<GameState.ActionBuildingEvent> resourceAndMediaEvents() {
         GameState state = new GameState(1, 17L);
         state.selectAction(GameState.Action.RESOURCES);
