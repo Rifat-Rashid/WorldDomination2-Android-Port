@@ -1,5 +1,7 @@
 package com.example.worlddomination.game.rendering;
 
+import com.badlogic.gdx.math.Rectangle;
+import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.utils.JsonReader;
@@ -74,6 +76,8 @@ public final class SourceAircraftSmokeBirthInstrumentedTest {
         });
     }
 
+    private static final Rectangle PHONE_MAP = new Rectangle(0, 0, 1194, 552);
+
     private static int[] check(SourceAircraftTrail trail,SourceAircraftTrailDisplay display,
             float ownerProgress,IdentityHashMap<SourceAircraftTrail,Snapshot[]> recorded) {
         Snapshot[] slots=recorded.get(trail);
@@ -91,21 +95,15 @@ public final class SourceAircraftSmokeBirthInstrumentedTest {
                 assertEquals("retained clip crop",snapshot.blend,display.getBirthCropBlend(i),0f);
                 assertEquals("retained source x",snapshot.x,trail.getX(i),0d);
                 assertEquals("retained source y",snapshot.y,trail.getY(i),0d);
-                // At phone size, same physical point and birth blend must remain at the same x.
-                assertEquals("retained phone projection",phoneX(display,snapshot.x,snapshot.blend),
-                        phoneX(display,trail.getX(i),display.getBirthCropBlend(i)),0f);
+                // Independent camera evaluation for this stationary physical puff.
+                double cameraFraction = Math.max(-1d, Math.min(1d, (snapshot.x - 400d) / 200d));
+                double expectedX = 229d + .92d * snapshot.x + 229d * cameraFraction;
+                assertEquals("retained phone projection", expectedX,
+                        BattlefieldCityLayout.movingClipX(PHONE_MAP, (float) trail.getX(i)), .0002d);
                 if(Math.abs(ownerProgress-snapshot.blend)>1e-6f) retained++;
             }
         }
         return new int[]{births,retained};
-    }
-    private static float phoneX(SourceAircraftTrailDisplay display,double x,float progress) {
-        float margin=229f;
-        float from=display.attackerPlayerId==1||display.attackerPlayerId==3?-margin:
-                display.attackerPlayerId==2||display.attackerPlayerId==4?margin:0f;
-        float to=display.targetPlayerId==1||display.targetPlayerId==3?-margin:
-                display.targetPlayerId==2||display.targetPlayerId==4?margin:0f;
-        return margin+(float)x*.92f+from+(to-from)*progress;
     }
     private static final class Snapshot {
         final float blend;final double x,y;
