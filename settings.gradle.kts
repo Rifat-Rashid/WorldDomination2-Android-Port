@@ -21,3 +21,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "WorldDomination"
 include(":app")
+if (providers.gradleProperty("wd2QwenPlayModel").isPresent) {
+    include(":qwen_model_pack")
+}

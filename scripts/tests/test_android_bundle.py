@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import io
 from pathlib import Path
 import struct
@@ -77,6 +78,37 @@ class ReleaseManifestTests(unittest.TestCase):
     def test_version_code_must_be_positive(self):
         with self.assertRaisesRegex(ValueError, "version code"):
             check.verify_manifest(self.source.replace('versionCode="2"', 'versionCode="0"'))
+
+
+class OpponentModelAssetPackTests(unittest.TestCase):
+    source_manifest = (f'<manifest xmlns:dist="http://schemas.android.com/apk/distribution" '
+                       f'split="{check.QWEN_PACK}"><dist:module dist:type="asset-pack">'
+                       '<dist:delivery><dist:install-time /></dist:delivery>'
+                       '</dist:module></manifest>')
+
+    def test_requires_install_time_delivery_for_offline_use(self):
+        check.verify_model_delivery_manifest(self.source_manifest)
+        with self.assertRaisesRegex(ValueError, "install-time"):
+            check.verify_model_delivery_manifest(self.source_manifest.replace("install-time", "on-demand"))
+
+    def test_hashes_model_bytes_and_rejects_missing_or_wrong_payload(self):
+        weights = b"GGUF fixture"
+        with tempfile.TemporaryDirectory() as temporary:
+            pins = Path(temporary) / "model.properties"
+            pins.write_text(f"bytes={len(weights)}\nsha256={hashlib.sha256(weights).hexdigest()}\n",
+                            encoding="utf-8")
+            for model, error in ((weights, None), (b"", "wrong size"),
+                                 (b"GGUF altered", "selected export"), (None, "must appear once")):
+                with (self.subTest(error=error), ZipFile(io.BytesIO(), "w") as bundle):
+                    bundle.writestr(f"{check.QWEN_PACK}/manifest/AndroidManifest.xml", b"manifest")
+                    bundle.writestr(f"{check.QWEN_PACK}/assets/qwen-license.txt", b"license")
+                    if model is not None:
+                        bundle.writestr(check.QWEN_MODEL_ENTRY, model)
+                    if error is None:
+                        check.verify_play_model(bundle, pins)
+                    else:
+                        with self.assertRaisesRegex(ValueError, error):
+                            check.verify_play_model(bundle, pins)
 
 
 class GeneratedAudioBundleTests(unittest.TestCase):

@@ -2,12 +2,17 @@
 """Validate release bundle contents and 64-bit ELF alignment without Android tools."""
 from pathlib import Path
 import argparse
+import hashlib
 import struct
 import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile, BadZipFile
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+DIST = "{http://schemas.android.com/apk/distribution}"
+QWEN_PACK = "qwen_model_pack"
+QWEN_MODEL_ENTRY = f"{QWEN_PACK}/assets/wd2-local-ai/opponent.gguf"
+QWEN_MODEL_PIN = Path(__file__).resolve().parents[1] / QWEN_PACK / "model.properties"
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 QWEN_ABIS = ("arm64-v8a", "x86_64")
 GENERATED_AUDIO_FILES = (
@@ -70,6 +75,34 @@ def verify_manifest(text, require_upload=False):
             raise ValueError("Optional model provisioning with INTERNET requires TLS-only traffic")
 
 
+def verify_model_delivery_manifest(text):
+    manifest = ET.fromstring(text)
+    module = manifest.find(DIST + "module")
+    if (manifest.get("split") != QWEN_PACK or module is None
+            or module.get(DIST + "type") != "asset-pack"
+            or module.find(f"{DIST}delivery/{DIST}install-time") is None):
+        raise ValueError("The tuned opponent model must use its install-time Play asset pack")
+
+
+def verify_play_model(bundle, pin_path=QWEN_MODEL_PIN):
+    pins = dict(line.split("=", 1) for line in pin_path.read_text(encoding="utf-8").splitlines()
+                if line and not line.startswith("#"))
+    names = bundle.namelist()
+    if names.count(QWEN_MODEL_ENTRY) != 1:
+        raise ValueError("The pinned 200,000-decision Qwen model must appear once in the asset pack")
+    if bundle.getinfo(QWEN_MODEL_ENTRY).file_size != int(pins["bytes"]):
+        raise ValueError("The packaged Qwen model has the wrong size")
+    digest = hashlib.sha256()
+    with bundle.open(QWEN_MODEL_ENTRY) as model:
+        for block in iter(lambda: model.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != pins["sha256"]:
+        raise ValueError("The packaged Qwen model does not match the selected export")
+    for name in (f"{QWEN_PACK}/manifest/AndroidManifest.xml", f"{QWEN_PACK}/assets/qwen-license.txt"):
+        if name not in names:
+            raise ValueError(f"Missing opponent asset pack entry: {name}")
+
+
 def verify_bundle(path, audio_directory, require_upload=False):
     with ZipFile(path) as bundle:
         entries = set(bundle.namelist())
@@ -117,11 +150,15 @@ def verify_bundle(path, audio_directory, require_upload=False):
                     raise ValueError(f"Original terrain variant missing from beta: {name}")
         forbidden = (".swf", ".py", ".pyc", ".jks", ".keystore", ".aab", ".apk", ".gguf")
         for name in entries:
+            if name == QWEN_MODEL_ENTRY:
+                continue
             if name.lower().endswith(forbidden) or "/analysis/" in name.lower():
                 raise ValueError(f"Development/reference file packaged: {name}")
         if require_upload and not any(n.startswith("META-INF/") and
                                       n.endswith((".RSA", ".EC", ".DSA")) for n in entries):
             raise ValueError("App bundle is unsigned; an upload key is required")
+        if require_upload or QWEN_MODEL_ENTRY in entries:
+            verify_play_model(bundle)
 
 
 def main():
@@ -132,9 +169,15 @@ def main():
     parser.add_argument("--manifest", type=Path, required=True,
                         help="XML produced by bundletool dump manifest")
     parser.add_argument("--require-upload", action="store_true")
+    parser.add_argument("--model-pack-manifest", type=Path,
+                        help="XML produced by bundletool dump manifest --module=qwen_model_pack")
     args = parser.parse_args()
     try:
         verify_manifest(args.manifest.read_text(encoding="utf-8-sig"), args.require_upload)
+        if args.model_pack_manifest is not None:
+            verify_model_delivery_manifest(args.model_pack_manifest.read_text(encoding="utf-8-sig"))
+        elif args.require_upload:
+            raise ValueError("Pass the model asset pack manifest with --model-pack-manifest")
         verify_bundle(args.bundle, args.audio_directory, args.require_upload)
     except (ValueError, OSError, BadZipFile, ET.ParseError, struct.error) as error:
         print(f"Release validation failed: {error}", file=sys.stderr)
