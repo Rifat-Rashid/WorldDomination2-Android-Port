@@ -8,6 +8,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /** GPU-free source City/View callback boundaries; full route RNG is tested by World. */
@@ -90,6 +91,45 @@ public final class SourceBiologicalCityPlaybackTest {
         assertEquals(0, city.getSourceCloudCount(TARGET));
         assertFalse(game.getPlayerState(1).getCity(2).bioloaded);
         assertTrue(game.getPlayerState(1).getCity(2).bioloadInBattle);
+    }
+
+    @Test
+    public void lethalImpactKeepsCloudAndDustAcrossForwardSeek() {
+        GameState game = resolvedLegalStrike();
+        BattlefieldCityRenderer city = new BattlefieldCityRenderer(null, null);
+        city.reset(game);
+        city.beginBattle(game);
+        ReferenceRandom random = new ReferenceRandom(0L);
+        city.beginSourceBiologicalPlayback(game, random);
+        city.beginSourceTankCity(game, TARGET);
+        int population = game.getBattlePresentationCity(1, 2).populationMillions;
+        city.applySourceProjectileImpact(game, TARGET, population, true, random);
+        BioloadCloudAnimation attached = city.getSourceCloudCohort(TARGET, 0);
+
+        for (int callback = 1; callback <= 8; callback++) city.tickSourceCities(game);
+        assertEquals(4, city.getSourceCityFrame(TARGET));
+        assertEquals(7, city.getCityDustFrame(TARGET));
+        double beforeSeekY = attached.getSourceY(0);
+
+        city.tickSourceCities(game);
+        assertEquals(13, city.getSourceCityFrame(TARGET));
+        assertTrue(city.isSourceCloudAttached(TARGET));
+        assertSame(attached, city.getSourceCloudCohort(TARGET, 0));
+        assertEquals(beforeSeekY - 2, attached.getSourceY(0), 0d);
+        assertEquals(0, city.getSourceCloudDepth(TARGET));
+        assertEquals(1, city.getCityDustDepth(TARGET));
+        assertEquals(8, city.getCityDustFrame(TARGET));
+
+        for (int callback = 10; callback <= 55; callback++) city.tickSourceCities(game);
+        assertEquals(49, city.getCityDustFrame(TARGET));
+        assertTrue(city.isSourceCloudAttached(TARGET));
+        city.removeSourceDustAtAllUnitsDone();
+        assertEquals(-1, city.getCityDustFrame(TARGET));
+        assertTrue(city.isSourceCloudAttached(TARGET));
+
+        city.endBattle();
+        assertFalse(city.isSourceCloudAttached(TARGET));
+        assertEquals(0, city.getSourceCloudCount(TARGET));
     }
 
     @Test

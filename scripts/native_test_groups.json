@@ -639,6 +639,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+      "repeatSubmarineKeepsCloudCallbacksDuringLethalCitySeek"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
       "incomingContaminationKeepsTheLockAndOriginalFooter"
     ],
     [

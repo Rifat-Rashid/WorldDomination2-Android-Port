@@ -75,6 +75,33 @@ public final class SourceRocketPlaybackTest {
     }
 
     @Test
+    public void incomingSubmarineCreatesSmokeBeforeTakingTheEllipseWaypoint() {
+        FlashBattleRoutes.RocketStrike route = FlashBattleRoutes.createSubmarineRocketStrike(
+                4, 0, 0);
+        ReferenceRandom random = new ReferenceRandom(7L);
+        SourceRocketPlayback playback = new SourceRocketPlayback(route, random);
+        for (int tick = 424; tick <= 468; tick++) playback.tick(true);
+
+        // Seed-7 Hard turn-20 source snapshot. The final ascent visit moves the
+        // rocket, emits three smoke clips, then sets the next waypoint action.
+        assertEquals("default", playback.getAction());
+        assertEquals(153d, playback.getY(), 0d);
+        assertEquals(12, playback.getCreatedTrailCount());
+        ReferenceRandom expected = random.copy();
+        for (int draw = 0; draw < 15; draw++) expected.nextDouble();
+
+        playback.tick(true);
+        assertEquals(149d, playback.getY(), 0d);
+        assertEquals("rocket_follow_ellipse", playback.getAction());
+        assertEquals(15, playback.getCreatedTrailCount());
+        assertEquals(expected.nextDouble(), random.copy().nextDouble(), 0d);
+
+        playback.tick(true);
+        assertEquals("none", playback.getAction());
+        assertEquals(18, playback.getCreatedTrailCount());
+    }
+
+    @Test
     public void sourceUnitMovesThroughWaitAscentEllipseDropAndImpact() throws Exception {
         FlashBattleRoutes.RocketStrike route = FlashBattleRoutes.createSubmarineRocketStrike(
                 0, 1, 2);
