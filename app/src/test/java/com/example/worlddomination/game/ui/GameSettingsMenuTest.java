@@ -162,10 +162,19 @@ public final class GameSettingsMenuTest {
     public void localAiRequiresRuntimeSupportAndExposesAnExplicitRetry() {
         GameSettingsMenu menu = createMenu();
         menu.open(true, true);
+        assertFalse(menu.showsQwenControls());
         assertEquals(Command.NONE, hit(menu, menu.qwen));
+
+        menu.updateLocalModel(new LocalOpponentRuntime.Snapshot(false, true,
+                LocalOpponentRuntime.Stage.UNSUPPORTED, -1f, "Android 13 required", ""));
+        assertFalse(menu.showsQwenControls());
+        assertEquals(Command.NONE, hit(menu, menu.qwen));
+        assertEquals(Command.NONE, hit(menu, menu.retryQwen));
+        assertEquals(Command.SOUND, hit(menu, menu.sound));
 
         menu.updateLocalModel(new LocalOpponentRuntime.Snapshot(true, false,
                 LocalOpponentRuntime.Stage.OFF, -1f, "", ""));
+        assertTrue(menu.showsQwenControls());
         assertEquals(Command.QWEN, hit(menu, menu.qwen));
         assertFalse(menu.getLocalModel().requested);
         assertEquals(Command.NONE, hit(menu, menu.retryQwen));
@@ -175,8 +184,13 @@ public final class GameSettingsMenuTest {
         assertTrue(menu.getLocalModel().requested);
         assertEquals(Command.RETRY_QWEN, hit(menu, menu.retryQwen));
         menu.requestLoad();
+        assertFalse(menu.showsQwenControls());
         assertEquals(Command.NONE, hit(menu, menu.qwen));
         assertEquals(Command.NONE, hit(menu, menu.retryQwen));
+        menu.back();
+        assertTrue(menu.showsQwenControls());
+        menu.close();
+        assertFalse(menu.showsQwenControls());
     }
 
     @Test

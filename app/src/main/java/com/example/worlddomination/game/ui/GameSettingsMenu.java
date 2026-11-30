@@ -84,7 +84,7 @@ public final class GameSettingsMenu {
         if (save.contains(x, y) && saveAvailable) return Command.SAVE;
         if (load.contains(x, y) && canLoad()) return Command.LOAD;
         if (sound.contains(x, y)) return Command.SOUND;
-        if (localModel.supported && qwen.contains(x, y)) return Command.QWEN;
+        if (showsQwenControls() && qwen.contains(x, y)) return Command.QWEN;
         if (canRetryQwen() && retryQwen.contains(x, y)) return Command.RETRY_QWEN;
         return close.contains(x, y) ? Command.CLOSE : Command.NONE;
     }
@@ -95,8 +95,12 @@ public final class GameSettingsMenu {
 
     public LocalOpponentRuntime.Snapshot getLocalModel() { return localModel; }
 
+    public boolean showsQwenControls() {
+        return open && !confirmingLoad && localModel.supported;
+    }
+
     public boolean canRetryQwen() {
-        return localModel.supported && localModel.requested && localModel.stage == LocalOpponentRuntime.Stage.ERROR;
+        return showsQwenControls() && localModel.requested && localModel.stage == LocalOpponentRuntime.Stage.ERROR;
     }
 
     public void requestLoad() { if (open && canLoad()) confirmingLoad = true; }

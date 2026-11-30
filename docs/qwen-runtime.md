@@ -53,7 +53,7 @@ The AVX2 stock run downloaded, verified, and initialized the official file in 12
 
 ## Compare a candidate GGUF in a debug build
 
-On Android 12L or earlier, run the separate QA class `com.example.worlddomination.game.rendering.QwenUnsupportedDeviceTest`. On an API 32 x86_64 emulator this verified the visible Android 13 requirement, an inert switch, and a full conventional opponent turn whose encoded state matched the seeded baseline.
+On Android 12L or earlier, run the separate QA class `com.example.worlddomination.game.rendering.QwenUnsupportedDeviceTest`. It checks that Settings hides the Qwen option and that a conventional opponent turn matches the seeded baseline. The option is also hidden on devices that fail the runtime's architecture check.
 
 For a self-contained offline APK, pass `-Pwd2QwenPackagedModel=<absolute GGUF path>` and `-Pwd2QwenPackagedSha256=<lowercase SHA-256>` to the Gradle wrapper. It verifies the weights and packages an uncompressed asset. Enabling the switch copies the asset to private storage with byte progress, verifies it, then loads the native model. Use this option for distributing a tested local candidate directly to a phone. It adds roughly the GGUF file size to the APK. The ordinary build acquires the stock model on demand.
 
