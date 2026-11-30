@@ -1172,9 +1172,7 @@ public final class FlashBattleUnitRenderer {
         try {
             FlashBattleRoutes.CarrierPlaneStrike route = animation.getRoute();
             float x = (float) pose.getX();
-            float crop = BattlefieldCityLayout.sourceXBetween(mapBounds, x,
-                    route.attackerPlayerId, route.targetPlayerId,
-                    animation.getActor().routeProgress)
+            float crop = BattlefieldCityLayout.movingClipX(mapBounds, x)
                     - BattlefieldCityLayout.sourceX(mapBounds, x, route.targetPlayerId);
             sourceAircraftRoleActor.sourceX = x + crop / BattlefieldCityLayout.sourceScale(mapBounds);
             sourceAircraftRoleActor.sourceY = (float) pose.getY();
@@ -1256,8 +1254,7 @@ public final class FlashBattleUnitRenderer {
             SourceAircraftPlayback core = animation.getSourcePlayback();
             float roleX = shadow ? (float) core.getShadowRenderX() : actor.sourceX;
             float roleY = shadow ? (float) core.getShadowRenderY() : actor.sourceY;
-            float crop = BattlefieldCityLayout.sourceXBetween(mapBounds, roleX,
-                    route.attackerPlayerId, route.targetPlayerId, actor.routeProgress)
+            float crop = BattlefieldCityLayout.movingClipX(mapBounds, roleX)
                     - BattlefieldCityLayout.sourceX(mapBounds, roleX, route.targetPlayerId);
             sourceAircraftRoleActor.sourceX = roleX
                     + crop / BattlefieldCityLayout.sourceScale(mapBounds);

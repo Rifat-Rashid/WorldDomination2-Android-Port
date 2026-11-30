@@ -39,13 +39,7 @@ import static org.junit.Assert.fail;
 /** GPU oracle for the first painted frame of the legal source plane002 sortie. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceBomberRolesRenderingInstrumentedTest {
-    private static final int WIDTH = 800;
     private static final int HEIGHT = 600;
-    // The finite source pose is fully inside the unshifted 800 x 600 stage.
-    private static final float STAGE_X = 0f;
-    private static final float STAGE_Y = 0f;
-    private static final Rectangle BOUNDS = new Rectangle(STAGE_X, STAGE_Y,
-            WIDTH, HEIGHT);
     private static final int TICK = 272;
     // scene.json.gz: plane002[22] -> shape842; plane002_tint[22] -> 2418;
     // plane002_shadow[1] -> nested plane002, whose mc seeks frame22 in View.f_37.
@@ -67,6 +61,16 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
             + "void main(){gl_FragColor=clamp(texture2D(u_texture,v_uv)*u_mul+u_add,0.0,1.0)*v_color;}";
 
     @Test public void firstVisibleBomberUsesNestedShadowAndSourceTint() throws Exception {
+        verifyRoles(800, 394.25f);
+    }
+
+    @Test public void widescreenRolesFollowTheOriginalPhoneCamera() throws Exception {
+        // IslandCamera.tree at 1200 x 600, sampled from the legal source sortie.
+        verifyRoles(1200, 588.5f);
+    }
+
+    private static void verifyRoles(int width, float expectedRootX) throws Exception {
+        Rectangle bounds = new Rectangle(0, 0, width, HEIGHT);
         JsonValue oracle;
         try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
                 .getAssets().open("source-finite-plane002-success.json")) {
@@ -152,12 +156,12 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
             ShaderProgram expectedShader = null;
             ShaderProgram callerShader = null;
             try {
-                buffer = new FrameBuffer(Pixmap.Format.RGBA8888, WIDTH, HEIGHT, false, true);
+                buffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, HEIGHT, false, true);
                 expectedShader = new ShaderProgram(VERTEX, FRAGMENT);
                 callerShader = SpriteBatch.createDefaultShader();
                 assertTrue(expectedShader.getLog(), expectedShader.isCompiled());
                 assertTrue(callerShader.getLog(), callerShader.isCompiled());
-                batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, WIDTH, HEIGHT));
+                batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, width, HEIGHT));
                 final ShaderProgram oracleShader = expectedShader;
                 final ShaderProgram priorShader = callerShader;
                 byte[] actual = render(buffer, batch, () -> {
@@ -165,19 +169,19 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
                     batch.setColor(.31f, .47f, .69f, .61f);
                     float priorColor = batch.getPackedColor();
                     Matrix4 priorTransform = new Matrix4(batch.getTransformMatrix());
-                    drawActualRole(renderer, batch, binding, BattlefieldDisplayState.Kind.UNIT_BODY,
+                    drawActualRole(renderer, batch, bounds, binding, BattlefieldDisplayState.Kind.UNIT_BODY,
                             priorShader, priorColor, priorTransform);
-                    drawActualRole(renderer, batch, binding, BattlefieldDisplayState.Kind.UNIT_SHADOW,
+                    drawActualRole(renderer, batch, bounds, binding, BattlefieldDisplayState.Kind.UNIT_SHADOW,
                             priorShader, priorColor, priorTransform);
-                    drawActualRole(renderer, batch, binding, BattlefieldDisplayState.Kind.UNIT_TINT,
+                    drawActualRole(renderer, batch, bounds, binding, BattlefieldDisplayState.Kind.UNIT_TINT,
                             priorShader, priorColor, priorTransform);
                 });
                 byte[] expected = render(buffer, batch,
-                        () -> drawOracle(batch, oracleShader, assets, BODY_SHAPE, true));
+                        () -> drawOracle(batch, oracleShader, assets, expectedRootX, BODY_SHAPE, true));
                 byte[] noTint = render(buffer, batch,
-                        () -> drawOracle(batch, oracleShader, assets, BODY_SHAPE, false));
+                        () -> drawOracle(batch, oracleShader, assets, expectedRootX, BODY_SHAPE, false));
                 byte[] wrongShadow = render(buffer, batch,
-                        () -> drawOracle(batch, oracleShader, assets, WRONG_SHADOW_SHAPE, true));
+                        () -> drawOracle(batch, oracleShader, assets, expectedRootX, WRONG_SHADOW_SHAPE, true));
                 evidence("source-finite-bomber-t272-roles-actual.png", actual);
                 evidence("source-finite-bomber-t272-roles-expected.png", expected);
                 evidence("source-finite-bomber-t272-roles-no-tint.png", noTint);
@@ -197,10 +201,10 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
         });
     }
 
-    private static void drawActualRole(FlashBattleUnitRenderer renderer, SpriteBatch batch,
+    private static void drawActualRole(FlashBattleUnitRenderer renderer, SpriteBatch batch, Rectangle bounds,
             SourceInterceptedAircraftDisplayDepths binding, BattlefieldDisplayState.Kind role,
             ShaderProgram callerShader, float callerColor, Matrix4 callerTransform) {
-        renderer.drawInterceptedAircraftRole(batch, BOUNDS, binding, role);
+        renderer.drawInterceptedAircraftRole(batch, bounds, binding, role);
         assertSame("caller shader " + role, callerShader, batch.getShader());
         assertEquals("caller color " + role, callerColor, batch.getPackedColor(), 0f);
         assertArrayEquals("caller transform " + role, callerTransform.val,
@@ -209,14 +213,14 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
 
     /** Leaf IDs, matrices and colors are literal source observations, not renderer traversal. */
     private static void drawOracle(SpriteBatch batch, ShaderProgram shader,
-            OriginalFlashAnimationAssets assets, int shadowShape, boolean includeTint) {
-        drawLeaf(batch, shader, assets, BODY_SHAPE, 394.25f, 351.25f, .5f, .1f,
+            OriginalFlashAnimationAssets assets, float expectedRootX, int shadowShape, boolean includeTint) {
+        drawLeaf(batch, shader, assets, BODY_SHAPE, expectedRootX, 351.25f, .5f, .1f,
                 1f, 1f, 1f, 0f, 0f, 0f);
-        drawLeaf(batch, shader, assets, shadowShape, 394.25f, 351.25f,
+        drawLeaf(batch, shader, assets, shadowShape, expectedRootX, 351.25f,
                 .5f * SHADOW_SCALE, SHADOW_ALPHA,
                 0f, 0f, 0f, -1f, .6f, 0f);
         if (includeTint)
-            drawLeaf(batch, shader, assets, TINT_SHAPE, 394.25f, 351.25f, .5f,
+            drawLeaf(batch, shader, assets, TINT_SHAPE, expectedRootX, 351.25f, .5f,
                     GREEN[3], GREEN[0], GREEN[1], GREEN[2],
                     0f, 0f, GREEN[5]);
     }
@@ -230,8 +234,8 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
         float rootScale = .5f;
         // Source stage translation is explicit and independent of the production
         // island projection; source scale, source pose and artwork stay unchanged.
-        float x = STAGE_X + rootX + rootScale * tx;
-        float y = STAGE_Y + HEIGHT - (rootY + rootScale * ty);
+        float x = rootX + rootScale * tx;
+        float y = HEIGHT - (rootY + rootScale * ty);
         Matrix4 transform = new Matrix4();
         transform.val[Matrix4.M00] = scale;
         transform.val[Matrix4.M11] = scale;
@@ -259,19 +263,20 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
             batch.setColor(1f, 1f, 1f, 1f);
             batch.begin();
             try { draw.draw(); } finally { batch.end(); }
-            return ScreenUtils.getFrameBufferPixels(0, 0, WIDTH, HEIGHT, true);
+            return ScreenUtils.getFrameBufferPixels(0, 0, buffer.getWidth(), HEIGHT, true);
         } finally { buffer.end(); }
     }
 
     private static void assertPixels(byte[] actual, byte[] expected) {
         assertEquals(expected.length, actual.length);
+        int width = actual.length / (4 * HEIGHT);
         int painted = 0;
         for (int pixel = 0; pixel < actual.length; pixel += 4) {
             for (int channel = 0; channel < 4; channel++) {
                 int difference = Math.abs((actual[pixel + channel] & 255)
                         - (expected[pixel + channel] & 255));
-                if (difference > 3) fail("bomber pixel (" + ((pixel / 4) % WIDTH)
-                        + "," + ((pixel / 4) / WIDTH) + ") channel " + channel
+                if (difference > 3) fail("bomber pixel (" + ((pixel / 4) % width)
+                        + "," + ((pixel / 4) / width) + ") channel " + channel
                         + " delta " + difference);
             }
             if ((expected[pixel] & 255) < 250 || (expected[pixel + 1] & 255) < 250
@@ -300,10 +305,10 @@ public final class SourceBomberRolesRenderingInstrumentedTest {
                 .getExternalFilesDir("beta-ui-evidence");
         assertNotNull(directory);
         assertTrue(directory.isDirectory() || directory.mkdirs());
-        Pixmap image = new Pixmap(WIDTH, HEIGHT, Pixmap.Format.RGBA8888);
+        Pixmap image = new Pixmap(rgba.length / (4 * HEIGHT), HEIGHT, Pixmap.Format.RGBA8888);
         try {
             image.getPixels().put(rgba).position(0);
-            PixmapIO.writePNG(Gdx.files.absolute(new File(directory, name).getAbsolutePath()),
+            PixmapIO.writePNG(Gdx.files.absolute(new File(directory, image.getWidth() == 800 ? name : "wide-" + name).getAbsolutePath()),
                     image, -1, false);
         } finally { image.dispose(); }
     }
