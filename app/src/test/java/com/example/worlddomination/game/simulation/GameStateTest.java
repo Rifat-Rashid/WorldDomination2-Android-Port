@@ -2011,6 +2011,49 @@ public final class GameStateTest {
     }
 
     @Test
+    public void sourceMixedPropagandaAndSpyResultsUseTheSameOrderInBothSlots() {
+        for (boolean propagandaFirst : new boolean[]{false, true}) {
+            // Original Easy seed 129 with both actions against nation 1, city 4.
+            GameSetup setup = new GameSetup(129L);
+            setup.setDifficulty(0);
+            for (int leader = 0; leader < 4; leader++) {
+                assertTrue(setup.toggleOpponent(leader));
+            }
+            GameState game = new GameState(setup);
+            if (propagandaFirst) queueMixedReportPropaganda(game);
+            game.selectAction(GameState.Action.ATTACK);
+            assertTrue(game.configureAttack(1, 4, "spy1"));
+            assertTrue(game.selectSpyBuilding("factory"));
+            assertTrue(game.acceptSelectedAction());
+            if (!propagandaFirst) queueMixedReportPropaganda(game);
+
+            game.confirmTurn();
+
+            List<String> attacker = game.getMessages(0);
+            List<String> defender = game.getMessages(1);
+            assertTrue(attacker.toString(), attacker.get(0).startsWith("You gained 12.000.000 citizens from propaganda"));
+            assertTrue(attacker.toString(), attacker.get(1).startsWith("YOUR SPY STOLE"));
+            assertTrue(attacker.toString(), attacker.get(1).contains("$8.000.000"));
+            assertTrue(defender.toString(), defender.get(0).startsWith("You lost 12.000.000 citizens from propaganda"));
+            assertTrue(defender.toString(), defender.get(1).startsWith("AN ENEMY SPY STOLE"));
+            assertTrue(defender.toString(), defender.get(1).contains("$8.000.000"));
+            assertEquals(1, game.getLastTurnSpyMissions().size());
+            assertEquals(12, game.getLastTurnPropagandaEvents().get(0).transferredMillions);
+            assertEquals(88, game.getHuman().moneyMillions);
+            assertEquals(510, game.getHuman().populationMillions);
+            assertEquals(77, game.getPlayerState(1).moneyMillions);
+            assertEquals(438, game.getPlayerState(1).populationMillions);
+            assertEquals(0.40503046871963455, game.createPresentationRandomCopy().nextDouble(), 0d);
+        }
+    }
+
+    private static void queueMixedReportPropaganda(GameState game) {
+        game.selectAction(GameState.Action.PROPAGANDA);
+        assertTrue(game.configurePropaganda(1, 4));
+        assertTrue(game.acceptSelectedAction());
+    }
+
+    @Test
     public void spyTargetsPopulatedCityAndDifficultyCapsStolenFunds() {
         GameState state = new GameState(0, 47L, false);
         GameState.PlayerState attacker = state.getHuman();

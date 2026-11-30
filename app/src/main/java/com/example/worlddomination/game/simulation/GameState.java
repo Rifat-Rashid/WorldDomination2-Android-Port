@@ -3598,15 +3598,8 @@ public final class GameState {
         // draws during turnResults, then creates the battle script and consumes
         // its 15 presentation timer values before later result scoring.
         consumeSourceBattleTimerDraws();
-        // Battle.createBattleScriptVars replays spy results in reverse order.
-        // Build every theft first; only then clamp transfers to live balances.
-        for (int index = spyOutcomes.size() - 1; index >= 0; index--) {
-            applySpyOutcome(spyOutcomes.get(index), newlyInvented);
-        }
-        // Battle.createBattleScriptVars builds its result list in action order,
-        // then replays that list backwards. Its score/event order is therefore
-        // propaganda, religion (Mass Media), resources. These calls consume the
-        // same random stream as later production and research.
+        // Battle.createBattleScriptVars walks the sorted result list backwards:
+        // propaganda, battle (including spy theft), religion, then resources.
         for (int playerIndex = players.length - 1; playerIndex >= 0; playerIndex--) {
             PlayerState actor = players[playerIndex];
             if (!actor.alive) {
@@ -3619,6 +3612,10 @@ public final class GameState {
                     resolvePropaganda(order, populationChanges, 0);
                 }
             }
+        }
+        // Roll every theft before settlement, then transfer and report in source order.
+        for (int index = spyOutcomes.size() - 1; index >= 0; index--) {
+            applySpyOutcome(spyOutcomes.get(index), newlyInvented);
         }
         for (int playerIndex = players.length - 1; playerIndex >= 0; playerIndex--) {
             PlayerState actor = players[playerIndex];

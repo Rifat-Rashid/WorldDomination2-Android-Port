@@ -316,6 +316,10 @@
       "defenseInterceptionPreservesTheOriginalBattleReport"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "mixedActionFooterShowsPropagandaBeforeSpyInBothSlots"
+    ],
+    [
       "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest",
       "equipmentRowShowsThreeSourceSwitchFramesAndPreviewCount"
     ],
