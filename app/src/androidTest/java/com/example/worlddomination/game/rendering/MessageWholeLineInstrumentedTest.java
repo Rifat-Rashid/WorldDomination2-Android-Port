@@ -99,7 +99,24 @@ public final class MessageWholeLineInstrumentedTest {
             byte[] handoffFooter = readArea(app, viewport, "messageViewport");
             byte[] handoffPortrait = readArea(app, viewport, "portraitStrip");
             assertTrue("The report glyphs are painted at handoff", hasGreenTextInk(handoffFooter));
-            assertTrue("The welcome glyphs are painted at handoff", hasGreenTextInk(handoffPortrait));
+            Field text = SourceActionInstruction.class.getDeclaredField("text");
+            text.setAccessible(true);
+            try {
+                text.set(instruction, null);
+                SourceBattleCleanupInstrumentedTest.capture(app, "source-research-result-footer-no-welcome.png");
+                byte[] blankPortrait = readArea(app, viewport, "portraitStrip");
+                assertArrayEquals("The portrait instruction leaves the footer undisturbed",
+                        handoffFooter, readArea(app, viewport, "messageViewport"));
+
+                drawWelcomeReference(app, viewport);
+                byte[] reference = readArea(app, viewport, "portraitStrip");
+                assertFalse("The projected welcome glyphs change the blank portrait strip",
+                        Arrays.equals(blankPortrait, reference));
+                assertArrayEquals("The handoff paints the reference welcome glyphs in the portrait strip",
+                        reference, handoffPortrait);
+            } finally {
+                text.set(instruction, SourceActionInstruction.WELCOME);
+            }
             step.invoke(app, 1f / 24f);
             assertNull("The first canonical tick clears WELCOME", instruction.getText());
             SourceBattleCleanupInstrumentedTest.capture(app, "source-research-result-footer-canonical.png");
@@ -308,6 +325,29 @@ public final class MessageWholeLineInstrumentedTest {
             assertFalse("The still-active welcome should be painted in the portrait strip",
                     Arrays.equals(portrait, readArea(app, viewport, "portraitStrip")));
         });
+    }
+
+    private static void drawWelcomeReference(WorldDominationGame app, Viewport viewport)
+            throws Exception {
+        Rectangle strip = (Rectangle) field(app, "portraitStrip");
+        BitmapFont font = (BitmapFont) field(app, "font");
+        SpriteBatch reference = new SpriteBatch();
+        Color previous = new Color(font.getColor());
+        float scaleX = font.getScaleX(), scaleY = font.getScaleY();
+        try {
+            reference.setProjectionMatrix(viewport.getCamera().combined);
+            font.getData().setScale(7f / font.getLineHeight());
+            font.setColor(.17f, .95f, .30f, 1f);
+            GlyphLayout welcome = new GlyphLayout(font, SourceActionInstruction.WELCOME);
+            reference.begin();
+            font.draw(reference, welcome, strip.x + 2f,
+                    strip.y + (strip.height + welcome.height) / 2f);
+            reference.end();
+        } finally {
+            font.getData().setScale(scaleX, scaleY);
+            font.setColor(previous);
+            reference.dispose();
+        }
     }
 
     private static boolean hasGreenTextInk(byte[] rgba) {
