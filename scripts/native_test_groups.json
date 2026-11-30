@@ -363,6 +363,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "planningAndCancelingOrdersKeepThePreviousTurnReportInTheFooter"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
       "economyMenusRouteTouchesReserveBudgetsAndRefundTheirOwnSlots"
     ],
     [
