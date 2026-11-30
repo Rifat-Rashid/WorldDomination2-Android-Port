@@ -1194,7 +1194,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             cityRenderer.tick(game);
         }
         showExitPromptSeconds = Math.max(0f, showExitPromptSeconds - seconds);
-        if (sourceFrameReady) advanceBattleAnimations(seconds);
+        GameState.Action revealedAction = sourceFrameReady
+                ? advanceBattleAnimations(seconds) : null;
         if (game != null) {
             if (confirmTurnAnimation.tick(seconds)) confirmTurnAndPreparePlayback();
             synchronizeTurnControls();
@@ -1212,17 +1213,20 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 defense.advanceHostFrame();
             for (SourceRocketDefenseController defense : sourceRocketDefenseControllers)
                 defense.advanceHostFrame();
+            // View.interval_func starts Propaganda after the current host frame.
+            if (revealedAction == GameState.Action.PROPAGANDA && cityRenderer != null)
+                cityRenderer.playPropagandaEvents(game, frameRandom);
             // Source interval callbacks dispatch after every retained clip's frame.
             if (hiddenBattleEffects.isActive()) hiddenBattleEffects.dispatchIntervals(hiddenBattleListener);
         }
         advanceOutcomeSequence();
     }
 
-    private void advanceBattleAnimations(float seconds) {
+    private GameState.Action advanceBattleAnimations(float seconds) {
         // Flash starts with its artwork available. Keep every presentation clock
         // together while the native asynchronous atlas finishes loading.
         if (turnPlaybackSequence.isBlockingInput()
-                && (flashAnimationAssets == null || !flashAnimationAssets.isLoaded())) return;
+                && (flashAnimationAssets == null || !flashAnimationAssets.isLoaded())) return null;
         for (int index = 0; index < apacheMarineAnimations.size(); index++) {
             apacheMarineAnimations.get(index).advanceAttachedTimelines();
         }
@@ -1257,9 +1261,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         } else if (!turnPlaybackSequence.isWaitingForActionLabels()) {
             turnActionDisplay.hide();
         }
-        if (revealedAction == GameState.Action.PROPAGANDA && cityRenderer != null) {
-            cityRenderer.playPropagandaEvents(game, game.getLastTurnPropagandaEvents());
-        }
         if (previousPhase == TurnPlaybackSequence.Phase.CLEANUP_HANDOFF
                 && turnPlaybackSequence.getPhase() == TurnPlaybackSequence.Phase.IDLE) {
             finishBattlePresentation();
@@ -1285,7 +1286,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
         }
         if (flashAnimationAssets == null || !flashAnimationAssets.isLoaded()) {
-            return;
+            return revealedAction;
         }
         for (FlashActionBuildingAnimation animation : actionBuildingAnimations) {
             animation.tick();
@@ -1331,7 +1332,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     rocket.visitWaitingSourceOrdinary();
             }
         }
-        if (turnPlaybackSequence.isWaitingForActionLabels()) return;
+        if (turnPlaybackSequence.isWaitingForActionLabels()) return revealedAction;
         for (int i = battleAnimations.size() - 1; i >= 0; i--) {
             BattleAnimationSequence animation = battleAnimations.get(i);
             if (animation.tick() && animation.audioCue != null) {
@@ -1346,7 +1347,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 || tickerDecision == SourceBattleTicker.FrameDecision.SUPPRESS
                 || turnPlaybackSequence.isWaitingForActionLabels()
                 || previousPhase == TurnPlaybackSequence.Phase.ACTION_LABELS) {
-            return;
+            return revealedAction;
         }
         if (turnPlaybackSequence.isReadyForBattle()) battleRecordClock.tick();
         for (int i = submarineBattleAnimations.size() - 1; i >= 0; i--) {
@@ -1362,6 +1363,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
         }
         sourceUnitPlayback.advanceFrame();
+        return revealedAction;
     }
 
     private boolean advanceRocketUnit(FlashRocketAnimation animation,

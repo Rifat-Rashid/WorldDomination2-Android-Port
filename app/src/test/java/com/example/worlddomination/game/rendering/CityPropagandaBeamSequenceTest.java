@@ -13,16 +13,18 @@ public final class CityPropagandaBeamSequenceTest {
 
         sequence.play(0, 3);
 
-        assertEquals(0, sequence.getFrameIndex(0));
+        assertEquals(2, sequence.getFrameIndex(0));
         assertEquals(-1, sequence.getFrameIndex(1));
         assertEquals(3, sequence.getAttackerColor(0));
         assertTrue(sequence.isPlaying());
+        for (int tick = 1; tick <= 14; tick++) {
+            sequence.tick();
+            assertEquals(2 + tick, sequence.getFrameIndex(0));
+        }
         sequence.tick();
         assertEquals(1, sequence.getFrameIndex(0));
-        for (int tick = 1; tick < CityPropagandaBeamSequence.SOURCE_FRAME_COUNT; tick++) {
-            sequence.tick();
-        }
-        assertEquals(0, sequence.getFrameIndex(0));
+        sequence.tick();
+        assertEquals(2, sequence.getFrameIndex(0));
     }
 
     @Test
@@ -32,13 +34,13 @@ public final class CityPropagandaBeamSequenceTest {
         sequence.play(0, 2);
         sequence.play(1, 5);
 
-        assertEquals(0, sequence.getFrameIndex(0));
-        assertEquals(CityPropagandaBeamSequence.SECOND_BEAM_START_FRAME - 1,
+        assertEquals(2, sequence.getFrameIndex(0));
+        assertEquals(CityPropagandaBeamSequence.SOURCE_START_FRAME - 1,
                 sequence.getFrameIndex(1));
         assertEquals(5, sequence.getAttackerColor(1));
         sequence.tick();
-        assertEquals(1, sequence.getFrameIndex(0));
-        assertEquals(CityPropagandaBeamSequence.SECOND_BEAM_START_FRAME,
+        assertEquals(3, sequence.getFrameIndex(0));
+        assertEquals(CityPropagandaBeamSequence.SOURCE_START_FRAME,
                 sequence.getFrameIndex(1));
     }
 
