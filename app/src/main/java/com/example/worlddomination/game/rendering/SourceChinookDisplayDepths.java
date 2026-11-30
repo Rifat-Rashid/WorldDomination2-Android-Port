@@ -5,7 +5,7 @@ import java.util.Objects;
 /** Source battle-parent depth handles for Chinook, tank base, and turret. */
 public final class SourceChinookDisplayDepths
         implements FlashChinookTankAnimation.ActorFrameListener {
-    /** Stable owner across the tank_noShade to tankBase body replacement. */
+    /** Stable owner for the tank unit before and after its body attaches. */
     public static final class Binding implements SourceStoppedClipQueue.Clip {
         public final FlashChinookTankAnimation animation;
         public final int actorIndex;
@@ -26,6 +26,7 @@ public final class SourceChinookDisplayDepths
             unitName = "unit" + sourceParameter / 5;
         }
 
+        /** The carried tank has no body entry until deployment. */
         public SourceDisplayList.Entry<BattlefieldDisplayState.Item> body() { return body; }
         public SourceDisplayList.Entry<BattlefieldDisplayState.Item> shadow() { return shadow; }
         public SourceDisplayList.Entry<BattlefieldDisplayState.Item> dot() { return dot; }
@@ -36,10 +37,12 @@ public final class SourceChinookDisplayDepths
         }
 
         private void attachInitial() {
-            // Presenter constructs top, base, carrier; each Unit attaches its
-            // body before optional shadow and permanent targetDot.
-            int bodyDepth = actorIndex == 2 ? sourceParameter : state.nextDepth();
-            body = attach(BattlefieldDisplayState.Kind.UNIT_BODY, unitName, bodyDepth);
+            // The case-sensitive tank_noShade lookup fails. Its Unit and
+            // targetDot still exist, and the attempted depth stays available.
+            if (actorIndex != 1) {
+                int bodyDepth = actorIndex == 2 ? sourceParameter : state.nextDepth();
+                body = attach(BattlefieldDisplayState.Kind.UNIT_BODY, unitName, bodyDepth);
+            }
             if (actorIndex == 0) {
                 shadow = attach(BattlefieldDisplayState.Kind.UNIT_SHADOW,
                         "shadow_" + unitName, state.nextDepth());
@@ -48,10 +51,8 @@ public final class SourceChinookDisplayDepths
                     "targetDot" + unitName, state.nextDepth());
         }
 
-        private void replaceTankBase() {
-            state.remove(body);
-            // Unit.as:1200–1203 attaches tankBase at depth_, replacing the
-            // authored occupant (land01 in the legal seed-0 alias capture).
+        private void attachTankBase() {
+            // Unit attaches tankBase at depth_, replacing any authored occupant.
             body = attach(BattlefieldDisplayState.Kind.UNIT_BODY,
                     unitName, sourceParameter);
         }
@@ -98,14 +99,16 @@ public final class SourceChinookDisplayDepths
         if (nativeActorIndex == 0) return;
         Binding binding = bindings[nativeActorIndex];
         if (nativeActorIndex == 1) {
-            if (bodyChanged) binding.replaceTankBase();
-            int desired = "tankBase".equals(binding.animation.getActor(1).linkage)
-                    ? (int) Math.floor(sourceY / 10d) * 500 + 120
-                            + binding.sourceParameter
-                    : bindings[0].body.getDepth() - 2;
+            if (bodyChanged) binding.attachTankBase();
+            if (binding.body == null) return;
+            int desired = (int) Math.floor(sourceY / 10d) * 500 + 120
+                    + binding.sourceParameter;
             state.clips().swapDepths(binding.body, desired);
         } else {
-            state.clips().swapDepths(binding.body, bindings[1].body.getDepth() + 1);
+            // An undefined tail clip yields NaN in the source and leaves the
+            // turret at its existing depth until the base attaches.
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> base = bindings[1].body;
+            if (base != null) state.clips().swapDepths(binding.body, base.getDepth() + 1);
         }
     }
 }

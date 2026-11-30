@@ -28,7 +28,7 @@ public final class SourceBattleUnitAllocation {
             parameter += 20;
         } else if (FlashBattleRoutes.supportsChinookTank(event)) {
             // Install the original top/base/carrier handles immediately after
-            // route construction, including the recovered native tank alias.
+            // route construction. The carried tank body attaches on deployment.
             parameter += 15;
         } else if (FlashBattleRoutes.supportsSuicideBomber(event)) {
             // SourceSuicideDisplayDepths installs the real body/tint/dot and

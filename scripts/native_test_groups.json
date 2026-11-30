@@ -530,6 +530,10 @@
       "firingSatelliteCarriesBothLaserEndpointsThroughThePhoneCamera"
     ],
     [
+      "com.example.worlddomination.game.rendering.SatelliteRenderingInstrumentedTest",
+      "firingLaserPassesBehindTheOriginalSolarPanel"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
       "satelliteAndConcurrentChinookKeepSourceOrderThroughCleanup"
     ],
@@ -575,7 +579,7 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceChinookDepthsInstrumentedTest",
-      "legalChinookBattleMatchesAliasResolvedSourceDepthsEveryFrame"
+      "legalChinookBattleMatchesLiteralSourceDepthsEveryFrame"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceChinookDepthRenderingInstrumentedTest",

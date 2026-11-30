@@ -95,7 +95,7 @@ public final class BattleAnimationSequence {
         return false;
     }
 
-    boolean isBattleRootImpact() {
+    public boolean isBattleRootImpact() {
         return satelliteOwner != null;
     }
 

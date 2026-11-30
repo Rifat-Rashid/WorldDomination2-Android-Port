@@ -10,6 +10,9 @@ public final class FlashSatelliteAnimation implements SourceStoppedClipQueue.Cli
     }
 
     private final FlashBattleRoutes.SatelliteStrike route;
+    private BattlefieldDisplayState display;
+    private SourceDisplayList.Entry<BattlefieldDisplayState.Item> body;
+    private SourceDisplayList.Entry<BattlefieldDisplayState.Item> impactClip;
     private int delayTicks;
     private float sourceX;
     private float sourceY;
@@ -168,8 +171,25 @@ public final class FlashSatelliteAnimation implements SourceStoppedClipQueue.Cli
         }
     }
 
+    public void bindDisplay(BattlefieldDisplayState display, int precedingUnitParameter) {
+        this.display = display;
+        String name = "unit" + (precedingUnitParameter / 5 + 1);
+        body = display.bindUnitRole(name, BattlefieldDisplayState.Kind.UNIT_BODY, this);
+        display.bindUnitRole("targetDot" + name, BattlefieldDisplayState.Kind.UNIT_DOT, this);
+    }
+
+    public void attachImpact(BattleAnimationSequence impact) {
+        impactClip = display.attach(BattlefieldDisplayState.Kind.EFFECT, 0,
+                body.getValue().name + "explosion", impact, display.nextDepth());
+    }
+
     @Override public void detach() {
         clipVisible = false;
+        if (display != null) {
+            display.remove(body);
+            display.remove(impactClip);
+            // Presenter removes MC and explosionMC. targetDot remains on the battle parent.
+        }
     }
 
     public float getSourceX() {

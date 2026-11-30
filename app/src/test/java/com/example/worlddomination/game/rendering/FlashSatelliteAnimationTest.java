@@ -1,12 +1,45 @@
 package com.example.worlddomination.game.rendering;
 
+import com.badlogic.gdx.utils.JsonReader;
+
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
 public final class FlashSatelliteAnimationTest {
+    @Test public void eachSatelliteReleasesOnlyItsOwnBodyAndImpact() {
+        BattlefieldDisplayState display = new BattlefieldDisplayState();
+        FlashAnimationTimeline timeline = FlashAnimationTimeline.fromSymbol(new JsonReader().parse(
+                "{id:1662,linkage:explosion_warhead_4,timeline:{frames:[[]]}}"), 24f);
+        FlashSatelliteAnimation[] satellites = new FlashSatelliteAnimation[2];
+        BattleAnimationSequence[] effects = new BattleAnimationSequence[2];
+        for (int i = 0; i < satellites.length; i++) {
+            String name = "unit" + (i + 1);
+            display.attach(BattlefieldDisplayState.Kind.AUTHORED, i, name, null, 420 + i * 2);
+            display.attach(BattlefieldDisplayState.Kind.AUTHORED, i, "targetDot" + name, null, 421 + i * 2);
+            satellites[i] = new FlashSatelliteAnimation(
+                    FlashBattleRoutes.createSatelliteStrike(i, i + 1, 0, i + 1, "chr"), 0);
+            satellites[i].bindDisplay(display, i * 5);
+        }
+        for (int i = 0; i < satellites.length; i++) {
+            effects[i] = BattleAnimationSequence.satelliteImpact(timeline, satellites[i]);
+            satellites[i].attachImpact(effects[i]);
+        }
+        satellites[0].detach();
+        assertNull(display.clips().atDepth(420));
+        assertNull(display.clips().atDepth(424));
+        assertSame(satellites[0], display.clips().atDepth(421).getValue().owner);
+        assertSame(satellites[1], display.clips().atDepth(422).getValue().owner);
+        assertSame(effects[1], display.clips().atDepth(425).getValue().owner);
+        satellites[1].detach();
+        assertSame(satellites[1], display.clips().atDepth(423).getValue().owner);
+        assertNull(display.clips().atDepth(425));
+    }
+
     @Test public void waitingClipPublishesItsPoseBeforeTheActivationGate() {
         FlashSatelliteAnimation animation = new FlashSatelliteAnimation(
                 FlashBattleRoutes.createSatelliteStrike(0, 1, 0, 1, "chr"), 2);
