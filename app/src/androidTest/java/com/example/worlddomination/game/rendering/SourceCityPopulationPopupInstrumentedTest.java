@@ -19,6 +19,7 @@ import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.ui.SourceRivalRelationship;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 
 import org.junit.Test;
@@ -81,6 +82,15 @@ public final class SourceCityPopulationPopupInstrumentedTest {
             hover(input, city);
             assertEquals("A desktop or stylus rollover follows Flash", HUMAN_CITY, popup(app));
             assertArrayEquals(activePixels, readPopupCrop(app));
+            SourceRivalRelationship mood = (SourceRivalRelationship) field("rivalRelationship").get(app);
+            Rectangle firstRival = ((Rectangle[]) field("portraitCards").get(app))[0];
+            Vector2 face = screen(app, firstRival.x + firstRival.width / 2f, firstRival.y + firstRival.height / 2f);
+            hover(input, face);
+            assertEquals("Moving to a rival closes the city readout", -1, popup(app));
+            assertTrue("The same movement opens the rival's mood", mood.getTextFrame() >= SourceRivalRelationship.FIRST_MOOD_FRAME);
+            hover(input, city);
+            assertEquals(SourceRivalRelationship.BLANK_TEXT_FRAME, mood.getTextFrame());
+            assertEquals(HUMAN_CITY, popup(app));
             hover(input, blank);
             assertEquals("Leaving the city clears the popup", -1, popup(app));
             assertArrayEquals(originalPixels, readPopupCrop(app));
