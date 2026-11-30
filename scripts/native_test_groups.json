@@ -308,6 +308,10 @@
       "spyMoneyOnlyReportUsesSourceLinesBeforeResearch"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "propagandaFooterKeepsGenuineTransfersAndOmitsZero"
+    ],
+    [
       "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest",
       "equipmentRowShowsThreeSourceSwitchFramesAndPreviewCount"
     ],
