@@ -12,6 +12,8 @@ public final class SourcePortraitInstructionStrip {
     private static final int CROP_Y = 124;
     private static final int CROP_WIDTH = 360;
     private static final int CROP_HEIGHT = 17;
+    private static final float MOOD_SOURCE_X = 210.55f - 207f;
+    private static final float MOOD_SOURCE_Y = 96.6f - 95f;
     private static final float STRIP_HEIGHT = 10f;
     private static final float HORIZONTAL_PADDING = 6f;
 
@@ -37,6 +39,22 @@ public final class SourcePortraitInstructionStrip {
         float previousColor = batch.getPackedColor();
         batch.setColor(Color.WHITE);
         batch.draw(crop, strip.x, strip.y, strip.width, strip.height);
+        batch.setPackedColor(previousColor);
+    }
+
+    public void drawMood(SpriteBatch batch, OriginalFlashAnimationAssets assets,
+                         Rectangle strip, int moodTier) {
+        int shape = assets.getRivalMoodTextShape(moodTier);
+        TextureRegion text = assets.getShape(shape);
+        if (text == null || strip.width <= 0f) return;
+        float scale = strip.width / CROP_WIDTH;
+        float left = strip.x + (MOOD_SOURCE_X + assets.getShapeOriginX(shape)) * scale;
+        float height = text.getRegionHeight() * scale;
+        float bottom = strip.y + strip.height
+                - (MOOD_SOURCE_Y + assets.getShapeOriginY(shape)) * scale - height;
+        float previousColor = batch.getPackedColor();
+        batch.setColor(Color.WHITE);
+        batch.draw(text, left, bottom, text.getRegionWidth() * scale, height);
         batch.setPackedColor(previousColor);
     }
 }

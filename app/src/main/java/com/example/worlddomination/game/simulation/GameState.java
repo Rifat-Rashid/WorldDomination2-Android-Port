@@ -3351,6 +3351,11 @@ public final class GameState {
         return ((ReferenceRandom) random).copy();
     }
 
+    /** SetupMenu.restart inherits the resolved game's RNG, independent of score animation. */
+    public GameSetup createRestartSetup() {
+        return new GameSetup(((ReferenceRandom) random).copy());
+    }
+
     /** Returns a private copy of the match-start score-animation stream. */
     public ReferenceRandom createOutcomePresentationRandomCopy() {
         if (initialOutcomeRandom == null) {

@@ -135,19 +135,31 @@ public final class GameSetupTest {
     }
 
     @Test
-    public void restartedSetupContinuesMenuRandomStreamIndependentOfMatchDraws() {
-        GameSetup actualSetup = new GameSetup(0L);
-        assertTrue(actualSetup.toggleOpponent(0));
-        GameState actualGame = new GameState(actualSetup);
-        assertTrue(actualGame.getPlayerState(1).alive);
-        GameSetup actualRematch = actualSetup.createNextSetup();
+    public void restartAfterNaturalDefeatContinuesTheCanonicalRandomStream() {
+        GameSetup setup = new GameSetup(1L);
+        assertTrue(setup.toggleOpponent(0));
+        assertTrue(setup.toggleOpponent(1));
+        GameState game = new GameState(setup);
+        for (int turn = 0; turn < 29; turn++) {
+            while (game.getPendingHumanDiplomacyProposal() != null) {
+                assertTrue(game.respondToDiplomacyProposal(false));
+            }
+            game.selectAction(GameState.Action.RESOURCES);
+            assertTrue(game.acceptSelectedAction());
+            game.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue(game.acceptSelectedAction());
+            game.confirmTurn();
+        }
+        assertEquals(GameState.MatchStatus.DEFEAT, game.getMatchStatus());
+        assertEquals(29, game.getTurn());
 
-        ReferenceRandom expectedMenuRandom = new ReferenceRandom(0L);
-        expectedMenuRandom.nextInt(5);
-        expectedMenuRandom.nextInt(5);
-        GameSetup expectedRematch = new GameSetup(expectedMenuRandom);
-        assertEquals(expectedRematch.getPlayerColor(), actualRematch.getPlayerColor());
-        assertEquals(expectedRematch.getStartingBuilding(), actualRematch.getStartingBuilding());
-        assertFalse(actualRematch.canStart());
+        // Python SetupMenu.restart after the captured seed-1 campaign.
+        GameSetup restart = game.createRestartSetup();
+        assertEquals(1, restart.getPlayerColor());
+        assertEquals(1, restart.getStartingBuilding());
+        assertEquals(1, restart.getDifficulty());
+        assertFalse(restart.canStart());
+        assertEquals(0.05258293042782092, restart.copyGameplayRandom().nextDouble(), 0d);
+        assertEquals(0.10340270920963646, game.createPresentationRandomCopy().nextDouble(), 0d);
     }
 }

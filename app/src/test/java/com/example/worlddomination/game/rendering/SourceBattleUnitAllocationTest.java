@@ -320,8 +320,7 @@ public final class SourceBattleUnitAllocationTest {
                 "original/runtime/battle_anchors.json")), StandardCharsets.UTF_8);
         Map<String, FlashBattleRoutes.Point> points = FlashBattleRoutes.parseAnchors(anchors);
         return new FlashSuicideBomberAnimation(FlashBattleRoutes.createSuicideBomberAttack(
-                0, 1, 0, 1, points),
-                com.example.worlddomination.game.audio.OriginalAudio.Cue.SUICIDE_SCREAM, 0);
+                0, 1, 0, 1, points), 0);
     }
 
     private static FlashAnimationTimeline.Frame battleFrame() throws Exception {

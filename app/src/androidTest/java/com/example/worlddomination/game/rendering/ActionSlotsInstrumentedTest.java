@@ -43,6 +43,9 @@ import static org.junit.Assert.*;
 /** Real viewport/touch routing for source empty-tube Skip and fixed-slot cancellation. */
 @RunWith(AndroidJUnit4.class)
 public final class ActionSlotsInstrumentedTest {
+    // Include adjacent source samples so a runner's physical pixel grid cannot
+    // quantize away the sub-one-point change at a small handset resolution.
+    private static final float[] ORANGE_REGARD_TRANSITION = {.70f, .71f, .72f, .735f, .75f, .76f, .77f};
     @Test public void tubesOfferSkipKeepSecondActionAndResolveOnlyAcceptedActions() throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);
@@ -341,7 +344,7 @@ public final class ActionSlotsInstrumentedTest {
             activate.invoke(app, state);
 
             assertRivalStatus(app, state, source, "initial");
-            int before = sampleOrangeMeterBoundary(app, source);
+            int[] before = sampleOrangeMeterTransition(app, source);
             queueEconomy(app, state);
             advance(app, 24);
             tap(app, (Rectangle) field("confirmButton").get(app));
@@ -349,9 +352,19 @@ public final class ActionSlotsInstrumentedTest {
             advance(app, 20);
             assertEquals(1, state.getTurn());
             assertRivalStatus(app, state, source, "settled");
-            int after = sampleOrangeMeterBoundary(app, source);
-            assertTrue("Source regard grows from 70 to 77 across the sample point: "
-                    + before + " -> " + after, after > before + 140);
+            int[] after = sampleOrangeMeterTransition(app, source);
+            int greatestIncrease = 0;
+            for (int index = 0; index < ORANGE_REGARD_TRANSITION.length; index++) {
+                greatestIncrease = Math.max(greatestIncrease, after[index] - before[index]);
+            }
+            assertTrue("Source regard grows from 70 to 77 inside the fitted transition band: "
+                    + greatestIncrease, greatestIncrease > 140);
+            int filledControl = ORANGE_REGARD_TRANSITION.length;
+            int emptyControl = filledControl + 1;
+            assertEquals("Already filled control is unchanged", before[filledControl],
+                    after[filledControl], 12);
+            assertEquals("Still-empty control is unchanged", before[emptyControl],
+                    after[emptyControl], 12);
             capture(app, "source-rival-status-turn1.png");
         });
     }
@@ -384,26 +397,48 @@ public final class ActionSlotsInstrumentedTest {
         }
     }
 
-    private static int sampleOrangeMeterBoundary(WorldDominationGame app, JsonValue source)
+    private static int[] sampleOrangeMeterTransition(WorldDominationGame app, JsonValue source)
             throws Exception {
         Rectangle orange = ((Rectangle[]) field("portraitCards").get(app))[1];
         Viewport viewport = (Viewport) field("viewport").get(app);
-        Vector2 sample = projectSourceMeter(viewport, orange, source, source.get("initial").get(1), 0.735f);
-        Pixmap pixel = ScreenUtils.getFrameBufferPixmap((int) sample.x, (int) sample.y, 1, 1);
+        JsonValue rival = source.get("initial").get(1);
+        int[] values = new int[ORANGE_REGARD_TRANSITION.length + 2];
+        Pixmap pixels = ScreenUtils.getFrameBufferPixmap(0, 0,
+                Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         try {
-            return rgbSum(pixel.getPixel(0, 0));
+            for (int index = 0; index < ORANGE_REGARD_TRANSITION.length; index++) {
+                Vector2 point = projectSourceMeter(viewport, orange, source, rival,
+                        ORANGE_REGARD_TRANSITION[index]);
+                values[index] = rgbSum(pixels.getPixel((int) point.x, (int) point.y));
+            }
+            Vector2 filled = projectSourceMeter(viewport, orange, source, rival, .20f);
+            Vector2 empty = projectSourceMeter(viewport, orange, source, rival, .90f);
+            values[ORANGE_REGARD_TRANSITION.length] = rgbSum(
+                    pixels.getPixel((int) filled.x, (int) filled.y));
+            values[ORANGE_REGARD_TRANSITION.length + 1] = rgbSum(
+                    pixels.getPixel((int) empty.x, (int) empty.y));
+            return values;
         } finally {
-            pixel.dispose();
+            pixels.dispose();
         }
     }
 
     private static Vector2 projectSourceMeter(Viewport viewport, Rectangle card, JsonValue source,
                                               JsonValue rival, float fraction) {
-        float offsetX = rival.getFloat("meterLeft")
+        // LandscapeUI.patch source (278 + 93 * slot, 16, 8, 72) fits the
+        // stage into the authored meter well without stretching its height.
+        int wellHeight = Math.max(1, Math.round(card.height) - 15);
+        float scale = Math.min(3f / 8f, wellHeight / 72f);
+        int fittedWidth = Math.max(1, (int) Math.rint(8f * scale));
+        int fittedHeight = Math.max(1, (int) Math.rint(72f * scale));
+        float left = card.x + card.width - 6f - fittedWidth / 2;
+        float top = card.y + card.height - 8f - wellHeight / 2 + fittedHeight / 2;
+        float xInCrop = rival.getFloat("meterLeft")
                 + rival.getFloat("meterXScale") * source.getFloat("maskWidth") / 2f;
-        float y = card.y + 7f + (88f - rival.getFloat("meterBase") + fraction * source.getFloat("maskHeight"))
-                * (card.height - 15f) / 72f;
-        return viewport.project(new Vector2(card.x + card.width - 7f + 3f * offsetX / 8f, y));
+        float yInCrop = rival.getFloat("meterBase") - 16f
+                - fraction * source.getFloat("maskHeight");
+        return viewport.project(new Vector2(left + fittedWidth * xInCrop / 8f,
+                top - fittedHeight * yInCrop / 72f));
     }
 
     private static int rgbSum(int rgba) {

@@ -61,6 +61,7 @@ public final class BattlefieldCityRenderer {
     private final OriginalFlashAnimationAssets flashAssets;
     private final CityBioloadCloudRenderer bioloadCloudRenderer;
     private final BattlefieldCityOrderMarkerRenderer orderMarkerRenderer;
+    private final SourceCityPopulationPopup populationPopup = new SourceCityPopulationPopup();
     private final PresentationState canonicalState = new PresentationState();
     private final PresentationState battleState = new PresentationState();
     private PresentationState activeState = canonicalState;
@@ -602,6 +603,11 @@ public final class BattlefieldCityRenderer {
     /** Draws one city root, including its retained child overlays and clouds. */
     public void drawCityBody(SpriteBatch batch, Rectangle mapBounds, GameState game,
                              String selectedEquipment, int address) {
+        drawCityBody(batch, mapBounds, game, selectedEquipment, address, false);
+    }
+
+    public void drawCityBody(SpriteBatch batch, Rectangle mapBounds, GameState game,
+                             String selectedEquipment, int address, boolean showPopulation) {
         if (game == null || address < 0 || address >= CITY_COUNT) return;
         int playerId = address / BattlefieldCityLayout.CITIES_PER_PLAYER;
         int cityIndex = address % BattlefieldCityLayout.CITIES_PER_PLAYER;
@@ -641,6 +647,15 @@ public final class BattlefieldCityRenderer {
                 }
                 batch.draw(frame.region, drawBounds.x, drawBounds.y,
                         drawBounds.width, drawBounds.height);
+                // citizensMovie is an authored child of the city, inside its
+                // tint and alpha. It only opens outside battle playback, when
+                // the earlier gunfire and propaganda children are stopped.
+                if (showPopulation && playerId == 0 && activeState == canonicalState) {
+                    populationPopup.draw(batch, mapBounds, cityIndex, owner.getReligionCode(),
+                            cityAssets.getArtworkScale(), city.populationMillions,
+                            flashAssets.getShape(OriginalFlashAnimationAssets.CITY_POPULATION_BACKDROP_SHAPE_ID),
+                            cityAssets.getPopulationDigits());
+                }
                 if (selection != BattlefieldCitySelection.Tint.DEFAULT)
                     batch.setShader(previousShader);
                 if (alpha < 1f) batch.setColor(red, green, blue, previousAlpha);

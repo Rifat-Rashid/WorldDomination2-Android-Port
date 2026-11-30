@@ -134,6 +134,7 @@
     "com.example.worlddomination.game.rendering.SourceHiddenHelpContextRecoveryInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceHiddenOutcomeInstrumentedTest",
     "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
     "com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest",
     "com.example.worlddomination.game.rendering.ManualSaveProcessRestartInstrumentedTest"
   ],
@@ -207,6 +208,7 @@
         "com.example.worlddomination.game.rendering.SourceHiddenHelpContextRecoveryInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceHiddenOutcomeInstrumentedTest",
         "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
         "com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest",
         "com.example.worlddomination.game.rendering.ManualSaveProcessRestartInstrumentedTest"
       ],
@@ -457,6 +459,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
+      "naturalIncomingOfferBlocksHelpWithoutChangingTheMatch"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest",
       "acceptedHumanDemandAppearsInTheBattlefieldResults"
     ],
     [
@@ -617,7 +623,11 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceSuicideAudioInstrumentedTest",
-      "legalSuicideImpactUsesOriginalCueOnceAtPreMovePan"
+      "legalSuicideUsesActorScreamAndOriginalImpactAtPreMovePans"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceSuicideAudioInstrumentedTest",
+      "enablingSourceSoundDuringDisappearanceStartsScreamOnNextRequest"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBattlePhaseIsolationInstrumentedTest",
@@ -842,6 +852,10 @@
     [
       "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest",
       "tapsUseDrawnRivalCardsAndRespectGesturesAndOverlays"
+    ],
+    [
+      "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest",
+      "regardMeterAndPortraitHoverMatchOriginalWithoutSelectingAnAction"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest",
@@ -1234,6 +1248,14 @@
     [
       "com.example.worlddomination.game.rendering.SourceHiddenOutcomeInstrumentedTest",
       "cheatedVictoryShowsAuthoredScoreWithoutSavingPersonalBest"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
+      "livingHumanCityTouchAndHoverMatchOriginalPopup"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
+      "rivalRuinsAndBattleDoNotShowPopulation"
     ],
     [
       "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest",

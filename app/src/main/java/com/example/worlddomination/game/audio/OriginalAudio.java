@@ -102,7 +102,7 @@ public final class OriginalAudio {
     private final Map<Cue, Long> soundLifetimes = new EnumMap<>(Cue.class);
     private final SoundVoiceRegistry soundVoices = new SoundVoiceRegistry();
     private final List<UnitFormationAudio> unitFormations = new ArrayList<>();
-    private final ActionRevealSounds.CueSink actionRevealSink = this::playBattleActionCue;
+    private final ActionRevealSounds.CueSink actionRevealSink = cue -> playBattleSound(cue, 0f);
     private Sound[] battleActionSamples = new Sound[16];
     private long[] battleActionIds = new long[16];
     private int battleActionCount;
@@ -345,7 +345,7 @@ public final class OriginalAudio {
     /** View.initiate_AB_interval stops these voices when its label pass is exhausted. */
     public void finishBattleAmbient() { battleAmbient.stopAll(); }
 
-    /** A new private battle owns only the reveal voices it started. */
+    /** A new private battle owns the reveal and impact voices it starts. */
     public void beginBattleActionSounds() { finishBattleActionSounds(); }
 
     /** Called at each action-building label, with the private religion draw already resolved. */
@@ -365,13 +365,19 @@ public final class OriginalAudio {
         battleActionCount = 0;
     }
 
-    private void playBattleActionCue(Cue cue) {
+    /** The global explosion callback checks the source sound option and uses full gain. */
+    public void playBattleImpact(Cue cue, float pan) {
+        if (!soundEnabled) return;
+        playBattleSound(cue, Math.max(-1f, Math.min(1f, pan)));
+    }
+
+    private void playBattleSound(Cue cue, float pan) {
         Sound sound = sounds.get(cue);
         if (sound == null) sound = loadSound(cue);
         if (sound == null) return;
-        long id = sound.play(outputMuted ? 0f : 1f, 1f, 0f);
+        long id = sound.play(outputMuted ? 0f : 1f, 1f, pan);
         if (id < 0) return;
-        soundVoices.register(sound, id, 1f, 0f, false,
+        soundVoices.register(sound, id, 1f, pan, false,
                 soundLifetimes.getOrDefault(cue, Long.MAX_VALUE));
         if (battleActionCount == battleActionSamples.length) {
             int nextLength = battleActionSamples.length * 2;

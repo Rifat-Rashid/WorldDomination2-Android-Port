@@ -65,6 +65,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     private static final int[] CITY_SYMBOL_IDS = {1337, 1363, 1388, 1414, 1441};
     /** Flash movie clip attached to each city's two propaganda beam layers. */
     public static final int CITY_PROPAGANDA_BEAMS_SYMBOL_ID = 1309;
+    /** White backdrop of the original city's population popup. */
+    public static final int CITY_POPULATION_BACKDROP_SHAPE_ID = 1310;
     /** Original Flash center-screen dialog containing research and mass-media states. */
     public static final int CENTER_UI_SYMBOL_ID = 4444;
     public static final String CENTER_UI_TIMELINE = "centerScreen";
@@ -83,6 +85,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     public static final String CONTROL_HAZARD_TIMELINE = "control_hazard";
     private static final int[] DIPLOMACY_PORTRAIT_CORNERS = {3900, 3897, 3906, 3903};
     private static final int[] RIVAL_COLOR_STRIPS = {3060, 3062, 3066, 3068, 3058};
+    /** Static text leaves on original infoLine frames regard1 through regard5. */
+    private static final int[] RIVAL_MOOD_TEXT_SHAPES = {4637, 4638, 4639, 4640, 4641};
     static final int RIVAL_REGARD_MASK = 3104;
     private static final int SETUP_PORTRAIT_COUNT = 19;
     /** Visible second frame of the source setup btnCancel movie clip (5826). */
@@ -282,6 +286,10 @@ public final class OriginalFlashAnimationAssets implements Disposable {
         return getShape(RIVAL_REGARD_MASK);
     }
 
+    public int getRivalMoodTextShape(int moodTier) {
+        return RIVAL_MOOD_TEXT_SHAPES[moodTier];
+    }
+
     public TextureRegion getDiplomacyPortraitCorner(int slot) {
         return getShape(DIPLOMACY_PORTRAIT_CORNERS[slot]);
     }
@@ -438,6 +446,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                     loadedTimelines.get(DEFEATED_LEADER_PORTRAITS_TIMELINE), cachedShape));
             for (int strip : RIVAL_COLOR_STRIPS) earlyShapeIds.add(strip);
             earlyShapeIds.add(RIVAL_REGARD_MASK);
+            for (int text : RIVAL_MOOD_TEXT_SHAPES) earlyShapeIds.add(text);
             earlyShapeIds.addAll(loadedEarlyCenterUiArt);
             earlyShapeIds.addAll(collectFlagFamilyShapeIds(loadedTimelines, flagChildren,
                     cachedShape));
@@ -445,6 +454,7 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             earlyShapeIds.add(PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
             earlyShapeIds.add(RIVAL_CONTAMINATION_BADGE_SHAPE_ID);
             earlyShapeIds.add(CONTROL_HAZARD_SHAPE_ID);
+            earlyShapeIds.add(CITY_POPULATION_BACKDROP_SHAPE_ID);
             earlyShapeIds.removeAll(loadedPortraitIds);
             earlyUiPacker = new PixmapPacker(1024, 1024,
                     Pixmap.Format.RGBA8888, 2, true);

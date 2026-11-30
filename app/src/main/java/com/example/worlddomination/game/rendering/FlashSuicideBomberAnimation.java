@@ -1,6 +1,9 @@
 package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.audio.UnitSoundListener;
+
+import java.util.function.DoubleConsumer;
 
 /** Source-tick presentation for the soldier4 suicide bomber and city explosion. */
 public final class FlashSuicideBomberAnimation {
@@ -33,6 +36,7 @@ public final class FlashSuicideBomberAnimation {
         public boolean visible;
     }
 
+    private static final int BODY_ACTOR = 0;
     private static final int DISAPPEAR_WAIT_MAX = 25;
     private static final int BOMBER_FRAMES_PER_DIRECTION = 12;
     private static final int EXPLOSION_FRAME_COUNT = 21;
@@ -45,12 +49,10 @@ public final class FlashSuicideBomberAnimation {
     };
 
     private final FlashBattleRoutes.SuicideBomberAttack route;
-    private final OriginalAudio.Cue screamCue;
     private final Actor bomber = new Actor();
     private final Actor tint = new Actor();
     private final Actor explosion = new Actor();
     private final Actor[] actors = {bomber, tint, explosion};
-    private final OriginalAudio.Cue[] pendingAudio = new OriginalAudio.Cue[2];
     private int delayTicks;
     private int disappearTicks;
     private int waypointIndex;
@@ -60,32 +62,30 @@ public final class FlashSuicideBomberAnimation {
     private double xStep;
     private double yStep;
     private double rawAlphaPercent = 100d;
-    private int pendingAudioCount;
-    private int pendingAudioIndex;
-    private OriginalAudio.Cue lastAudioCue;
+    private boolean screamStarted;
+    private UnitSoundListener audioListener;
+    private DoubleConsumer impactListener;
     private Phase phase = Phase.WAITING;
     private FrameListener frameListener;
     private SourceStoppedClipQueue.Clip stoppedClip;
     private boolean stoppedClipQueued;
-    private boolean cityImpact;
     private boolean removed;
     private boolean firstWaitingFrame = true;
     private boolean insideRangeBeforeMove;
     private double previousYDistance;
 
     public FlashSuicideBomberAnimation(FlashBattleRoutes.SuicideBomberAttack route,
-                                       OriginalAudio.Cue screamCue, int delayTicks) {
-        this(route, screamCue, delayTicks, 2);
+                                       int delayTicks) {
+        this(route, delayTicks, 2);
     }
 
     public FlashSuicideBomberAnimation(FlashBattleRoutes.SuicideBomberAttack route,
-                                       OriginalAudio.Cue screamCue, int delayTicks,
+                                       int delayTicks,
                                        int playerColor) {
-        if (route == null || screamCue == null || delayTicks < 0) {
+        if (route == null || delayTicks < 0) {
             throw new IllegalArgumentException("Invalid suicide-bomber animation");
         }
         this.route = route;
-        this.screamCue = screamCue;
         this.delayTicks = delayTicks;
         bomber.linkage = "suicide_bomber";
         bomber.visible = true;
@@ -102,6 +102,8 @@ public final class FlashSuicideBomberAnimation {
     }
 
     public void setFrameListener(FrameListener listener) { frameListener = listener; }
+    public void setAudioListener(UnitSoundListener listener) { audioListener = listener; }
+    public void setImpactListener(DoubleConsumer listener) { impactListener = listener; }
     public void bindStoppedClip(SourceStoppedClipQueue.Clip clip) { stoppedClip = clip; }
     public int getAttackerPlayerId() { return route.attackerPlayerId; }
     public FlashBattleRoutes.SuicideBomberAttack getRoute() { return route; }
@@ -144,7 +146,11 @@ public final class FlashSuicideBomberAnimation {
                 if (insideRangeBeforeMove) phase = Phase.DISAPPEAR;
                 break;
             case DISAPPEAR:
-                if (disappearTicks == 0) enqueueAudio(screamCue);
+                // A muted soundAction leaves the last action unset, so a later visit may start it.
+                if (!screamStarted && audioListener != null && audioListener.isSoundEnabled()) {
+                    screamStarted = true;
+                    audioListener.start(BODY_ACTOR, OriginalAudio.Cue.SUICIDE_SCREAM, 1);
+                }
                 if (disappearTicks < DISAPPEAR_WAIT_MAX) {
                     disappearTicks++;
                     logicalX = route.disappearPosition.x;
@@ -158,12 +164,14 @@ public final class FlashSuicideBomberAnimation {
                     // its x/y distances become zero before the move. The next
                     // waypoint's X step uses this saved zero Y distance.
                     previousYDistance = 0d;
+                    panScream();
                     logicalX -= 2d;
                     logicalY -= 2d;
                     publishMovingFrame();
                 } else {
                     // The duplicate disappear waypoint seeks the target
                     // island's source spawn, then retains its movement step.
+                    panScream();
                     logicalX = route.spawn.x + xStep;
                     logicalY = route.spawn.y + yStep;
                     publishMovingFrame();
@@ -190,9 +198,9 @@ public final class FlashSuicideBomberAnimation {
                 }
                 break;
             case EXPLOSION:
-                // Unit.suicide_explode invokes the city presenter before killUnit.
-                cityImpact = true;
-                enqueueAudio(OriginalAudio.Cue.SUICIDE_EXPLODE);
+                // Unit.suicide_explode plays the impact and updates the city before killUnit.
+                if (impactListener != null) impactListener.accept(logicalX);
+                if (screamStarted) audioListener.stop(BODY_ACTOR);
                 explosion.renderX = bomber.renderX;
                 explosion.renderY = bomber.renderY;
                 explosion.sourceFrame = 0;
@@ -227,12 +235,6 @@ public final class FlashSuicideBomberAnimation {
         }
     }
 
-    public boolean takeCityImpact() {
-        boolean pulse = cityImpact;
-        cityImpact = false;
-        return pulse;
-    }
-
     public int getActorCount() {
         return actors.length;
     }
@@ -262,19 +264,8 @@ public final class FlashSuicideBomberAnimation {
         }
     }
 
-    public boolean takeAudioCue() {
-        if (pendingAudioIndex >= pendingAudioCount) {
-            pendingAudioCount = 0;
-            pendingAudioIndex = 0;
-            return false;
-        }
-        lastAudioCue = pendingAudio[pendingAudioIndex];
-        pendingAudio[pendingAudioIndex++] = null;
-        return true;
-    }
-
-    public OriginalAudio.Cue getAudioCue() {
-        return lastAudioCue;
+    private void panScream() {
+        if (screamStarted) audioListener.panAtSourceX(BODY_ACTOR, logicalX);
     }
 
     private void moveToward(FlashBattleRoutes.Point target) {
@@ -294,12 +285,14 @@ public final class FlashSuicideBomberAnimation {
         previousYDistance = yDistance;
         // The strict source rectangle is evaluated before the move.
         insideRangeBeforeMove = insideRange(logicalX, logicalY, target, TARGET_RANGE);
+        panScream();
         logicalX += xStep;
         logicalY += yStep;
         publishMovingFrame();
     }
 
     private void moveAfterDeath() {
+        panScream();
         logicalX += xStep;
         logicalY += yStep;
         publishMovingFrame();
@@ -337,12 +330,6 @@ public final class FlashSuicideBomberAnimation {
         rawAlphaPercent += percent;
         bomber.alpha = (float) (rawAlphaPercent / 100d);
         tint.alpha = bomber.alpha;
-    }
-
-    private void enqueueAudio(OriginalAudio.Cue cue) {
-        if (pendingAudioCount < pendingAudio.length) {
-            pendingAudio[pendingAudioCount++] = cue;
-        }
     }
 
     private static boolean insideRange(double x, double y,

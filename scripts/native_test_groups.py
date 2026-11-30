@@ -34,7 +34,11 @@ PROPAGANDA_CITY_EVIDENCE = {
 ACTION_MENUS = "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest"
 ACTION_MENUS_EVIDENCE = {"source-diplomacy-zero-budget.png", "source-spy-warning-text.png"}
 DIPLOMACY_RESULTS = "com.example.worlddomination.game.rendering.HumanDiplomacyResponseInstrumentedTest"
-DIPLOMACY_RESULTS_EVIDENCE = {"source-diplomacy-demand-answer-footer.png"}
+DIPLOMACY_RESULTS_EVIDENCE = {
+    "source-diplomacy-demand-answer-footer.png",
+    "source-diplomacy-pending-map.png",
+    "source-diplomacy-pending-details.png",
+}
 PREPARED_SHIP_TUBE_EVIDENCE = {"source-ship-tube-reselected.png"}
 SPY_REPORT = (
     "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest")
@@ -269,6 +273,8 @@ CONTROL_HAZARDS_EVIDENCE = {"source-control-hazard-phone.png"} | {
 
 ENDGAME_FAILURE = "com.example.worlddomination.game.rendering.SourceEndgameInstrumentedTest"
 ENDGAME_FAILURE_EVIDENCE = {"source-endgame-unsaved-score.png"}
+CITY_POPULATION = "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest"
+CITY_POPULATION_EVIDENCE = {"source-city-population-popup-open.png", "source-city-population-popup-cleared.png"}
 INFANTRY_CITY_HITS = "com.example.worlddomination.game.rendering.SourceInfantryCityHitInstrumentedTest"
 INFANTRY_CITY_HIT_EVIDENCE = {
     f"source-city-hit-{scene}-{variant}.png"
@@ -276,6 +282,8 @@ INFANTRY_CITY_HIT_EVIDENCE = {
     for variant in ("actual", "oracle", "without", "battlefield")
 }
 RIVAL_CEASEFIRE = "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest"
+RIVAL_REGARD = "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest"
+RIVAL_REGARD_EVIDENCE = {"source-rival-regard-hover.png", "source-rival-regard-expired.png"}
 RIVAL_CEASEFIRE_EVIDENCE = {"source-rival-ceasefire-peers.png"} | {
     f"source-rival-ceasefire-turn-{turn}.png" for turn in (2, 7, 8)
 }
@@ -462,8 +470,10 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (BIOLOGICAL_PLAYBACK, CONTAMINATION_REPORT_EVIDENCE, "contamination report"),
                     (CONTROL_HAZARDS, CONTROL_HAZARDS_EVIDENCE, "control hazard"),
                     (ENDGAME_FAILURE, ENDGAME_FAILURE_EVIDENCE, "unsaved score"),
+                    (CITY_POPULATION, CITY_POPULATION_EVIDENCE, "city population"),
                     (INFANTRY_CITY_HITS, INFANTRY_CITY_HIT_EVIDENCE, "infantry city hit"),
-                    (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire")):
+                    (RIVAL_CEASEFIRE, RIVAL_CEASEFIRE_EVIDENCE, "rival ceasefire"),
+                    (RIVAL_REGARD, RIVAL_REGARD_EVIDENCE, "rival regard")):
                 if selected_class in group["classes"]:
                     missing = required - names
                     if missing:

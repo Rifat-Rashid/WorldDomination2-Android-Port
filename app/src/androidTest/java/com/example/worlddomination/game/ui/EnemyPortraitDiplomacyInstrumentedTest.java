@@ -1,5 +1,8 @@
 package com.example.worlddomination.game.ui;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -14,6 +17,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.testing.GameActivityScenario;
@@ -22,13 +26,16 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -37,21 +44,231 @@ import static org.junit.Assert.assertTrue;
 @RunWith(AndroidJUnit4.class)
 public final class EnemyPortraitDiplomacyInstrumentedTest {
     @Test public void tapsUseDrawnRivalCardsAndRespectGesturesAndOverlays() throws Exception {
+        runWithGame(EnemyPortraitDiplomacyInstrumentedTest::checkPortraits);
+    }
+
+    @Test public void regardMeterAndPortraitHoverMatchOriginalWithoutSelectingAnAction()
+            throws Exception {
+        runWithGame(EnemyPortraitDiplomacyInstrumentedTest::checkRivalRegard);
+    }
+
+    @FunctionalInterface private interface GameCheck {
+        void run(WorldDominationGame view) throws Exception;
+    }
+
+    private static void runWithGame(GameCheck check) throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);
             AtomicReference<Throwable> failure = new AtomicReference<>();
             scenario.onActivity(activity -> Gdx.app.postRunnable(() -> {
                 try {
-                    checkPortraits((WorldDominationGame) activity.getApplicationListener());
+                    check.run((WorldDominationGame) activity.getApplicationListener());
                 } catch (Throwable error) {
                     failure.set(error);
                 } finally {
                     done.countDown();
                 }
             }));
-            assertTrue("Android GL thread did not finish the portrait tap test", done.await(60, TimeUnit.SECONDS));
-            if (failure.get() != null) throw new AssertionError("Enemy portrait tap routing", failure.get());
+            assertTrue("Android GL thread did not finish the portrait input test",
+                    done.await(60, TimeUnit.SECONDS));
+            if (failure.get() != null) throw new AssertionError("Rival portrait input", failure.get());
         }
+    }
+
+    private static void checkRivalRegard(WorldDominationGame view) throws Exception {
+        // Same unmodified opening state as the independently executed Python phone capture.
+        GameSetup setup = new GameSetup(0L);
+        assertTrue(setup.toggleOpponent(0));
+        GameState game = new GameState(setup);
+        assertEquals(50d, game.getPlayerState(1).getRegardTowardExact(0), 0d);
+        activateMatch(view, game);
+        stableFrame(view);
+        assertSame(view, Gdx.input.getInputProcessor());
+
+        Rectangle[] cards = field(view, "portraitCards");
+        Rectangle face = cards[0];
+        Rectangle meter = new Rectangle();
+        RivalPortraitLayout.regardMeterBounds(face, meter);
+        Rectangle strip = field(view, "portraitStrip");
+        Rectangle header = field(view, "centerHeader");
+        SourceRivalRelationship relationship = field(view, "rivalRelationship");
+        int[] blankStrip = sample(view, strip, 360, 17);
+        int[] restMeter = sample(view, meter, 8, 72);
+        byte[] before = GameSaveCodec.encode(game);
+
+        hover(view, face.x + face.width / 2f, face.y + face.height / 2f);
+        assertEquals("The living portrait rolls over to the original regard3 label",
+                33, relationship.getTextFrame());
+        assertNull(game.getSelectedAction());
+        hover(view, header.x + 1f, header.y + 1f);
+        assertEquals("Rollover exit clears the original strip", 1, relationship.getTextFrame());
+
+        Vector2 meterPress = screen(view, meter.x + meter.width / 2f, meter.y + meter.height / 2f);
+        view.touchDown((int) meterPress.x, (int) meterPress.y, 0, 0);
+        assertEquals("Holding the meter immediately shows its relationship", 33, relationship.getTextFrame());
+        assertNull(game.getSelectedAction());
+        view.touchUp((int) meterPress.x, (int) meterPress.y, 0, 0);
+        assertEquals("Meter tap starts the mood and leaves it visible on release",
+                33, relationship.getTextFrame());
+        assertEquals(1, relationship.getPulseFrame(1));
+        assertNull("A meter tap does not press Diplomacy", game.getSelectedAction());
+        stableFrame(view);
+        int[] shownStrip = sample(view, strip, 360, 17);
+        assertSourceText(shownStrip, blankStrip);
+
+        Method update = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
+        update.setAccessible(true);
+        double[] luminance = new double[8];
+        for (int tick = 1; tick <= 7; tick++) {
+            update.invoke(view, 1f / 24f);
+            assertEquals("Original highlight frame after tick " + tick,
+                    tick < 7 ? tick + 1 : 1, relationship.getPulseFrame(1));
+            assertEquals(33, relationship.getTextFrame());
+            stableFrame(view);
+            luminance[tick] = whitening(sample(view, meter, 8, 72), restMeter);
+            if (tick == 3) capture("source-rival-regard-hover.png");
+        }
+        assertSourcePulse(luminance);
+
+        for (int tick = 8; tick <= 107; tick++) update.invoke(view, 1f / 24f);
+        assertEquals("Original 4.5-second tooltip survives tick 107", 33, relationship.getTextFrame());
+        update.invoke(view, 1f / 24f);
+        assertEquals("Original 4.5-second tooltip expires on tick 108", 1, relationship.getTextFrame());
+        stableFrame(view);
+        assertArrayEquals("No tooltip ink remains in the authored strip",
+                blankStrip, sample(view, strip, 360, 17));
+        capture("source-rival-regard-expired.png");
+        assertArrayEquals("Hover, meter press and timer leave the canonical state and RNG unchanged",
+                before, GameSaveCodec.encode(game));
+
+        tap(view, face);
+        assertEquals("Face touch keeps the standard Diplomacy shortcut",
+                GameState.Action.DIPLOMACY, game.getSelectedAction());
+        assertEquals(1, game.getSelectedTargetPlayer());
+        assertEquals("Face touch also exposes its original meter mood",
+                33, relationship.getTextFrame());
+    }
+
+    private static void assertSourceText(int[] shown, int[] blank) throws Exception {
+        int[] sourceShown = oracle("text-open", 360, 17);
+        int[] sourceBlank = oracle("text-closed", 360, 17);
+        boolean[] sourceInk = greenInk(sourceShown, sourceBlank);
+        boolean[] nativeInk = greenInk(shown, blank);
+        int sourceCount = 0, nativeCount = 0, nearSource = 0, nearNative = 0;
+        for (int index = 0; index < shown.length; index++) {
+            int x = index % 360, y = index / 360;
+            if (sourceInk[index]) {
+                sourceCount++;
+                if (inkNear(nativeInk, x, y)) nearNative++;
+            }
+            if (nativeInk[index]) {
+                nativeCount++;
+                if (inkNear(sourceInk, x, y)) nearSource++;
+            }
+        }
+        assertTrue("Independent original tooltip contains bright green glyphs", sourceCount > 300);
+        assertTrue("Native tooltip contains the source green glyphs: " + nativeCount, nativeCount > 120);
+        assertTrue("Source glyph coverage: " + nearNative + "/" + sourceCount,
+                nearNative * 10 >= sourceCount * 7);
+        assertTrue("Native glyph registration: " + nearSource + "/" + nativeCount,
+                nearSource * 10 >= nativeCount * 7);
+    }
+
+    private static boolean[] greenInk(int[] open, int[] base) {
+        boolean[] ink = new boolean[open.length];
+        for (int i = 0; i < open.length; i++) {
+            int color = open[i];
+            int green = channel(color, 8);
+            ink[i] = green >= 100 && green - Math.max(channel(color, 16), channel(color, 0)) >= 40
+                    && green - channel(base[i], 8) >= 30;
+        }
+        return ink;
+    }
+
+    /** The reference stage is sampled down to a ten-point handset strip. */
+    private static boolean inkNear(boolean[] ink, int x, int y) {
+        for (int row = Math.max(0, y - 2); row <= Math.min(16, y + 2); row++) {
+            for (int col = Math.max(0, x - 3); col <= Math.min(359, x + 3); col++) {
+                if (ink[row * 360 + col]) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void assertSourcePulse(double[] luminance) throws Exception {
+        double sourcePeak = whitening(oracle("pulse-peak", 8, 72), oracle("pulse-rest", 8, 72));
+        double nativePeak = luminance[3];
+        assertTrue("The source pulse has visible RGB gain", sourcePeak > 24d);
+        assertTrue("The native pulse visibly lightens the original meter region: " + nativePeak,
+                nativePeak > 7d);
+        assertEquals(luminance[1] * 2, luminance[2], nativePeak * .14d);
+        assertEquals(luminance[1] * 3, nativePeak, nativePeak * .17d);
+        assertEquals(luminance[2], luminance[4], nativePeak * .14d);
+        assertEquals(luminance[1], luminance[5], nativePeak * .14d);
+        assertEquals(0d, luminance[6], 1d);
+        assertEquals(0d, luminance[7], 1d);
+    }
+
+    private static double whitening(int[] open, int[] base) {
+        long sum = 0;
+        for (int i = 0; i < open.length; i++) {
+            for (int shift = 0; shift <= 16; shift += 8) {
+                sum += Math.max(0, channel(open[i], shift) - channel(base[i], shift));
+            }
+        }
+        return sum / (3d * open.length);
+    }
+
+    private static int channel(int color, int shift) { return (color >>> shift) & 255; }
+
+    private static int[] oracle(String asset, int width, int height) throws Exception {
+        try (InputStream stream = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-rival-regard/" + asset + ".png")) {
+            Bitmap original = BitmapFactory.decodeStream(stream);
+            assertNotNull(asset, original);
+            try {
+                assertEquals(width, original.getWidth());
+                assertEquals(height, original.getHeight());
+                int[] colors = new int[width * height];
+                original.getPixels(colors, 0, width, 0, 0, width, height);
+                return colors;
+            } finally { original.recycle(); }
+        }
+    }
+
+    private static int[] sample(WorldDominationGame view, Rectangle area, int width, int height)
+            throws Exception {
+        Viewport viewport = field(view, "viewport");
+        int framebufferWidth = Gdx.graphics.getBackBufferWidth();
+        int framebufferHeight = Gdx.graphics.getBackBufferHeight();
+        Pixmap pixels = ScreenUtils.getFrameBufferPixmap(0, 0, framebufferWidth, framebufferHeight);
+        try {
+            int[] result = new int[width * height];
+            Vector2 point = new Vector2();
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    point.set(area.x + area.width * (x + .5f) / width,
+                            area.y + area.height * (1f - (y + .5f) / height));
+                    viewport.project(point);
+                    int px = (int) (point.x * framebufferWidth / Gdx.graphics.getWidth());
+                    int py = (int) (point.y * framebufferHeight / Gdx.graphics.getHeight());
+                    result[y * width + x] = pixels.getPixel(px, py) >>> 8;
+                }
+            }
+            return result;
+        } finally { pixels.dispose(); }
+    }
+
+    private static void hover(WorldDominationGame view, float x, float y) throws Exception {
+        Vector2 point = screen(view, x, y);
+        Gdx.input.getInputProcessor().mouseMoved((int) point.x, (int) point.y);
+    }
+
+    private static void stableFrame(WorldDominationGame view) throws Exception {
+        Field skip = WorldDominationGame.class.getDeclaredField("skipNextFrameDelta");
+        skip.setAccessible(true);
+        skip.setBoolean(view, true);
+        view.render();
     }
 
     private static void checkPortraits(WorldDominationGame view) throws Exception {
@@ -59,12 +276,7 @@ public final class EnemyPortraitDiplomacyInstrumentedTest {
         assertTrue(setup.toggleOpponent(9));
         assertTrue(setup.toggleOpponent(14));
         GameState game = new GameState(setup);
-        SplashScreenState splash = field(view, "splashState");
-        splash.dismiss();
-        Method activateGame = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
-        activateGame.setAccessible(true);
-        activateGame.invoke(view, game);
-        awaitPortraitArtwork(view);
+        activateMatch(view, game);
         view.render();
 
         Rectangle[] cards = field(view, "portraitCards");
@@ -128,6 +340,15 @@ public final class EnemyPortraitDiplomacyInstrumentedTest {
         tap(view, cards[1]);
         assertNull(game.getSelectedAction());
         assertNotNull(game.getPendingHumanDiplomacyProposal());
+    }
+
+    private static void activateMatch(WorldDominationGame view, GameState game) throws Exception {
+        SplashScreenState splash = field(view, "splashState");
+        splash.dismiss();
+        Method activateGame = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+        activateGame.setAccessible(true);
+        activateGame.invoke(view, game);
+        awaitPortraitArtwork(view);
     }
 
     private static void awaitPortraitArtwork(WorldDominationGame view) throws Exception {
