@@ -21,6 +21,28 @@ public final class SourceLegalDefeatCampaignTest {
     private static final String SHA256 = "e270960743ffef77cf5e940da5775b706026460dfbbf5f30dcd585bdb05f732c";
 
     @Test public void legalResourcesAndMassMediaCampaignMatchesEveryCapturedState() throws Exception {
+        GameState game = replayCampaign(-1);
+        assertEquals(315456L, game.getHuman().score);
+        // Neither surviving rival recorded an early Propaganda or Spy result.
+        for (GameState.PlayerState player : game.getPlayers()) {
+            assertEquals("Terminal reports for nation " + player.id,
+                    Collections.emptyList(), game.getMessages(player.id));
+        }
+    }
+
+    @Test public void survivingRivalKeepsEarlyPropagandaReportOnHumanDefeat() throws Exception {
+        // Read-only SetupMenu replay changed only the last slot on turn 29:
+        // instead of Mass Media the human used Propaganda on rival 1, city 0.
+        GameState game = replayCampaign(1);
+        assertTrue(game.getPlayerState(1).alive);
+        assertEquals(0.10340270920963646, game.createPresentationRandomCopy().nextDouble(), 0d);
+        assertEquals(Collections.emptyList(), game.getMessages(0));
+        assertEquals(1, game.getMessages(1).size());
+        assertTrue(game.getMessages(1).get(0).startsWith("You lost 14.000.000 citizens from propaganda"));
+        assertEquals(Collections.emptyList(), game.getMessages(2));
+    }
+
+    private GameState replayCampaign(int terminalPropagandaTarget) throws Exception {
         byte[] bytes;
         try (InputStream stream = getClass().getResourceAsStream(FIXTURE)) {
             assertNotNull("source capture resource", stream);
@@ -54,17 +76,22 @@ public final class SourceLegalDefeatCampaignTest {
             assertNull("unexpected pending offer turn " + number, game.getPendingHumanDiplomacyProposal());
             game.selectAction(GameState.Action.RESOURCES);
             assertTrue("resources turn " + number, game.acceptSelectedAction());
-            game.selectAction(GameState.Action.MASS_MEDIA);
-            assertTrue("mass media turn " + number, game.acceptSelectedAction());
+            boolean usesPropaganda = terminalPropagandaTarget >= 0 && turn.next == null;
+            if (usesPropaganda) {
+                game.selectAction(GameState.Action.PROPAGANDA);
+                assertTrue(game.configurePropaganda(terminalPropagandaTarget, 0));
+            } else {
+                game.selectAction(GameState.Action.MASS_MEDIA);
+            }
+            assertTrue("second action turn " + number, game.acceptSelectedAction());
             game.confirmTurn();
-            assertState(game, turn.get("state"));
+            if (!usesPropaganda) {
+                assertState(game, turn.get("state"));
+            }
         }
         assertEquals(GameState.MatchStatus.DEFEAT, game.getMatchStatus());
         assertEquals(29, game.getTurn());
-        assertEquals(315456L, game.getHuman().score);
-        // Source turnResults contains mixed raw Flash records. GameState has no
-        // lossless raw-record API, so those records are retained in the fixture
-        // for diagnosis rather than being misrepresented as canonical state.
+        return game;
     }
 
     private static void assertState(GameState game, JsonValue state) {

@@ -65,6 +65,15 @@ public final class SourceLegalVictoryCampaignTest {
         // The captured source endgame credits one flag, not unused native slots.
         assertEquals(1, game.getFinalScoreBreakdown().getFlagBonusCount());
         assertEquals(250_000L, game.getFinalScore());
+        // The source retained the winning human's early Propaganda loss and
+        // appended only combat and Resources. The defeated rival's earlier
+        // Propaganda gain was erased by Player.kill.
+        List<String> winnerReports = game.getMessages(0);
+        assertEquals(3, winnerReports.size());
+        assertTrue(winnerReports.get(0).startsWith("You lost 8.000.000 citizens from propaganda"));
+        assertEquals(List.of("You KILLED 14.000.000 citizens in battle.",
+                "You GAINED $ 27.000.000 from resources"), winnerReports.subList(1, 3));
+        assertEquals(List.of("You LOST 14.000.000 citizens in battle."), game.getMessages(1));
     }
 
     private JsonValue loadCapture(String resource, String sha256) throws Exception {
