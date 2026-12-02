@@ -1,11 +1,20 @@
 package com.example.worlddomination.game.audio;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.math.Rectangle;
+import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.persistence.ScorePreferenceBackend;
+import com.example.worlddomination.game.simulation.GameSetup;
+import com.example.worlddomination.game.ui.SetupScreenLayout;
 import org.junit.Test;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.*;
@@ -64,15 +73,93 @@ public final class SourceUiActionAudioTest {
         assertEquals(3, fixture.sound.starts);
     }
 
+    @Test public void setupControlsEmitOriginalCuesAndToggleOnlyMusic() throws Exception {
+        WorldDominationGame view = new WorldDominationGame(new ScorePreferenceBackend() {
+            @Override public long getLong(String key, long fallback) { return fallback; }
+            @Override public void putLong(String key, long value) { }
+            @Override public void flush() { }
+        });
+        GameSetup setup = new GameSetup(0L);
+        readField(WorldDominationGame.class, "setup").set(view, setup);
+        SetupScreenLayout layout = (SetupScreenLayout) readField(WorldDominationGame.class,
+                "setupLayout").get(view);
+        layout.update(1194, 552, 44, 0, 44, 21);
+        OriginalAudio audio = (OriginalAudio) readField(WorldDominationGame.class, "audio").get(view);
+        FakeSound difficulty = new FakeSound(), accept = new FakeSound(), remove = new FakeSound();
+        Map<OriginalAudio.Cue, Sound> cache = soundCache(audio);
+        cache.put(OriginalAudio.Cue.ACTION_SWITCH, difficulty.proxy);
+        cache.put(OriginalAudio.Cue.ACTION_ACCEPT, accept.proxy);
+        cache.put(OriginalAudio.Cue.STOCK_SELECT, remove.proxy);
+        Method activate = WorldDominationGame.class.getDeclaredMethod("activateSetupAt",
+                float.class, float.class);
+        activate.setAccessible(true);
+
+        Graphics previous = Gdx.graphics;
+        Gdx.graphics = (Graphics) Proxy.newProxyInstance(Graphics.class.getClassLoader(),
+                new Class<?>[]{Graphics.class}, (self, method, args) -> null);
+        try {
+            assertTrue(audio.isMusicEnabled());
+            tapSetup(activate, view, layout.musicSwitch);
+            assertFalse(audio.isMusicEnabled());
+            assertTrue(audio.isSoundEnabled());
+            assertFalse(audio.isOutputMuted());
+            tapSetup(activate, view, layout.difficultyButtons[2]);
+            tapSetup(activate, view, layout.colorSwatches[1]);
+            tapSetup(activate, view, layout.buildingButtons[4]);
+            assertEquals(2, setup.getDifficulty());
+            assertEquals(2, setup.getPlayerColor());
+            assertEquals(5, setup.getStartingBuilding());
+            difficulty.assertVoice(1, -.8f, 1f);
+
+            tapSetup(activate, view, layout.opponentSlots[0]);
+            assertTrue(setup.getSelectedOpponentIds().isEmpty());
+            for (int i = 0; i < 5; i++) tapSetup(activate, view, layout.leaderCards[i]);
+            tapSetup(activate, view, layout.leaderCards[0]);
+            assertEquals(List.of(0, 1, 2, 3), setup.getSelectedOpponentIds());
+            tapSetup(activate, view, layout.opponentSlots[0]);
+            assertEquals(List.of(1, 2, 3), setup.getSelectedOpponentIds());
+            tapSetup(activate, view, layout.leaderNext);
+            tapSetup(activate, view, layout.leaderPrevious);
+            assertEquals(1, difficulty.starts);
+            assertEquals(8, accept.starts);
+            for (long id = 1; id <= accept.starts; id++) accept.assertVoice(id, 0f, 1f);
+            assertEquals(2, remove.starts);
+            remove.assertVoice(1, .8f, 1f);
+            remove.assertVoice(2, .8f, 1f);
+
+            audio.toggleSound();
+            tapSetup(activate, view, layout.difficultyButtons[0]);
+            assertEquals(1, difficulty.starts);
+            tapSetup(activate, view, layout.musicSwitch);
+            assertTrue(audio.isMusicEnabled());
+            assertFalse(audio.isSoundEnabled());
+        } finally {
+            Gdx.graphics = previous;
+        }
+    }
+
+    private static void tapSetup(Method activate, WorldDominationGame view, Rectangle button)
+            throws Exception {
+        activate.invoke(view, button.x + button.width / 2f, button.y + button.height / 2f);
+    }
+
+    private static Field readField(Class<?> owner, String name) throws Exception {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<OriginalAudio.Cue, Sound> soundCache(OriginalAudio audio) throws Exception {
+        return (Map<OriginalAudio.Cue, Sound>) readField(OriginalAudio.class, "sounds").get(audio);
+    }
+
     private static final class Fixture {
         final OriginalAudio audio = new OriginalAudio();
         final FakeSound sound = new FakeSound();
 
-        @SuppressWarnings("unchecked") Fixture() throws Exception {
-            Field cache = OriginalAudio.class.getDeclaredField("sounds");
-            cache.setAccessible(true);
-            Map<OriginalAudio.Cue, Sound> sounds =
-                    (Map<OriginalAudio.Cue, Sound>) cache.get(audio);
+        Fixture() throws Exception {
+            Map<OriginalAudio.Cue, Sound> sounds = soundCache(audio);
             for (OriginalAudio.Cue cue : SOURCE_ACTION_CUES) sounds.put(cue, sound.proxy);
             sounds.put(OriginalAudio.Cue.WARROCKET, sound.proxy);
         }

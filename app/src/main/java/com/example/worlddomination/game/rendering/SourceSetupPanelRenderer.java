@@ -17,6 +17,9 @@ public final class SourceSetupPanelRenderer implements Disposable {
     private static final int[] BOTTOM_CAP = {16, 23, 23, 18};
     private static final int BODY_X = 143, BODY_Y = 106, BODY_WIDTH = 494, BODY_HEIGHT = 69;
     private final Texture texture;
+    private final Texture musicTexture;
+    private final TextureRegion musicOn;
+    private final TextureRegion musicOff;
     private final TextureRegion[][] pieces = new TextureRegion[Plate.values().length][8];
     private final TextureRegion body;
     private final SourceCarouselMesh carouselMesh = new SourceCarouselMesh();
@@ -31,6 +34,12 @@ public final class SourceSetupPanelRenderer implements Disposable {
     public SourceSetupPanelRenderer() {
         texture = new Texture(Gdx.files.internal("original/ui/setup-panel-source-5813.png"));
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        // Crops of the authored setup control, including switch39 frames 1 and 2.
+        musicTexture = new Texture(Gdx.files.internal("original/ui/setup-music-source.png"));
+        musicTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        int frameWidth = musicTexture.getWidth() / 2, frameHeight = musicTexture.getHeight();
+        musicOn = new TextureRegion(musicTexture, 0, 0, frameWidth, frameHeight);
+        musicOff = new TextureRegion(musicTexture, frameWidth, 0, frameWidth, frameHeight);
         carouselSource = new TextureRegion(texture, 147, 319, 488, 180);
         body = new TextureRegion(texture, BODY_X, BODY_Y, BODY_WIDTH, BODY_HEIGHT);
         for (int i = 0; i < 4; i++)
@@ -196,5 +205,17 @@ public final class SourceSetupPanelRenderer implements Disposable {
         vertices[offset + 3] = u; vertices[offset + 4] = v;
     }
 
-    @Override public void dispose() { texture.dispose(); }
+    public void drawMusicSwitch(SpriteBatch batch, Rectangle bounds, boolean enabled) {
+        TextureRegion frame = enabled ? musicOn : musicOff;
+        float scale = Math.min(bounds.width / frame.getRegionWidth(),
+                bounds.height / frame.getRegionHeight());
+        float width = frame.getRegionWidth() * scale, height = frame.getRegionHeight() * scale;
+        batch.draw(frame, bounds.x + (bounds.width - width) / 2f,
+                bounds.y + (bounds.height - height) / 2f, width, height);
+    }
+
+    @Override public void dispose() {
+        musicTexture.dispose();
+        texture.dispose();
+    }
 }

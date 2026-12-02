@@ -2228,6 +2228,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         setupPanelRenderer.drawOpponents(batch, setupLayout.opponentWells, setupLayout.opponentArrow);
         drawSourceSetupButton(setupLayout.startButton, setup.canStart());
+        setupPanelRenderer.drawMusicSwitch(batch, setupLayout.musicSwitch, audio.isMusicEnabled());
         batch.end();
 
         batch.begin();
@@ -5184,8 +5185,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void activateSetupAt(float x, float y) {
         updateSetupLeaderName(x, y);
+        if (setupLayout.musicSwitch.contains(x, y)) {
+            audio.toggleMusic();
+            return;
+        }
         for (int i = 0; i < setupLayout.difficultyButtons.length; i++) {
             if (setupLayout.difficultyButtons[i].contains(x, y)) {
+                audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 setup.setDifficulty(i);
                 showSetupMessage = false;
                 return;
@@ -5193,6 +5199,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         for (int i = 0; i < setupLayout.colorSwatches.length; i++) {
             if (setupLayout.colorSwatches[i].contains(x, y)) {
+                audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
                 setup.setPlayerColor(i + 1);
                 showSetupMessage = false;
                 return;
@@ -5200,6 +5207,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         for (int i = 0; i < setupLayout.buildingButtons.length; i++) {
             if (setupLayout.buildingButtons[i].contains(x, y)) {
+                audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
                 setup.setStartingBuilding(i + 1);
                 showSetupMessage = false;
                 return;
@@ -5219,6 +5227,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         for (int i = 0; i < setupLayout.leaderCards.length; i++) {
             if (setupLayout.leaderCards[i].contains(x, y)) {
+                audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
                 int leaderId = SetupScreenLayout.leaderIdAt(setupLeaderListStart, i,
                         GameSetup.leaders().size());
                 setup.selectCandidateLeader(leaderId);
@@ -5231,6 +5240,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         for (int i = 0; i < setupLayout.opponentSlots.length; i++) {
             if (setupLayout.opponentSlots[i].contains(x, y)) {
+                audio.play(OriginalAudio.Cue.STOCK_SELECT);
                 if (setup.removeOpponentAt(i)) {
                     showSetupMessage = false;
                 }
