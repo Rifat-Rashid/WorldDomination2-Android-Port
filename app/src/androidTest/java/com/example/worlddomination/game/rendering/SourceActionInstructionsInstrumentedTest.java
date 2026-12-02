@@ -85,20 +85,19 @@ public final class SourceActionInstructionsInstrumentedTest {
                             viewport.overlaps(modeButton));
                     assertOriginalStrip(app);
                     capture(app, "source-propaganda-instruction.png");
-                    showMap(app);
+                    assertFalse(field("modalOpen").getBoolean(app));
                     city(app, 0, 0);
                     assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 108);
                     assertEquals("propaganda1", menu(app).getKey());
                     capture(app, "source-propaganda-own-city-warning.png");
-                    showDetails(app);
-                    sourceTap(app, 55, 258);
+                    navigation(app, GameState.Action.PROPAGANDA);
+                    assertFalse("An invalid city keeps targeting active", field("modalOpen").getBoolean(app));
                     assertEquals(GameState.Action.PROPAGANDA, state.getSelectedAction());
                     assertEquals("propaganda1", menu(app).getKey());
                     assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 108);
-                    showMap(app);
                     city(app, 1, 0);
                     assertEquals("propaganda2", menu(app).getKey());
-                    showDetails(app);
+                    assertTrue(field("modalOpen").getBoolean(app));
                     sourceTap(app, 55, 258);
                     assertNull(state.getSelectedAction());
                     advance(app, 108);
@@ -134,13 +133,11 @@ public final class SourceActionInstructionsInstrumentedTest {
                     capture(app, "source-idle-ceasefire-warning.png");
                     navigation(app, GameState.Action.PROPAGANDA);
                     assertPrompt(instruction, SourceActionInstruction.SELECT_CITY, 108);
-                    showMap(app);
                     city(app, 1, 0);
                     assertPrompt(instruction, SourceActionInstruction.CEASEFIRE, 108);
                     assertEquals("propaganda1", menu(app).getKey());
                     capture(app, "source-propaganda-ceasefire-warning.png");
-                    showDetails(app);
-                    sourceTap(app, 55, 258);
+                    assertFalse("Ceasefire leaves the map visible", field("modalOpen").getBoolean(app));
                     assertEquals(GameState.Action.PROPAGANDA, state.getSelectedAction());
                     assertEquals("propaganda1", menu(app).getKey());
                     assertPrompt(instruction, SourceActionInstruction.CEASEFIRE, 108);
@@ -273,9 +270,8 @@ public final class SourceActionInstructionsInstrumentedTest {
                 }
                 SettingsSaveLoadInstrumentedTest.installMatch(app, game);
                 navigation(app, GameState.Action.PROPAGANDA);
-                showMap(app);
                 city(app, 1, 4);
-                showDetails(app);
+                assertTrue(field("modalOpen").getBoolean(app));
                 sourceTap(app, 307, 258);
                 assertEquals(GameState.Action.PROPAGANDA, game.getQueuedAction(0));
                 navigation(app, GameState.Action.RESOURCES);
@@ -445,9 +441,8 @@ public final class SourceActionInstructionsInstrumentedTest {
 
     private static void queueMixedReportPropaganda(WorldDominationGame app) throws Exception {
         navigation(app, GameState.Action.PROPAGANDA);
-        showMap(app);
         city(app, 1, 4);
-        showDetails(app);
+        assertTrue(field("modalOpen").getBoolean(app));
         sourceTap(app, 307, 258);
     }
 

@@ -225,13 +225,21 @@ public final class SourceActionMenusInstrumentedTest {
                     "preAttackSelect", "defenseSelect", "propaganda1", "diplomacy"};
             for (GameState.Action action : rows) {
                 begin(app, action);
-                assertTrue(action.label, field("modalOpen").getBoolean(app));
-                assertEquals(action.label, "MAP", centerCaption.invoke(app));
                 if (sourceMenus[action.ordinal()] != null) {
                     assertEquals(action.label, sourceMenus[action.ordinal()], menu(app).getKey());
                 }
                 String name = "nav-" + action.name().toLowerCase(java.util.Locale.ROOT);
                 capture(app, name + "-entry.png");
+                if (action == GameState.Action.PROPAGANDA) {
+                    assertNull("A transparent target frame has no alternate details", centerCaption.invoke(app));
+                    assertSelectedBattlefieldIsVisible(action.label, app);
+                    tapFormerConsoleButtons(app);
+                    assertEquals("propaganda1", menu(app).getKey());
+                    cityTap(app, 1, 0);
+                    assertEquals("propaganda2", menu(app).getKey());
+                }
+                assertTrue(action.label, field("modalOpen").getBoolean(app));
+                assertEquals(action.label, "MAP", centerCaption.invoke(app));
                 assertArrayEquals(action.label + " Details console", idleConsole, readConsole(app));
                 tapFormerConsoleButtons(app);
                 assertTrue(action.label, field("modalOpen").getBoolean(app));
@@ -268,6 +276,8 @@ public final class SourceActionMenusInstrumentedTest {
             double nextRandom = state.createPresentationRandomCopy().nextDouble();
 
             begin(app, GameState.Action.PROPAGANDA);
+            assertSelectedBattlefieldIsVisible("Propaganda targeting", app);
+            cityTap(app, 1, 0);
             assertTrue(field("modalOpen").getBoolean(app));
             byte[][] detailsPixels = readBattlefieldMargins(app);
             showMap(app);
@@ -490,12 +500,10 @@ public final class SourceActionMenusInstrumentedTest {
 
                     state = fresh(app); begin(app, GameState.Action.PROPAGANDA);
                     assertEquals("propaganda1", menu(app).getKey());
-                    showDetails(app);
-                    assertSelectionDrawerGlass(app);
-                    showMap(app);
+                    assertSelectedBattlefieldIsVisible("Select a propaganda city", app);
                     cityTap(app, 1, 2);
                     assertEquals("propaganda2", menu(app).getKey());
-                    showDetails(app);
+                    assertTrue(field("modalOpen").getBoolean(app));
                     capture(app, "source-propaganda.png"); accept(app, state, GameState.Action.PROPAGANDA);
 
                     state = fresh(app);
@@ -807,12 +815,11 @@ public final class SourceActionMenusInstrumentedTest {
 
                 begin(app, GameState.Action.PROPAGANDA);
                 played.clear();
-                showMap(app);
                 begin(app, GameState.Action.PROPAGANDA);
-                assertTrue(field("modalOpen").getBoolean(app));
+                assertFalse(field("modalOpen").getBoolean(app));
                 begin(app, GameState.Action.PROPAGANDA);
-                assertTrue(field("modalOpen").getBoolean(app));
-                assertTrue("The selected row restores Details silently", played.isEmpty());
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue("Reselecting Propaganda keeps the targeting map silently", played.isEmpty());
 
                 begin(app, GameState.Action.DIPLOMACY);
                 sourceTap(app, 50f, 80f);

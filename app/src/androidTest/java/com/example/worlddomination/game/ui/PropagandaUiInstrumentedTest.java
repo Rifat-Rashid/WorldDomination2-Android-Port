@@ -80,9 +80,9 @@ public final class PropagandaUiInstrumentedTest {
                 tapNav(view, 7);
                 GameState game = field(view, "game");
                 assertEquals(GameState.Action.PROPAGANDA, game.getSelectedAction());
-                assertTrue(field(view, "modalOpen"));
-                tap(view, field(view, "actionMapButton"));
-                assertFalse(field(view, "modalOpen"));
+                assertFalse("The first tap must expose the playable battlefield", field(view, "modalOpen"));
+                advance(view, SourceActionInstruction.DURATION_TICKS);
+                assertFalse("Targeting stays available after the hint expires", field(view, "modalOpen"));
                 assertFalse(game.canAcceptPropaganda());
                 tapCity(view, 0, 0);
                 assertFalse(field(view, "modalOpen"));
@@ -96,9 +96,7 @@ public final class PropagandaUiInstrumentedTest {
                 tapCity(view, 1, 0);
                 GameState game = field(view, "game");
                 assertTrue(game.canAcceptPropaganda());
-                assertFalse(field(view, "modalOpen"));
-                tap(view, field(view, "actionMapButton"));
-                assertTrue(field(view, "modalOpen"));
+                assertTrue("Selecting a rival city opens confirmation directly", field(view, "modalOpen"));
                 tap(view, field(view, "modal"));
                 assertEquals(1, game.getSelectedTargetPlayer());
                 assertEquals(0, game.getSelectedTargetCity());
@@ -115,10 +113,8 @@ public final class PropagandaUiInstrumentedTest {
                 assertEquals(0, game.getQueuedActionCount());
                 tapNav(view, 7);
                 assertFalse(game.canAcceptPropaganda());
-                tap(view, field(view, "actionMapButton"));
                 tapCity(view, 2, 3);
-                assertFalse(field(view, "modalOpen"));
-                tap(view, field(view, "actionMapButton"));
+                assertTrue(field(view, "modalOpen"));
                 tap(view, field(view, "modalAccept"));
                 assertFalse(field(view, "modalOpen"));
                 assertEquals(GameState.Action.PROPAGANDA, game.getQueuedAction(0));
