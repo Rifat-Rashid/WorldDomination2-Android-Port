@@ -233,6 +233,10 @@ public final class SourceActionMenuState {
                 || "preAttack4".equals(key) || "preAttack4-ship".equals(key);
     }
 
+    public boolean isMapSelection(GameState.Action currentAction) {
+        return action == currentAction && isMapSelection();
+    }
+
     public boolean accept(GameState game) {
         if (!isAcceptVisible()) return false;
         if (cancelling) return game.cancelPreparedAttack();
