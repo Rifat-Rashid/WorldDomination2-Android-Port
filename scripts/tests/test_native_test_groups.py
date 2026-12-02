@@ -91,6 +91,7 @@ class NativeGroupTests(unittest.TestCase):
                     for selected, required in (
                             (groups.ACTION_MENUS, groups.ACTION_MENUS_EVIDENCE),
                             (groups.SPY_REPORT, groups.SPY_REPORT_EVIDENCE),
+                            (groups.SPY_REPORT, groups.NEGATIVE_BUDGET_EVIDENCE),
                             (groups.PROPAGANDA_REPORT, groups.PROPAGANDA_REPORT_EVIDENCE),
                             (groups.CARRIER_REPORT, groups.CARRIER_REPORT_EVIDENCE),
                             (groups.MIXED_ACTION_REPORT, groups.MIXED_ACTION_REPORT_EVIDENCE),
@@ -399,7 +400,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(132, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(302, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(305, sum(row["requiredPngs"] for row in result.values()))
 
     def test_parked_submarine_requires_the_hidden_hull_control(self):
         self.fixture()
@@ -495,6 +496,19 @@ class NativeGroupTests(unittest.TestCase):
             image.unlink()
             with self.subTest(image=name), self.assertRaisesRegex(
                     ValueError, "Missing required legal terminal playback screenshots"):
+                groups.verify_artifacts(self.manifest, self.root)
+            image.write_bytes(PNG)
+
+    def test_negative_budget_requires_preview_queue_and_result_images(self):
+        self.fixture()
+        group = next(g for g in self.manifest["groups"] if groups.SPY_REPORT in g["classes"])
+        folder = (self.root / ("android-native-" + group["id"] + "-results")
+                  / "reports/androidTests/beta-ui-evidence")
+        for name in sorted(groups.NEGATIVE_BUDGET_EVIDENCE):
+            image = folder / name
+            image.unlink()
+            with self.subTest(image=name), self.assertRaisesRegex(
+                    ValueError, "Missing required negative-budget free actions screenshots"):
                 groups.verify_artifacts(self.manifest, self.root)
             image.write_bytes(PNG)
 
@@ -664,7 +678,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(302, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(305, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD
