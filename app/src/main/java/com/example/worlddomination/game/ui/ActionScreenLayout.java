@@ -15,6 +15,11 @@ public final class ActionScreenLayout {
         return action != null && action != GameState.Action.RESOURCES;
     }
 
+    public static boolean hasDetailsButton(GameState.Action action) {
+        return hasInlineActionControls(action) && action != GameState.Action.DEFENSE
+                && action != GameState.Action.MASS_MEDIA;
+    }
+
     public static boolean selectsTargetsOnMap(GameState.Action action) {
         return action == GameState.Action.ATTACK || action == GameState.Action.PROPAGANDA;
     }

@@ -11,6 +11,17 @@ import static org.junit.Assert.assertTrue;
 
 public final class ActionScreenLayoutTest {
     @Test
+    public void defenseAndMediaKeepTheirOrdersInTheConsole() {
+        for (GameState.Action action : new GameState.Action[]{GameState.Action.DEFENSE, GameState.Action.MASS_MEDIA}) {
+            assertFalse(ActionScreenLayout.opensCenterDialog(action));
+            assertFalse(ActionScreenLayout.hasDetailsButton(action));
+            assertTrue(ActionScreenLayout.hasInlineActionControls(action));
+        }
+        assertTrue(ActionScreenLayout.hasDetailsButton(GameState.Action.ATTACK));
+        assertTrue(ActionScreenLayout.hasDetailsButton(GameState.Action.DIPLOMACY));
+    }
+
+    @Test
     public void propagandaKeepsTheMapVisibleUntilACityIsChosen() {
         assertFalse(ActionScreenLayout.opensCenterDialog(GameState.Action.PROPAGANDA));
         assertTrue(ActionScreenLayout.hasInlineActionControls(GameState.Action.PROPAGANDA));

@@ -155,11 +155,14 @@ public final class SourceActionInstructionsInstrumentedTest {
                     navigation(app, GameState.Action.DEFENSE);
                     assertPrompt(instruction, SourceActionInstruction.SELECT_WEAPON, 108);
 
-                    navigation(app, GameState.Action.DEFENSE); // Same row opens Details.
-                    assertTrue(field("modalOpen").getBoolean(app));
-                    assertEquals(GameState.Action.DEFENSE, state.getSelectedAction());
+                    advance(app, 1);
                     navigation(app, GameState.Action.DEFENSE);
                     assertFalse(field("modalOpen").getBoolean(app));
+                    assertEquals(GameState.Action.DEFENSE, state.getSelectedAction());
+                    assertPrompt(instruction, SourceActionInstruction.SELECT_WEAPON, 107);
+                    navigation(app, GameState.Action.DEFENSE);
+                    assertFalse(field("modalOpen").getBoolean(app));
+                    assertPrompt(instruction, SourceActionInstruction.SELECT_WEAPON, 107);
                     tap(app, cancel);
                     assertEquals(GameState.Action.DEFENSE, state.getSelectedAction());
                     assertEquals("defenseSelect", menu(app).getKey());

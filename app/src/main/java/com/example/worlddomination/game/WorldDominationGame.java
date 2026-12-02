@@ -3359,7 +3359,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private boolean actionCanShowMap() {
         GameState.Action action = game.getSelectedAction();
-        return ActionScreenLayout.hasInlineActionControls(action)
+        return ActionScreenLayout.hasDetailsButton(action)
                 && !sourceActionMenu.isEconomyWarning(game)
                 && (!SourceActionMenuState.supports(action)
                 || sourceActionMenu.showsSpyReadinessWarning()
@@ -3390,11 +3390,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         drawFittedLeft(actionFooterText, messagePanel.x + 10f, messagePanel.y + messagePanel.height - 12f,
                 messagePanel.width - 20f, 12f);
-        for (Rectangle button : actionFooterButtons) {
-            drawOriginalButton(button);
+        boolean showDetails = hasPendingHumanDiplomacy() || ActionScreenLayout.hasDetailsButton(action);
+        for (int i = showDetails ? 0 : 1; i < actionFooterButtons.length; i++) {
+            drawOriginalButton(actionFooterButtons[i]);
         }
         font.setColor(TITLE_TEXT);
-        drawPhoneActionCaption("DETAILS", actionFooterButtons[0]);
+        if (showDetails) drawPhoneActionCaption("DETAILS", actionFooterButtons[0]);
         drawPhoneActionCaption("CANCEL", actionFooterButtons[1]);
         drawPhoneActionCaption("ACCEPT", actionFooterButtons[2]);
         batch.end();
@@ -5121,7 +5122,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return true;
         }
         if (!showsInlineActionFooter()) return false;
-        if (actionFooterButtons[0].contains(x, y)) {
+        if (ActionScreenLayout.hasDetailsButton(game.getSelectedAction()) && actionFooterButtons[0].contains(x, y)) {
             modalOpen = true;
         } else if (actionFooterButtons[1].contains(x, y)) {
             if (sourceActionMenu.canCancelFromMap(game)) cancelActionSelection(false);
