@@ -64,6 +64,10 @@ LEGAL_TERMINAL_EVIDENCE = {
     for outcome in ("victory", "defeat")
     for phase in ("terminal-battle", "hud-handoff", "intro", "score-complete", "new-game")
 }
+NATURAL_ROCKET = "com.example.worlddomination.game.rendering.SourceNaturalRocketInstrumentedTest"
+NATURAL_ROCKET_EVIDENCE = {
+    "source-natural-rocket4-launch-details.png", "source-natural-rocket4-flight.png",
+}
 PREPARED_STOCK_EVIDENCE = {
     "stock-prepared-launch-accepted.png", "stock-prepared-launch-removed.png"
 }
@@ -450,6 +454,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (ACTION_MENUS, PREPARED_SHIP_TUBE_EVIDENCE, "prepared ship tube reselection"),
                     (STOCK_CONTROLS, PREPARED_STOCK_EVIDENCE, "prepared stock counts"),
                     (LEGAL_TERMINAL, LEGAL_TERMINAL_EVIDENCE, "legal terminal playback"),
+                    (NATURAL_ROCKET, NATURAL_ROCKET_EVIDENCE, "natural Rocket 4 launch"),
                     (HELP, HELP_EVIDENCE, "Help"),
                     (HIDDEN_HELP, HIDDEN_HELP_EVIDENCE, "hidden Help"),
                     (HIDDEN_TYPOGRAPHY, HIDDEN_TYPOGRAPHY_EVIDENCE, "hidden Help typography"),
