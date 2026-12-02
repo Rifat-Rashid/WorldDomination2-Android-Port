@@ -2,9 +2,13 @@ package com.example.worlddomination.game.rendering;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
@@ -80,6 +84,8 @@ public final class SourceNaturalRocketInstrumentedTest {
             confirmAndPlay(app, game, tick, 4, null);
             assertCheckpoint(game, checkpoints.get(4), carrier, payload, player, city);
 
+            Rectangle map = (Rectangle) value(app, "mapBounds");
+            int liveBattlefield = sampleCenter(app, map);
             begin(app, GameState.Action.PREPARED_ATTACK);
             equipment(app, payload);
             SourceActionMenuState menu = (SourceActionMenuState) value(app, "sourceActionMenu");
@@ -89,8 +95,10 @@ public final class SourceNaturalRocketInstrumentedTest {
             // If the picker is presented with a mode control, use it. Live-picking
             // builds open the very same battlefield directly and hide that control.
             useModeIfVisible(app, "MAP");
-            assertFalse("City selection uses the live battlefield", (boolean) value(app, "modalOpen"));
-            Rectangle map = (Rectangle) value(app, "mapBounds");
+            assertTrue("The selected payload enables the battlefield picker", menu.isMapSelection());
+            assertNotEquals("The map is available for the city touch", "MAP", centerViewButtonText(app));
+            assertEquals("Targeting paints the same central water as the live battlefield",
+                    liveBattlefield, sampleCenter(app, map));
             SourceLegalTerminalPlaybackInstrumentedTest.tap(app,
                     BattlefieldCityLayout.x(map, player, city), BattlefieldCityLayout.y(map, player, city));
             assertTrue(game.hasSelectedActionCityTarget());
@@ -98,7 +106,11 @@ public final class SourceNaturalRocketInstrumentedTest {
             assertEquals(player, game.getSelectedTargetPlayer());
             assertEquals(city, game.getSelectedTargetCity());
             useModeIfVisible(app, "DETAILS");
-            assertTrue("The prepared strike is open for review", (boolean) value(app, "modalOpen"));
+            assertEquals("preAttack3-warhead", menu.getKey());
+            assertTrue("The prepared strike can be accepted", menu.isAcceptVisible());
+            assertEquals("MAP", centerViewButtonText(app));
+            assertNotEquals("The rendered strike review covers the battlefield",
+                    liveBattlefield, sampleCenter(app, map));
             capture(app, "source-natural-rocket4-launch-details.png");
             sourceTap(app, 307f, 258f);
             assertEquals(GameState.Action.PREPARED_ATTACK, game.getQueuedAction(0));
@@ -171,9 +183,25 @@ public final class SourceNaturalRocketInstrumentedTest {
     }
 
     private static void useModeIfVisible(WorldDominationGame app, String caption) throws Exception {
+        if (caption.equals(centerViewButtonText(app))) tap(app, (Rectangle) value(app, "actionMapButton"));
+    }
+
+    private static String centerViewButtonText(WorldDominationGame app) throws Exception {
         Method text = WorldDominationGame.class.getDeclaredMethod("centerViewButtonText");
         text.setAccessible(true);
-        if (caption.equals(text.invoke(app))) tap(app, (Rectangle) value(app, "actionMapButton"));
+        return (String) text.invoke(app);
+    }
+
+    private static int sampleCenter(WorldDominationGame app, Rectangle map) throws Exception {
+        render(app);
+        Viewport viewport = (Viewport) value(app, "viewport");
+        Vector2 water = viewport.project(new Vector2(map.x + map.width * .5f, map.y + map.height * .85f));
+        Pixmap sample = ScreenUtils.getFrameBufferPixmap(Math.round(water.x), Math.round(water.y), 1, 1);
+        try {
+            return sample.getPixel(0, 0);
+        } finally {
+            sample.dispose();
+        }
     }
 
     private static void confirmAndPlay(WorldDominationGame app, GameState game, Method tick,
