@@ -1,22 +1,32 @@
 package com.example.worlddomination.game.rendering;
 
-/** The parked hull and independent nested clips at one authored preparation slot. */
-public final class SourceSubmarinePreparation {
+/** The hull and independent nested clips at one authored submarine site. */
+public final class SourceSubmarineSite {
     private final FlashAnimationTimeline.Layer site;
     private final int playerId;
-    private final FlashColorTransform launchedTint;
+    private FlashColorTransform preparationTint;
+    private FlashColorTransform tint;
     private boolean started;
     private int bodyFrameIndex;
 
-    SourceSubmarinePreparation(FlashAnimationTimeline.Layer site, int playerId, int playerColor) {
+    SourceSubmarineSite(FlashAnimationTimeline.Layer site, int playerId) {
         this.site = site;
         this.playerId = playerId;
-        launchedTint = FlashColorTransform.forPlayerColor(playerColor);
+    }
+
+    void bindPreparation(int playerColor) {
+        preparationTint = FlashColorTransform.forPlayerColor(playerColor);
+    }
+
+    /** A launch recolors the physical clip until its private battle parent is discarded. */
+    void retainLaunchTint(FlashColorTransform launchedTint) {
+        tint = launchedTint;
     }
 
     /** The naked building record plays both children before autoplay for this frame. */
     public void play() {
         started = true;
+        tint = preparationTint;
         if (bodyFrameIndex == 0) bodyFrameIndex = 1;
     }
 
@@ -33,5 +43,5 @@ public final class SourceSubmarinePreparation {
     public int getTintFrameIndex() {
         return bodyFrameIndex % FlashSubmarineAnimation.TINT_FRAME_COUNT;
     }
-    public FlashColorTransform getTint() { return started ? launchedTint : null; }
+    public FlashColorTransform getTint() { return tint; }
 }

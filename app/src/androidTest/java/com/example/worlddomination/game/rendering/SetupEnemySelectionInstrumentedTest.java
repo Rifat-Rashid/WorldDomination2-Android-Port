@@ -4,6 +4,8 @@ import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Music;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -16,6 +18,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.SetupScreenLayout;
 import org.junit.Test;
@@ -23,7 +26,11 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,6 +39,83 @@ import static org.junit.Assert.*;
 /** Actual setup drawing and viewport-routed carousel/upper-slot touches. */
 @RunWith(AndroidJUnit4.class)
 public final class SetupEnemySelectionInstrumentedTest {
+    @Test public void setupSwitchTogglesThemeAndTouchesPlayOriginalCues() throws Exception {
+        try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
+            CountDownLatch done = new CountDownLatch(1);
+            AtomicReference<Throwable> failure = new AtomicReference<>();
+            scenario.onActivity(activity -> Gdx.app.postRunnable(() -> {
+                try {
+                    WorldDominationGame app = (WorldDominationGame) Gdx.app.getApplicationListener();
+                    awaitSetup(app);
+                    GameSetup setup = new GameSetup(0L);
+                    field("setup").set(app, setup);
+                    SetupScreenLayout layout = (SetupScreenLayout) field("setupLayout").get(app);
+                    OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+                    assertTrue(audio.isMusicEnabled());
+                    assertTrue(theme(audio).isPlaying());
+
+                    try (Frame enabled = frame(app)) {
+                        tap(app, layout.musicSwitch);
+                        assertFalse(audio.isMusicEnabled());
+                        assertNull(theme(audio));
+                        assertTrue(audio.isSoundEnabled());
+                        assertFalse(audio.isOutputMuted());
+                        try (Frame disabled = frame(app)) {
+                            assertTrue("The switch moves to the authored OFF frame",
+                                    difference(enabled, disabled, app, layout.musicSwitch) > 1d);
+                            disabled.save("source-setup-music-off.png");
+                        }
+                        tap(app, layout.musicSwitch);
+                        assertTrue(audio.isMusicEnabled());
+                        assertTrue(theme(audio).isPlaying());
+                        try (Frame restored = frame(app)) {
+                            assertEquals("The next tap restores the authored switch frame",
+                                    0d, difference(enabled, restored, app, layout.musicSwitch), 0d);
+                            restored.save("source-setup-music-on.png");
+                        }
+                    }
+
+                    List<OriginalAudio.Cue> played = new ArrayList<>();
+                    Map<OriginalAudio.Cue, Sound> sounds = loadedSounds(audio);
+                    OriginalAudio.Cue[] cues = {OriginalAudio.Cue.ACTION_SWITCH,
+                            OriginalAudio.Cue.ACTION_ACCEPT, OriginalAudio.Cue.STOCK_SELECT};
+                    Sound[] originals = new Sound[cues.length];
+                    try {
+                        for (int i = 0; i < cues.length; i++) {
+                            OriginalAudio.Cue cue = cues[i];
+                            Sound original = sounds.get(cue);
+                            assertNotNull("Loaded Android sound " + cue, original);
+                            originals[i] = original;
+                            sounds.put(cue, (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                                    new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                                        Object result = method.invoke(original, args);
+                                        if (method.getName().equals("play")) {
+                                            assertTrue("Positive gain sent to Android", (Float) args[0] > 0f);
+                                            assertTrue("Android accepted " + cue, (Long) result >= 0L);
+                                            played.add(cue);
+                                        }
+                                        return result;
+                                    }));
+                        }
+                        tap(app, layout.difficultyButtons[2]);
+                        tap(app, layout.leaderCards[0]);
+                        tap(app, layout.opponentSlots[0]);
+                        assertEquals(Arrays.asList(cues), played);
+                        assertEquals(2, setup.getDifficulty());
+                        assertTrue(setup.getSelectedOpponentIds().isEmpty());
+                    } finally {
+                        for (int i = 0; i < originals.length; i++) {
+                            if (originals[i] != null) sounds.put(cues[i], originals[i]);
+                        }
+                    }
+                } catch (Throwable error) { failure.set(error); }
+                finally { done.countDown(); }
+            }));
+            assertTrue("Setup audio test timed out", done.await(90, TimeUnit.SECONDS));
+            if (failure.get() != null) throw new AssertionError("Source setup audio", failure.get());
+        }
+    }
+
     @Test public void selectedRivalsDimOnlyTheirCardsAndUpperIconsRemoveThem() throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);
@@ -39,19 +123,9 @@ public final class SetupEnemySelectionInstrumentedTest {
             scenario.onActivity(activity -> Gdx.app.postRunnable(() -> {
                 try {
                     WorldDominationGame app = (WorldDominationGame) Gdx.app.getApplicationListener();
-                    invoke(app, "startFlashAssetLoading");
-                    OriginalFlashAnimationAssets artwork =
-                            (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
-                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-                    while (!artwork.areSetupPortraitsLoaded() && System.nanoTime() < deadline) {
-                        artwork.update();
-                        Thread.sleep(10);
-                    }
-                    assertTrue("Original setup portraits must load", artwork.areSetupPortraitsLoaded());
+                    OriginalFlashAnimationAssets artwork = awaitSetup(app);
                     assertNotNull("Original red removal shape must load", artwork.getShape(
                             OriginalFlashAnimationAssets.SETUP_REMOVE_LEADER_SHAPE_ID));
-                    Object splash = field("splashState").get(app);
-                    splash.getClass().getMethod("dismiss").invoke(splash);
                     GameSetup setup = new GameSetup(0L);
                     field("setup").set(app, setup);
                     field("game").set(app, null);
@@ -169,6 +243,34 @@ public final class SetupEnemySelectionInstrumentedTest {
             assertTrue("Enemy selection Android test timed out", done.await(90, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Source enemy selection", failure.get());
         }
+    }
+
+    private static OriginalFlashAnimationAssets awaitSetup(WorldDominationGame app) throws Exception {
+        invoke(app, "startFlashAssetLoading");
+        OriginalFlashAnimationAssets artwork =
+                (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (!artwork.areSetupPortraitsLoaded() && System.nanoTime() < deadline) {
+            artwork.update();
+            Thread.sleep(10);
+        }
+        assertTrue("Original setup portraits must load", artwork.areSetupPortraitsLoaded());
+        Object splash = field("splashState").get(app);
+        splash.getClass().getMethod("dismiss").invoke(splash);
+        return artwork;
+    }
+
+    private static Music theme(OriginalAudio audio) throws Exception {
+        Field field = OriginalAudio.class.getDeclaredField("theme");
+        field.setAccessible(true);
+        return (Music) field.get(audio);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<OriginalAudio.Cue, Sound> loadedSounds(OriginalAudio audio) throws Exception {
+        Field field = OriginalAudio.class.getDeclaredField("sounds");
+        field.setAccessible(true);
+        return (Map<OriginalAudio.Cue, Sound>) field.get(audio);
     }
 
     private static Field field(String name) throws Exception {

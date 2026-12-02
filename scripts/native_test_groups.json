@@ -342,6 +342,10 @@
       "selectedRivalsDimOnlyTheirCardsAndUpperIconsRemoveThem"
     ],
     [
+      "com.example.worlddomination.game.rendering.SetupEnemySelectionInstrumentedTest",
+      "setupSwitchTogglesThemeAndTouchesPlayOriginalCues"
+    ],
+    [
       "com.example.worlddomination.game.rendering.FlashStencilMasksInstrumentedTest",
       "coverageIsInvisibleAndClipsOnlyTheFollowingArtwork"
     ],
@@ -364,6 +368,10 @@
     [
       "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
       "planningAndCancelingOrdersKeepThePreviousTurnReportInTheFooter"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "privateBattleKeepsCommittedTubeArtAndBlocksTurnControls"
     ],
     [
       "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
@@ -419,7 +427,7 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
-      "phoneMapAndDetailsKeepDraftsAndRouteFooterActions"
+      "phoneMapAndDetailsKeepDraftsAndRestoreBattlefield"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
@@ -459,7 +467,7 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
-      "authoredCancelPlaysCueInDetailsMapAndPreparedPrompt"
+      "authoredCancelPlaysCueInCenterAndPreparedPrompt"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
@@ -532,6 +540,10 @@
     [
       "com.example.worlddomination.game.rendering.SourceBattleCleanupInstrumentedTest",
       "acceptedTurnWaitsForFullFlashAtlasBeforePresentationClock"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceBattleCleanupInstrumentedTest",
+      "coldBattleFixtureTimeoutLeavesTheTitleRenderable"
     ],
     [
       "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
@@ -668,6 +680,10 @@
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
       "legalSubmarinePreparationPaintsTheOwnHullAndCleansItsSourceSplash"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
+      "originalParkedSubmarineInkSurvivesTheBattlefieldLayers"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceBiologicalPlaybackInstrumentedTest",
@@ -1156,6 +1172,10 @@
     [
       "com.example.worlddomination.game.rendering.BattleAmbientInstrumentedTest",
       "battleOwnsBuildingAmbienceThroughLabelPassAndFreshBattle"
+    ],
+    [
+      "com.example.worlddomination.platform.audio.SourceAndroidAudioInstrumentedTest",
+      "closingEffectsRetiresHandlesBeforeDeferredPoolRelease"
     ],
     [
       "com.example.worlddomination.platform.audio.SourceAndroidAudioInstrumentedTest",

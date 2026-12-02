@@ -43,8 +43,15 @@ public final class SourceHelpInstrumentedTest {
             render(app);
             tap(app, ((Rectangle[]) field("navRows").get(app))[1]);
             Rectangle modal = (Rectangle) field("modal").get(app);
+            Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
             tap(app, ProductionScreenLayout.setHandleBounds(0, 51, modal, new Rectangle()));
             assertEquals(50, game.getProductionPercent("rockets"));
+            tap(app, modeButton);
+            assertFalse(field("modalOpen").getBoolean(app));
+            tap(app, modeButton);
+            assertTrue(field("modalOpen").getBoolean(app));
+            assertEquals("Production's view switch preserves the draft",
+                    50, game.getProductionPercent("rockets"));
             tap(app, (Rectangle) field("helpButton").get(app)); render(app);
             SourceHelpState help = (SourceHelpState) field("helpState").get(app);
             assertEquals("help_index", help.getTopic());
@@ -60,21 +67,34 @@ public final class SourceHelpInstrumentedTest {
             evidence("source-help-live-overview.png",ScreenUtils.getFrameBufferPixels(0,0,
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),true),
                     new int[]{Gdx.graphics.getWidth(),Gdx.graphics.getHeight()});
-            tap(app, (Rectangle) field("helpMapButton").get(app)); render(app);
+            tap(app, modeButton); render(app);
             assertFalse(help.isVisible()); assertTrue(help.isOpen());
             assertEquals(50, game.getProductionPercent("rockets"));
-            tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[0]); render(app);
+            tap(app, modeButton); render(app);
             assertTrue(help.isVisible()); assertEquals("help_overview", help.getTopic());
-            // The source reopens Production with its unaccepted sliders cleared.
+            assertTrue(app.keyDown(Input.Keys.BACK)); render(app);
+            assertFalse(help.isOpen());
+            assertTrue(field("modalOpen").getBoolean(app));
+            assertEquals("Back returns to the existing draft", 50, game.getProductionPercent("rockets"));
+            tap(app, (Rectangle) field("helpButton").get(app)); render(app);
+            assertTrue(help.isOpen());
             tap(app, ((Rectangle[]) field("navRows").get(app))[1]); render(app);
-            assertFalse(help.isOpen()); assertEquals(0, game.getProductionPercent("rockets"));
+            assertFalse(help.isOpen());
+            assertEquals(GameState.Action.PRODUCTION, game.getSelectedAction());
+            assertTrue(field("modalOpen").getBoolean(app));
+            assertEquals("The Production row from Help opens a fresh draft",
+                    0, game.getProductionPercent("rockets"));
+            assertEquals(65, game.getTurnMoneyMillions());
             tap(app, ProductionScreenLayout.setHandleBounds(0, 51, modal, new Rectangle()));
-            tap(app, (Rectangle) field("modalAccept").get(app));
+            assertEquals(50, game.getProductionPercent("rockets"));
+            tap(app, (Rectangle) field("productionAccept").get(app));
             assertEquals(1, game.getQueuedActionCount()); assertEquals(32, game.getHuman().turnMoneyMillions);
             tap(app, (Rectangle) field("helpButton").get(app)); render(app);
             control(app, "btn_weapondetails");
             control(app, "btn_infanterie"); assertEquals("help_weapondetail", help.getTopic());
             control(app, "btn_antiweapons"); assertEquals("help_weapondetail", help.getTopic());
+            tap(app, (Rectangle) field("helpButton").get(app)); render(app);
+            assertFalse(help.isOpen());
             tap(app, (Rectangle) field("helpButton").get(app)); render(app);
             control(app, "btn_overview");
             JsonValue pages = new JsonReader().parse(Gdx.files.internal(ROOT + "manifest.json")).get("pages");
@@ -90,8 +110,8 @@ public final class SourceHelpInstrumentedTest {
             assertEquals(32, game.getHuman().turnMoneyMillions);
             assertEquals("Help never consumes gameplay randomness", rng,
                     game.createPresentationRandomCopy().nextDouble(), 0d);
-            tap(app,(Rectangle)field("helpMapButton").get(app));render(app);
-            tap(app,((Rectangle[])field("actionFooterButtons").get(app))[1]);render(app);
+            tap(app,(Rectangle)field("actionMapButton").get(app));render(app);
+            assertTrue(app.keyDown(Input.Keys.BACK)); render(app);
             assertFalse(help.isOpen());assertEquals(1,game.getQueuedActionCount());
             assertEquals(32,game.getHuman().turnMoneyMillions);
             tap(app,(Rectangle)field("helpButton").get(app));render(app);

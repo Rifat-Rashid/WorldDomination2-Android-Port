@@ -24,6 +24,7 @@ import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
+import com.example.worlddomination.game.ui.SourceActionInstruction;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -76,7 +77,7 @@ public final class SourceActionMenusInstrumentedTest {
             assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
             assertEquals(funds, state.getTurnMoneyMillions());
 
-            tap(app, (Rectangle) field("modalAccept").get(app));
+            tap(app, (Rectangle) field("productionAccept").get(app));
             assertEquals(GameState.Action.PRODUCTION, state.getQueuedAction(1));
             assertFalse(field("modalOpen").getBoolean(app));
             assertEquals(funds - reservedBudget, state.getTurnMoneyMillions());
@@ -201,191 +202,173 @@ public final class SourceActionMenusInstrumentedTest {
             activate.invoke(app, state);
             double initialRandom = state.createPresentationRandomCopy().nextDouble();
             int initialFunds = state.getTurnMoneyMillions();
-            Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
-            Rectangle mapButton = (Rectangle) field("actionMapButton").get(app);
+            Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
+            Rectangle messagePanel = (Rectangle) field("messagePanel").get(app);
             Rectangle modal = (Rectangle) field("modal").get(app);
-            assertFalse("MAP clears the authored dialog and its budget", mapButton.overlaps(modal));
+            assertFalse("MAP clears the authored dialog and its budget", modeButton.overlaps(modal));
+            assertFalse("The center control clears the console", modeButton.overlaps(messagePanel));
+            Method fixedUpdate = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
+            fixedUpdate.setAccessible(true);
+            for (int tick = 0; tick < SourceActionInstruction.DURATION_TICKS; tick++) {
+                fixedUpdate.invoke(app, 1f / 24f);
+            }
+            List<String> initialMessages = List.of("Welcome, commander. Select two actions.");
+            assertEquals(initialMessages, state.getMessages());
+            Method centerCaption = WorldDominationGame.class.getDeclaredMethod("centerViewButtonText");
+            centerCaption.setAccessible(true);
+            assertNull(centerCaption.invoke(app));
+            byte[] idleConsole = readConsole(app);
             GameState.Action[] rows = GameState.Action.navigationValues();
             assertEquals(9, rows.length);
             // Seed-zero RealTest phone center frames 2, 6, 10, 14, 55, 18, 66, 72 and 79.
             String[] sourceMenus = {null, null, null, "religion-chr", "attackSelect",
                     "preAttackSelect", "defenseSelect", "propaganda1", "diplomacy"};
-            String[] mapCaptions = {"RESOURCES", "PRODUCTION", "RESEARCH", "MASS MEDIA", "ATTACK",
-                    "PREATTACK", "DEFENSE", "PROPAGANDA", "DIPLOMACY"};
             for (GameState.Action action : rows) {
                 begin(app, action);
                 if (sourceMenus[action.ordinal()] != null) {
                     assertEquals(action.label, sourceMenus[action.ordinal()], menu(app).getKey());
                 }
-                boolean opensDetails = action == GameState.Action.RESOURCES
-                        || action == GameState.Action.PRODUCTION || action == GameState.Action.RESEARCH
-                        || action == GameState.Action.DIPLOMACY;
-                assertEquals(action.label, opensDetails, field("modalOpen").getBoolean(app));
                 String name = "nav-" + action.name().toLowerCase(java.util.Locale.ROOT);
                 capture(app, name + "-entry.png");
-                if (!opensDetails) {
-                    tap(app, footer[0]);
-                    assertTrue(action.label, field("modalOpen").getBoolean(app));
-                    capture(app, name + "-details.png");
+                if (action == GameState.Action.PROPAGANDA) {
+                    assertNull("A transparent target frame has no alternate details", centerCaption.invoke(app));
+                    assertSelectedBattlefieldIsVisible(action.label, app);
+                    tapFormerConsoleButtons(app);
+                    assertEquals("propaganda1", menu(app).getKey());
+                    cityTap(app, 1, 0);
+                    assertEquals("propaganda2", menu(app).getKey());
                 }
-                if (action != GameState.Action.RESOURCES) {
-                    tap(app, mapButton);
-                    assertFalse(action.label, field("modalOpen").getBoolean(app));
-                    assertEquals(action, state.getSelectedAction());
-                    render(app);
-                    assertEquals(action.label, mapCaptions[action.ordinal()],
-                            field("actionFooterText").get(app).toString());
-                    if (action != GameState.Action.MASS_MEDIA) {
-                        tap(app, footer[1]);
-                        tap(app, footer[2]);
-                        assertEquals("No authored callbacks on the empty " + action.label + " frame",
-                                action, state.getSelectedAction());
-                    }
-                    if (opensDetails) {
-                        tap(app, footer[0]);
-                        assertTrue(action.label, field("modalOpen").getBoolean(app));
-                        capture(app, name + "-reopened.png");
-                    }
+                assertTrue(action.label, field("modalOpen").getBoolean(app));
+                assertEquals(action.label, "MAP", centerCaption.invoke(app));
+                assertArrayEquals(action.label + " Details console", idleConsole, readConsole(app));
+                tapFormerConsoleButtons(app);
+                assertTrue(action.label, field("modalOpen").getBoolean(app));
+                assertEquals(action, state.getSelectedAction());
+
+                tap(app, modeButton);
+                assertFalse(action.label, field("modalOpen").getBoolean(app));
+                assertEquals(action.label, "DETAILS", centerCaption.invoke(app));
+                assertEquals(action, state.getSelectedAction());
+                assertSelectedBattlefieldIsVisible(action.label, app);
+                assertArrayEquals(action.label + " Map console", idleConsole, readConsole(app));
+                tapFormerConsoleButtons(app);
+                assertFalse(action.label, field("modalOpen").getBoolean(app));
+                assertEquals(action, state.getSelectedAction());
+                if (action == GameState.Action.MASS_MEDIA || action == GameState.Action.DEFENSE) {
+                    capture(app, name + "-map.png");
                 }
+                tap(app, modeButton);
+                assertTrue(action.label, field("modalOpen").getBoolean(app));
+                assertEquals(action, state.getSelectedAction());
                 assertEquals(0, state.getQueuedActionCount());
                 assertEquals(initialFunds, state.getTurnMoneyMillions());
+                assertEquals(initialMessages, state.getMessages());
                 assertEquals(initialRandom, state.createPresentationRandomCopy().nextDouble(), 0d);
             }
         });
     }
 
-    @Test public void phoneMapAndDetailsKeepDraftsAndRouteFooterActions() throws Exception {
-        try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
-            CountDownLatch done = new CountDownLatch(1);
-            AtomicReference<Throwable> failure = new AtomicReference<>();
-            scenario.onActivity(activity -> Gdx.app.postRunnable(() -> {
-                try {
-                    WorldDominationGame app = (WorldDominationGame) Gdx.app.getApplicationListener();
-                    invoke(app, "initializeGameplayAssets");
-                    Object splash = field("splashState").get(app);
-                    splash.getClass().getMethod("dismiss").invoke(splash);
-                    GameState state = fresh(app);
-                    Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
-                    Rectangle mapButton = (Rectangle) field("actionMapButton").get(app);
-                    int initialFunds = state.getTurnMoneyMillions();
-                    double nextRandom = state.createPresentationRandomCopy().nextDouble();
+    @Test public void phoneMapAndDetailsKeepDraftsAndRestoreBattlefield() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
+            int initialFunds = state.getTurnMoneyMillions();
+            double nextRandom = state.createPresentationRandomCopy().nextDouble();
 
-                    begin(app, GameState.Action.MASS_MEDIA);
-                    assertFalse(field("modalOpen").getBoolean(app));
-                    byte[][] mapPixels = readBattlefieldMargins(app);
-                    sourceTap(app, 307, 258);
-                    assertEquals("An invisible dialog has no Accept hit target", 0,
-                            state.getQueuedActionCount());
-                    tap(app, footer[0]);
-                    assertTrue(field("modalOpen").getBoolean(app));
-                    byte[][] detailsPixels = readBattlefieldMargins(app);
-                    assertFalse("DETAILS must cover the left island margin",
-                            Arrays.equals(mapPixels[0], detailsPixels[0]));
-                    assertFalse("DETAILS must cover the right island margin",
-                            Arrays.equals(mapPixels[1], detailsPixels[1]));
+            begin(app, GameState.Action.PROPAGANDA);
+            assertSelectedBattlefieldIsVisible("Propaganda targeting", app);
+            cityTap(app, 1, 0);
+            assertTrue(field("modalOpen").getBoolean(app));
+            byte[][] detailsPixels = readBattlefieldMargins(app);
+            showMap(app);
+            byte[][] mapPixels = readBattlefieldMargins(app);
+            assertFalse("DETAILS covers the left island margin",
+                    Arrays.equals(mapPixels[0], detailsPixels[0]));
+            assertFalse("DETAILS covers the right island margin",
+                    Arrays.equals(mapPixels[1], detailsPixels[1]));
+            showDetails(app);
 
-                    TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
-                    playback.begin(Collections.emptyList());
-                    assertBattlefieldMargins("Turn playback takes priority over DETAILS", mapPixels, app);
-                    playback.reset();
-                    assertBattlefieldMargins("DETAILS returns after playback", detailsPixels, app);
+            TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+            playback.begin(Collections.emptyList());
+            assertBattlefieldMargins("Turn playback takes priority over DETAILS", mapPixels, app);
+            playback.reset();
+            assertBattlefieldMargins("DETAILS returns after playback", detailsPixels, app);
+            showMap(app);
+            assertEquals(GameState.Action.PROPAGANDA, state.getSelectedAction());
+            assertBattlefieldMargins("MAP restores both battlefield margins", mapPixels, app);
 
-                    tap(app, mapButton);
-                    assertFalse(field("modalOpen").getBoolean(app));
-                    assertEquals(GameState.Action.MASS_MEDIA, state.getSelectedAction());
-                    assertBattlefieldMargins("MAP restores both battlefield margins", mapPixels, app);
-                    tap(app, footer[2]);
-                    assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
+            begin(app, GameState.Action.RESEARCH);
+            assertTrue(field("modalOpen").getBoolean(app));
+            render(app);
+            Rectangle[] cards = (Rectangle[]) field("technologyCards").get(app);
+            String[] choices = (String[]) field("researchChoiceByCard").get(app);
+            int available = 0;
+            while (available < choices.length && (choices[available] == null
+                    || !state.isResearchAvailable(choices[available]))) available++;
+            assertTrue(available < choices.length);
+            tap(app, cards[available]);
+            List<String> draft = state.getSelectedResearchTechnologies();
+            assertEquals(1, draft.size());
+            int cost = state.getSelectedResearchCostMillions();
+            assertTrue(cost > 0);
+            showMap(app);
+            tap(app, (Rectangle) field("technologyAccept").get(app));
+            assertEquals(0, state.getQueuedActionCount());
+            assertEquals(draft, state.getSelectedResearchTechnologies());
+            assertEquals(initialFunds, state.getTurnMoneyMillions());
+            begin(app, GameState.Action.RESEARCH);
+            assertTrue("The selected row also restores Details", field("modalOpen").getBoolean(app));
+            assertEquals(draft, state.getSelectedResearchTechnologies());
+            tap(app, (Rectangle) field("technologyAccept").get(app));
+            assertEquals(GameState.Action.RESEARCH, state.getQueuedAction(0));
+            assertEquals(initialFunds - cost, state.getTurnMoneyMillions());
+            assertEquals(nextRandom, state.createPresentationRandomCopy().nextDouble(), 0d);
 
-                    begin(app, GameState.Action.RESEARCH);
-                    assertTrue(field("modalOpen").getBoolean(app));
-                    render(app);
-                    Rectangle[] cards = (Rectangle[]) field("technologyCards").get(app);
-                    String[] choices = (String[]) field("researchChoiceByCard").get(app);
-                    int available = 0;
-                    while (available < choices.length && (choices[available] == null
-                            || !state.isResearchAvailable(choices[available]))) available++;
-                    assertTrue(available < choices.length);
-                    tap(app, cards[available]);
-                    java.util.List<String> draft = state.getSelectedResearchTechnologies();
-                    assertEquals(1, draft.size());
-                    int cost = state.getSelectedResearchCostMillions();
-                    assertTrue(cost > 0);
-                    begin(app, GameState.Action.RESEARCH);
-                    assertFalse(field("modalOpen").getBoolean(app));
-                    tap(app, (Rectangle) field("modalAccept").get(app));
-                    assertEquals(1, state.getQueuedActionCount());
-                    assertEquals(draft, state.getSelectedResearchTechnologies());
-                    assertEquals(initialFunds, state.getTurnMoneyMillions());
+            state = fresh(app);
+            begin(app, GameState.Action.PRODUCTION);
+            tap(app, (Rectangle) field("helpButton").get(app));
+            assertBattlefieldMargins("Help DETAILS uses the phone panel", detailsPixels, app);
+            BattlefieldFlagRenderer flags = (BattlefieldFlagRenderer) field("flagRenderer").get(app);
+            int flagFrame = flags.getFrameIndex();
+            Method fixedUpdate = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
+            fixedUpdate.setAccessible(true);
+            fixedUpdate.invoke(app, 1f / 24f);
+            assertNotEquals("The battlefield clock continues behind DETAILS", flagFrame, flags.getFrameIndex());
+            tap(app, modeButton);
+            byte[][] helpMapPixels = readBattlefieldMargins(app);
+            assertFalse("Help MAP exposes the battlefield over the existing draft",
+                    Arrays.deepEquals(detailsPixels, helpMapPixels));
+            tap(app, modeButton);
+            assertBattlefieldMargins("Reopening Help DETAILS covers the battlefield", detailsPixels, app);
+            tap(app, modeButton);
+            assertBattlefieldMargins("Help MAP restores both battlefield margins", helpMapPixels, app);
+            app.keyDown(com.badlogic.gdx.Input.Keys.BACK);
+            assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
+            assertTrue(field("modalOpen").getBoolean(app));
 
-                    begin(app, GameState.Action.RESEARCH);
-                    assertTrue(field("modalOpen").getBoolean(app));
-                    tap(app, mapButton);
-                    assertEquals(draft, state.getSelectedResearchTechnologies());
-                    tap(app, footer[0]);
-                    assertTrue(field("modalOpen").getBoolean(app));
-                    assertEquals(draft, state.getSelectedResearchTechnologies());
-                    tap(app, mapButton);
-                    tap(app, footer[2]);
-                    assertEquals(GameState.Action.RESEARCH, state.getQueuedAction(1));
-                    assertEquals(initialFunds - cost, state.getTurnMoneyMillions());
-                    assertEquals(nextRandom, state.createPresentationRandomCopy().nextDouble(), 0d);
-
-                    state = fresh(app);
-                    begin(app, GameState.Action.PRODUCTION);
-                    assertTrue(field("modalOpen").getBoolean(app));
-                    tap(app, (Rectangle) field("helpButton").get(app));
-                    assertBattlefieldMargins("Help DETAILS uses the phone panel", detailsPixels, app);
-                    BattlefieldFlagRenderer flags = (BattlefieldFlagRenderer) field("flagRenderer").get(app);
-                    int flagFrame = flags.getFrameIndex();
-                    Method fixedUpdate = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
-                    fixedUpdate.setAccessible(true);
-                    fixedUpdate.invoke(app, 1f / 24f);
-                    assertNotEquals("The battlefield clock continues behind DETAILS", flagFrame, flags.getFrameIndex());
-                    Rectangle helpMap = (Rectangle) field("helpMapButton").get(app);
-                    tap(app, helpMap);
-                    byte[][] helpMapPixels = readBattlefieldMargins(app);
-                    assertFalse("Help MAP exposes the battlefield over the existing draft",
-                            Arrays.deepEquals(detailsPixels, helpMapPixels));
-                    tap(app, footer[0]);
-                    assertBattlefieldMargins("Reopening Help DETAILS hides the battlefield", detailsPixels, app);
-                    tap(app, helpMap);
-                    assertBattlefieldMargins("Help MAP restores both battlefield margins", helpMapPixels, app);
-                    tap(app, footer[1]);
-
-                    state = fresh(app);
-                    stock(state, "soldier1", 1);
-                    begin(app, GameState.Action.ATTACK);
-                    equipment(app, "soldier1");
-                    assertFalse(field("modalOpen").getBoolean(app));
-                    tap(app, footer[1]);
-                    assertEquals(GameState.Action.ATTACK, state.getSelectedAction());
-                    assertEquals("attack1", menu(app).getKey());
-                    tap(app, footer[0]);
-                    cityTap(app, 1, 0);
-                    assertEquals("attack1", menu(app).getKey());
-                    assertSelectionDrawerGlass(app);
-                    tap(app, mapButton);
-                    cityTap(app, 1, 0);
-                    assertFalse(field("modalOpen").getBoolean(app));
-                    assertEquals("attack2-soldier1", menu(app).getKey());
-                    begin(app, GameState.Action.ATTACK);
-                    assertTrue(field("modalOpen").getBoolean(app));
-                    assertEquals(1, state.getSelectedTargetPlayer());
-                    tap(app, mapButton);
-                    tap(app, footer[1]);
-                    assertNull(state.getSelectedAction());
-                    assertEquals(1, state.getAvailableWeaponStock(0, "soldier1"));
-                    assertEquals(0, state.getQueuedActionCount());
-                } catch (Throwable error) {
-                    failure.set(error);
-                } finally {
-                    done.countDown();
-                }
-            }));
-            assertTrue("Source phone action navigation timed out", done.await(90, TimeUnit.SECONDS));
-            if (failure.get() != null) throw new AssertionError("Source phone action navigation", failure.get());
-        }
+            state = fresh(app);
+            stock(state, "soldier1", 1);
+            begin(app, GameState.Action.ATTACK);
+            equipment(app, "soldier1");
+            assertTrue(field("modalOpen").getBoolean(app));
+            sourceTap(app, 55, 258);
+            assertEquals(GameState.Action.ATTACK, state.getSelectedAction());
+            assertEquals("attack1", menu(app).getKey());
+            cityTap(app, 1, 0);
+            assertEquals("attack1", menu(app).getKey());
+            assertSelectionDrawerGlass(app);
+            showMap(app);
+            cityTap(app, 1, 0);
+            assertFalse(field("modalOpen").getBoolean(app));
+            assertEquals("attack2-soldier1", menu(app).getKey());
+            begin(app, GameState.Action.ATTACK);
+            assertTrue(field("modalOpen").getBoolean(app));
+            assertEquals(1, state.getSelectedTargetPlayer());
+            sourceTap(app, 55, 258);
+            assertNull(state.getSelectedAction());
+            assertEquals(1, state.getAvailableWeaponStock(0, "soldier1"));
+            assertEquals(0, state.getQueuedActionCount());
+        });
     }
 
     @Test public void stockShortcutsRetargetQueuedSoldierAndLastPayload() throws Exception {
@@ -438,8 +421,10 @@ public final class SourceActionMenusInstrumentedTest {
         int target = trace.getInt("target");
         int firstCity = trace.get("cities").getInt(0);
         equipment(app, stockName);
+        showMap(app);
         cityTap(app, target, firstCity);
-        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+        showDetails(app);
+        sourceTap(app, 307, 258);
         assertStockTrace(app, state, trace.get("first"), stockName, null, action);
         assertEquals(target, state.getQueuedTargetPlayer(0));
         assertEquals(firstCity, state.getQueuedTargetCity(0));
@@ -453,8 +438,10 @@ public final class SourceActionMenusInstrumentedTest {
         if (prepared) assertEquals("rocket1", state.getPreparedCarrierName(0));
 
         int newCity = trace.get("cities").getInt(1);
+        showMap(app);
         cityTap(app, target, newCity);
-        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+        showDetails(app);
+        sourceTap(app, 307, 258);
         assertStockTrace(app, state, trace.get("replaced"), stockName, null, action);
         assertEquals(target, state.getQueuedTargetPlayer(0));
         assertEquals(newCity, state.getQueuedTargetCity(0));
@@ -498,9 +485,10 @@ public final class SourceActionMenusInstrumentedTest {
                     assertEquals("religion-chr", menu(app).getKey());
                     assertEquals(65, state.getHuman().religion);
                     assertEquals(20, state.getMassMediaPreviewGain());
-                    showDetails(app);
+                    assertTrue(field("modalOpen").getBoolean(app));
                     capture(app, "source-mass-media.png");
-                    accept(app, state, GameState.Action.MASS_MEDIA);
+                    sourceTap(app, 307, 258);
+                    assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
                     state = fresh(app);
                     begin(app, GameState.Action.DIPLOMACY);
                     assertSourceDiplomacyPortraits(app);
@@ -512,28 +500,54 @@ public final class SourceActionMenusInstrumentedTest {
 
                     state = fresh(app); begin(app, GameState.Action.PROPAGANDA);
                     assertEquals("propaganda1", menu(app).getKey());
-                    showDetails(app);
-                    assertSelectionDrawerGlass(app);
-                    tap(app, (Rectangle) field("actionMapButton").get(app));
+                    assertSelectedBattlefieldIsVisible("Select a propaganda city", app);
                     cityTap(app, 1, 2);
                     assertEquals("propaganda2", menu(app).getKey());
-                    showDetails(app);
+                    assertTrue(field("modalOpen").getBoolean(app));
                     capture(app, "source-propaganda.png"); accept(app, state, GameState.Action.PROPAGANDA);
 
-                    state = fresh(app); begin(app, GameState.Action.DEFENSE);
-                    equipment(app, "antiAir"); assertEquals("defense-antiAir", menu(app).getKey());
+                    state = fresh(app);
+                    stock(state, "antiAir", 1);
+                    stock(state, "antiRocket", 1);
+                    begin(app, GameState.Action.DEFENSE);
+                    assertEquals("defenseSelect", menu(app).getKey());
+                    sourceTap(app, 55, 258);
+                    sourceTap(app, 307, 258);
+                    assertEquals(GameState.Action.DEFENSE, state.getSelectedAction());
+                    assertEquals(0, state.getQueuedActionCount());
+
+                    equipment(app, "antiRocket");
+                    assertEquals("defense-antiRocket", menu(app).getKey());
+                    assertTrue(field("modalOpen").getBoolean(app));
+                    sourceTap(app, 55, 258);
+                    assertNull(state.getSelectedAction());
+                    assertEquals(1, state.getAvailableWeaponStock(0, "antiRocket"));
+                    assertEquals(0, state.getQueuedActionCount());
+
+                    begin(app, GameState.Action.DEFENSE);
+                    equipment(app, "antiAir");
+                    assertEquals("defense-antiAir", menu(app).getKey());
+                    showMap(app);
+                    assertEquals("antiAir", state.getSelectedDefenseWeapon());
                     showDetails(app);
-                    capture(app, "source-defense.png"); accept(app, state, GameState.Action.DEFENSE);
+                    assertTrue(field("modalOpen").getBoolean(app));
+                    assertEquals("antiAir", state.getSelectedDefenseWeapon());
+                    capture(app, "source-defense.png");
+                    sourceTap(app, 307, 258);
+                    assertEquals(GameState.Action.DEFENSE, state.getQueuedAction(0));
+                    assertEquals(1, state.getWeaponStock(0, "antiAir"));
+                    assertEquals(0, state.getAvailableWeaponStock(0, "antiAir"));
+                    assertEquals(1, state.getAvailableWeaponStock(0, "antiRocket"));
 
                     state = fresh(app); stock(state, "soldier1", 1); begin(app, GameState.Action.ATTACK);
                     assertEquals("attackSelect", menu(app).getKey()); equipment(app, "soldier1");
-                    assertEquals("attack1", menu(app).getKey()); cityTap(app, 1, 0);
+                    assertEquals("attack1", menu(app).getKey()); showMap(app); cityTap(app, 1, 0);
                     assertEquals("attack2-soldier1", menu(app).getKey());
                     showDetails(app);
                     capture(app, "source-direct-attack.png"); accept(app, state, GameState.Action.ATTACK);
 
                     state = fresh(app); begin(app, GameState.Action.ATTACK); equipment(app, "spy1");
-                    cityTap(app, 1, 0); showDetails(app);
+                    showMap(app); cityTap(app, 1, 0); showDetails(app);
                     assertSelectionAudio(app, 313, 138, OriginalAudio.Cue.UNIT_SELECT);
                     assertEquals("factory", state.getSelectedSpyBuilding());
                     assertTrue(menu(app).getKey().startsWith("attack-spy-"));
@@ -552,7 +566,7 @@ public final class SourceActionMenusInstrumentedTest {
                     equipment(app, "warhead1"); assertEquals("preAttack4", menu(app).getKey());
                     showDetails(app);
                     assertSelectionDrawerGlass(app);
-                    tap(app, (Rectangle) field("actionMapButton").get(app));
+                    showMap(app);
                     cityTap(app, 1, 1); assertEquals("preAttack3-warhead", menu(app).getKey());
                     showDetails(app);
                     capture(app, "source-prepared-step-two.png");
@@ -627,7 +641,7 @@ public final class SourceActionMenusInstrumentedTest {
 
                     begin(app, GameState.Action.PREPARED_ATTACK);
                     stock(state, "warhead2", 1);
-                    equipment(app, "warhead2"); cityTap(app, 2, 0);
+                    equipment(app, "warhead2"); showMap(app); cityTap(app, 2, 0);
                     assertEquals("ship1-1", menu(app).getKey());
                     assertTrue(menu(app).isAcceptVisible());
                     assertEquals(2, state.getSelectedShipTargetPlayerId());
@@ -679,34 +693,39 @@ public final class SourceActionMenusInstrumentedTest {
                     app.keyDown(com.badlogic.gdx.Input.Keys.BACK); assertNull(state.getSelectedAction());
 
                     state = fresh(app); assertTrue(state.submitDiplomacyProposal(1, 0, 0));
-                    tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[0]);
+                    Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
+                    tap(app, modeButton);
                     capture(app, "source-diplomacy-offer.png"); sourceTap(app, 307, 258);
                     assertNull(state.getPendingHumanDiplomacyProposal());
                     assertFalse("The source settles the answer on the next turn",
                             state.getHuman().hasCeasefireWith(1));
                     state = fresh(app); assertTrue(state.submitDiplomacyProposal(1, 0, 3));
                     state.getHuman().turnMoneyMillions = 0;
-                    Rectangle[] pendingFooter = (Rectangle[]) field("actionFooterButtons").get(app);
-                    tap(app, pendingFooter[0]);
+                    tap(app, modeButton);
                     capture(app, "source-diplomacy-demand.png");
-                    tap(app, (Rectangle) field("actionMapButton").get(app));
+                    tap(app, modeButton);
+                    assertTrue(field("pendingDiplomacyMapOpen").getBoolean(app));
                     byte[] unpaid = GameSaveCodec.encode(state);
-                    tap(app, pendingFooter[2]);
-                    assertTrue(menu(app).hasPendingError());
-                    assertFalse(field("pendingDiplomacyDetailsOpen").getBoolean(app));
-                    tap(app, pendingFooter[1]);
+                    tapFormerConsoleButtons(app);
+                    sourceTap(app, 307, 258);
+                    sourceTap(app, 55, 258);
+                    assertArrayEquals(unpaid, GameSaveCodec.encode(state));
+                    assertFalse(menu(app).hasPendingError());
+
+                    tap(app, modeButton);
+                    assertFalse(field("pendingDiplomacyMapOpen").getBoolean(app));
+                    sourceTap(app, 307, 258);
                     assertTrue(menu(app).hasPendingError());
                     assertArrayEquals(unpaid, GameSaveCodec.encode(state));
-                    tap(app, pendingFooter[0]);
                     capture(app, "source-diplomacy-warning.png");
-                    tap(app, (Rectangle) field("actionMapButton").get(app));
-                    assertFalse(field("pendingDiplomacyDetailsOpen").getBoolean(app));
+                    tap(app, modeButton);
+                    assertTrue(field("pendingDiplomacyMapOpen").getBoolean(app));
                     assertTrue(menu(app).hasPendingError());
-                    tap(app, pendingFooter[0]);
+                    tap(app, modeButton);
                     sourceTap(app, 307, 258); assertTrue(menu(app).hasPendingError());
                     sourceControlTap(app, "diplomacy_error", "error_window/btnOK");
                     assertFalse(menu(app).hasPendingError());
-                    assertTrue(field("pendingDiplomacyDetailsOpen").getBoolean(app));
+                    assertFalse(field("pendingDiplomacyMapOpen").getBoolean(app));
                     sourceTap(app, 55, 258); assertNull(state.getPendingHumanDiplomacyProposal());
                 } catch (Throwable error) {
                     failure.set(error);
@@ -754,7 +773,7 @@ public final class SourceActionMenusInstrumentedTest {
         }
     }
 
-    @Test public void authoredCancelPlaysCueInDetailsMapAndPreparedPrompt() throws Exception {
+    @Test public void authoredCancelPlaysCueInCenterAndPreparedPrompt() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             OriginalAudio audio = (OriginalAudio) field("audio").get(app);
             Field soundField = OriginalAudio.class.getDeclaredField("sounds");
@@ -783,22 +802,26 @@ public final class SourceActionMenusInstrumentedTest {
 
                 begin(app, GameState.Action.MASS_MEDIA);
                 played.clear();
-                showDetails(app);
-                assertTrue(field("modalOpen").getBoolean(app));
-                assertTrue("The source Details wrapper is silent", played.isEmpty());
-                tap(app, (Rectangle) field("actionMapButton").get(app));
-                assertFalse(field("modalOpen").getBoolean(app));
+                showMap(app);
+                tapFormerConsoleButtons(app);
+                sourceTap(app, 55, 258);
+                sourceTap(app, 307, 258);
                 assertEquals(GameState.Action.MASS_MEDIA, game.getSelectedAction());
-                assertTrue("The source Map wrapper is silent", played.isEmpty());
-                begin(app, GameState.Action.MASS_MEDIA);
-                assertTrue(field("modalOpen").getBoolean(app));
-                begin(app, GameState.Action.MASS_MEDIA);
-                assertFalse(field("modalOpen").getBoolean(app));
-                assertTrue("The selected row toggles Details and Map silently", played.isEmpty());
-                Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
-                tap(app, footer[1]);
+                assertEquals(0, game.getQueuedActionCount());
+                assertTrue("MAP and console taps are silent", played.isEmpty());
+                showDetails(app);
+                sourceTap(app, 55, 258);
                 assertNull(game.getSelectedAction());
-                assertCancelCue("Mass Media map footer", played);
+                assertEquals(0, game.getQueuedActionCount());
+                assertCancelCue("Mass Media Details", played);
+
+                begin(app, GameState.Action.PROPAGANDA);
+                played.clear();
+                begin(app, GameState.Action.PROPAGANDA);
+                assertFalse(field("modalOpen").getBoolean(app));
+                begin(app, GameState.Action.PROPAGANDA);
+                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue("Reselecting Propaganda keeps the targeting map silently", played.isEmpty());
 
                 begin(app, GameState.Action.DIPLOMACY);
                 sourceTap(app, 50f, 80f);
@@ -836,8 +859,7 @@ public final class SourceActionMenusInstrumentedTest {
         begin(app, GameState.Action.PREPARED_ATTACK);
         assertEquals("preAttack2", menu(app).getKey());
         played.clear();
-        Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
-        tap(app, footer[1]);
+        sourceTap(app, 55, 258);
         assertEquals("preCancel", menu(app).getKey());
         assertTrue(field("modalOpen").getBoolean(app));
         assertEquals("rocket1", game.getPreparedCarrierName(0));
@@ -868,8 +890,9 @@ public final class SourceActionMenusInstrumentedTest {
         field("game").set(app, game);
         ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
         render(app);
+        tap(app, (Rectangle) field("actionMapButton").get(app));
         played.clear();
-        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[1]);
+        sourceTap(app, 55, 258);
         assertNull(game.getPendingHumanDiplomacyProposal());
         assertFalse(game.getHuman().hasCeasefireWith(2));
         assertCancelCue("Reject incoming diplomacy", played);
@@ -968,6 +991,7 @@ public final class SourceActionMenusInstrumentedTest {
             OriginalAudio.Cue cue = OriginalAudio.Cue.STOCK_SELECT;
             Sound original = sounds.put(cue, recorder);
             try {
+                showMap(app);
                 for (int city = 0; city < 3; city++) {
                     equipment(app, "warhead1");
                     assertEquals("preAttack4-ship", menu(app).getKey());
@@ -982,7 +1006,8 @@ public final class SourceActionMenusInstrumentedTest {
                 assertNull(menu(app).getSelectedEquipment());
                 cityTap(app, 1, 3);
                 assertEquals("ship2", menu(app).getKey());
-                tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+                showDetails(app);
+                sourceTap(app, 307, 258);
                 assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(0));
                 assertEquals(3, state.getQueuedShipStrikeCount(0));
                 for (int city = 0; city < 3; city++) {
@@ -1003,8 +1028,6 @@ public final class SourceActionMenusInstrumentedTest {
             GameState state = fresh(app);
             stock(state, "spy1", 1);
             state.getHuman().spyReadiness = 0;
-            Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
-            Rectangle map = (Rectangle) field("actionMapButton").get(app);
 
             OriginalAudio audio = (OriginalAudio) field("audio").get(app);
             Field soundField = OriginalAudio.class.getDeclaredField("sounds");
@@ -1032,16 +1055,17 @@ public final class SourceActionMenusInstrumentedTest {
                 assertTrue(played.isEmpty());
                 begin(app, GameState.Action.ATTACK);
                 assertEquals("spy_error", menu(app).getKey());
-                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue(field("modalOpen").getBoolean(app));
+                showMap(app);
                 played.clear();
                 equipment(app, "spy1");
                 assertFalse(field("modalOpen").getBoolean(app));
                 assertTrue(played.isEmpty());
 
-                tap(app, footer[0]);
+                showDetails(app);
                 assertTrue(field("modalOpen").getBoolean(app));
                 capture(app, "source-spy-readiness-warning.png");
-                tap(app, map);
+                showMap(app);
                 assertFalse(field("modalOpen").getBoolean(app));
                 assertTrue(played.isEmpty());
 
@@ -1053,7 +1077,7 @@ public final class SourceActionMenusInstrumentedTest {
                 played.clear();
                 cityTap(app, 1, 0);
                 assertFalse(state.hasSelectedActionCityTarget());
-                tap(app, footer[0]);
+                showDetails(app);
                 sourceControlTap(app, "spy_error", "error_window/btnOK");
                 assertEquals("attack1", menu(app).getKey());
                 assertEquals("spy1", menu(app).getSelectedEquipment());
@@ -1065,7 +1089,7 @@ public final class SourceActionMenusInstrumentedTest {
                 equipment(app, "spy1");
                 assertEquals(Arrays.asList(OriginalAudio.Cue.ACTION_SWITCH, OriginalAudio.Cue.STOCK_SELECT), played);
                 assertEquals("spy_error", menu(app).getKey());
-                assertFalse(field("modalOpen").getBoolean(app));
+                assertTrue(field("modalOpen").getBoolean(app));
                 assertEquals(0, state.getQueuedActionCount());
             } finally {
                 for (Map.Entry<OriginalAudio.Cue, Sound> entry : originals.entrySet()) {
@@ -1134,6 +1158,7 @@ public final class SourceActionMenusInstrumentedTest {
         }
         GameState state = new GameState(setup, 17L);
         field("game").set(app, state); field("modalOpen").setBoolean(app, false);
+        field("pendingDiplomacyMapOpen").setBoolean(app, true);
         // Match the production new-game path before dispatching touches to visible frames.
         ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(state);
         return state;
@@ -1264,13 +1289,25 @@ public final class SourceActionMenusInstrumentedTest {
         }
     }
     private static void accept(WorldDominationGame app, GameState game, GameState.Action action) throws Exception {
-        if (!field("modalOpen").getBoolean(app)) showDetails(app);
-        sourceTap(app, 307, 258); assertEquals(action, game.getQueuedAction(0));
+        showDetails(app);
+        sourceTap(app, 307, 258);
+        assertEquals(action, game.getQueuedAction(0));
     }
+
     private static void showDetails(WorldDominationGame app) throws Exception {
-        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[0]);
+        if (!field("modalOpen").getBoolean(app)) {
+            tap(app, (Rectangle) field("actionMapButton").get(app));
+        }
         assertTrue(field("modalOpen").getBoolean(app));
     }
+
+    private static void showMap(WorldDominationGame app) throws Exception {
+        if (field("modalOpen").getBoolean(app)) {
+            tap(app, (Rectangle) field("actionMapButton").get(app));
+        }
+        assertFalse(field("modalOpen").getBoolean(app));
+    }
+
     private static void tap(WorldDominationGame app, float x, float y) throws Exception {
         Viewport viewport = (Viewport) field("viewport").get(app);
         Vector2 screen = viewport.project(new Vector2(x, y));
@@ -1290,6 +1327,26 @@ public final class SourceActionMenusInstrumentedTest {
         field("skipNextFrameDelta").setBoolean(app, true); app.render();
     }
 
+    private static byte[] readConsole(WorldDominationGame app) throws Exception {
+        render(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Rectangle console = (Rectangle) field("messagePanel").get(app);
+        Vector2 lower = viewport.project(new Vector2(console.x, console.y));
+        Vector2 upper = viewport.project(new Vector2(console.x + console.width, console.y + console.height));
+        int left = (int) Math.ceil(lower.x);
+        int bottom = (int) Math.ceil(lower.y);
+        return ScreenUtils.getFrameBufferPixels(left, bottom,
+                (int) Math.floor(upper.x) - left, (int) Math.floor(upper.y) - bottom, false);
+    }
+
+    private static void tapFormerConsoleButtons(WorldDominationGame app) throws Exception {
+        Rectangle console = (Rectangle) field("messagePanel").get(app);
+        float step = (console.width - 18f) / 3f;
+        for (int index = 0; index < 3; index++) {
+            tap(app, console.x + 8f + (index + 0.5f) * step, console.y + 20f);
+        }
+    }
+
     private static void assertBattlefieldMargins(String message, byte[][] expected, WorldDominationGame app)
             throws Exception {
         byte[][] pixels = readBattlefieldMargins(app);
@@ -1297,8 +1354,23 @@ public final class SourceActionMenusInstrumentedTest {
         assertArrayEquals(message + " (right)", expected[1], pixels[1]);
     }
 
+    private static void assertSelectedBattlefieldIsVisible(String label, WorldDominationGame app) throws Exception {
+        byte[][] actual = readBattlefieldMargins(app);
+        // Target highlights depend on the selected action. Paint the expected map with the same draft.
+        Method drawMap = WorldDominationGame.class.getDeclaredMethod("drawPanelsAndMap", boolean.class);
+        drawMap.setAccessible(true);
+        drawMap.invoke(app, true);
+        byte[][] expected = sampleBattlefieldMargins(app);
+        assertArrayEquals(label + " left island", expected[0], actual[0]);
+        assertArrayEquals(label + " right island", expected[1], actual[1]);
+    }
+
     private static byte[][] readBattlefieldMargins(WorldDominationGame app) throws Exception {
         render(app);
+        return sampleBattlefieldMargins(app);
+    }
+
+    private static byte[][] sampleBattlefieldMargins(WorldDominationGame app) throws Exception {
         Rectangle map = (Rectangle) field("mapBounds").get(app);
         Viewport viewport = (Viewport) field("viewport").get(app);
         // Read inside the battlefield but outside the authored drawer on either side.

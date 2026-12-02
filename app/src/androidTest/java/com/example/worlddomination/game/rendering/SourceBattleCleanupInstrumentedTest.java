@@ -16,6 +16,7 @@ import com.example.worlddomination.game.audio.AircraftAudioPlayback;
 import com.example.worlddomination.game.audio.SatelliteAudioPlayback;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
+import com.example.worlddomination.game.ui.SplashScreenState;
 import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -462,6 +463,50 @@ public final class SourceBattleCleanupInstrumentedTest {
         });
     }
 
+    @Test public void coldBattleFixtureTimeoutLeavesTheTitleRenderable() throws Exception {
+        try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
+            CountDownLatch done = new CountDownLatch(1);
+            CountDownLatch permitPortraits = new CountDownLatch(1);
+            AtomicReference<Throwable> failure = new AtomicReference<>();
+            scenario.onActivity(activity -> Gdx.app.postRunnable(() -> {
+                try {
+                    WorldDominationGame app = (WorldDominationGame) Gdx.app.getApplicationListener();
+                    Constructor<OriginalFlashAnimationAssets> constructor = OriginalFlashAnimationAssets.class
+                            .getDeclaredConstructor(Runnable.class, Runnable.class);
+                    constructor.setAccessible(true);
+                    Runnable blockPortraitPublication = () -> {
+                        try {
+                            permitPortraits.await();
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                        }
+                    };
+                    OriginalFlashAnimationAssets assets = constructor.newInstance(
+                            blockPortraitPublication, (Runnable) () -> {});
+                    field(WorldDominationGame.class, "flashAnimationAssets").set(app, assets);
+                    assertFalse(assets.areSetupPortraitsLoaded());
+                    assertNull("Cold atlas has no carousel arrow yet", assets.getShape(5819));
+
+                    AssertionError timeout = assertThrows(AssertionError.class,
+                            () -> prepareBattleFixture(app, 0L));
+                    assertTrue(timeout.getMessage().contains("Authored battle assets ready"));
+                    SplashScreenState title = (SplashScreenState)
+                            field(WorldDominationGame.class, "splashState").get(app);
+                    assertTrue("A loader timeout keeps the title visible", title.isVisible());
+                    app.render();
+                    assertTrue("The next GL frame can still paint the title", title.isVisible());
+                } catch (Throwable error) {
+                    failure.set(error);
+                } finally {
+                    permitPortraits.countDown();
+                    done.countDown();
+                }
+            }));
+            assertTrue("Cold battle fixture regression timed out", done.await(45, TimeUnit.SECONDS));
+            if (failure.get() != null) throw new AssertionError("Cold battle fixture", failure.get());
+        }
+    }
+
     interface GameCheck { void run(WorldDominationGame app) throws Exception; }
 
     static void runInGame(GameCheck check) throws Exception {
@@ -477,42 +522,7 @@ public final class SourceBattleCleanupInstrumentedTest {
             scenario.onActivity(activity -> Gdx.app.postRunnable(() -> {
                 try {
                     WorldDominationGame app = (WorldDominationGame) Gdx.app.getApplicationListener();
-                    invoke(app, "initializeGameplayAssets");
-                    Object splash = field(WorldDominationGame.class, "splashState").get(app);
-                    splash.getClass().getMethod("dismiss").invoke(splash);
-                    OriginalFlashAnimationAssets assets = (OriginalFlashAnimationAssets)
-                            field(WorldDominationGame.class, "flashAnimationAssets").get(app);
-                    long waitStarted = System.nanoTime();
-                    long deadline = waitStarted + TimeUnit.SECONDS.toNanos(45);
-                    Thread loader = (Thread) field(OriginalFlashAnimationAssets.class,
-                            "loaderThread").get(assets);
-                    Map<String, Integer> samples = new HashMap<>();
-                    long nextSample = waitStarted;
-                    int sampleCount = 0;
-                    try {
-                        while (!assets.update() && System.nanoTime() < deadline) {
-                            long now = System.nanoTime();
-                            if (now >= nextSample && sampleCount < 180) {
-                                String key = loaderStackKey(loader);
-                                samples.put(key, samples.getOrDefault(key, 0) + 1);
-                                sampleCount++;
-                                nextSample = now + TimeUnit.MILLISECONDS.toNanos(250);
-                            }
-                            Thread.sleep(5);
-                        }
-                    } finally {
-                        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - waitStarted);
-                        android.util.Log.i("WD2AssetWait", "elapsedMs=" + elapsedMs
-                                + " samples=" + sampleCount + " loaded=" + assets.isLoaded());
-                        for (Map.Entry<String, Integer> sample : samples.entrySet()) {
-                            android.util.Log.i("WD2AssetWait", sample.getValue() + " x " + sample.getKey());
-                        }
-                    }
-                    if (!assets.isLoaded()) {
-                        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - waitStarted);
-                        fail("Authored battle assets ready; " + assetDiagnostics(assets, elapsedMs));
-                    }
-                    assertTrue("Authored battle assets ready", assets.isLoaded());
+                    prepareBattleFixture(app, TimeUnit.SECONDS.toNanos(45));
                     check.run(app);
                 } catch (Throwable error) {
                     failure.set(error);
@@ -522,6 +532,47 @@ public final class SourceBattleCleanupInstrumentedTest {
             if (failure.get() != null) throw new AssertionError("Source battle cleanup", failure.get());
             afterFrame.run(scenario);
         }
+    }
+
+    private static void prepareBattleFixture(WorldDominationGame app, long waitNanos) throws Exception {
+        invoke(app, "initializeGameplayAssets");
+        OriginalFlashAnimationAssets assets = (OriginalFlashAnimationAssets)
+                field(WorldDominationGame.class, "flashAnimationAssets").get(app);
+        long waitStarted = System.nanoTime();
+        long deadline = waitStarted + waitNanos;
+        Thread loader = (Thread) field(OriginalFlashAnimationAssets.class,
+                "loaderThread").get(assets);
+        Map<String, Integer> samples = new HashMap<>();
+        long nextSample = waitStarted;
+        int sampleCount = 0;
+        try {
+            while (!assets.update() && System.nanoTime() < deadline) {
+                long now = System.nanoTime();
+                if (now >= nextSample && sampleCount < 180) {
+                    String key = loaderStackKey(loader);
+                    samples.put(key, samples.getOrDefault(key, 0) + 1);
+                    sampleCount++;
+                    nextSample = now + TimeUnit.MILLISECONDS.toNanos(250);
+                }
+                Thread.sleep(5);
+            }
+        } finally {
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - waitStarted);
+            android.util.Log.i("WD2AssetWait", "elapsedMs=" + elapsedMs
+                    + " samples=" + sampleCount + " loaded=" + assets.isLoaded());
+            for (Map.Entry<String, Integer> sample : samples.entrySet()) {
+                android.util.Log.i("WD2AssetWait", sample.getValue() + " x " + sample.getKey());
+            }
+        }
+        if (!assets.isLoaded()) {
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - waitStarted);
+            fail("Authored battle assets ready; " + assetDiagnostics(assets, elapsedMs));
+        }
+        assertTrue("Authored battle assets ready", assets.isLoaded());
+        // A failed fixture load must leave the title available for the rest of the GL frame.
+        SplashScreenState splash = (SplashScreenState)
+                field(WorldDominationGame.class, "splashState").get(app);
+        splash.dismiss();
     }
 
     /** Snapshot at most three top frames and the first asset-loader caller without locking it. */

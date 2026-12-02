@@ -17,9 +17,9 @@ public final class SourceActionInstruction {
     public String getText() { return text; }
     public int getTicksRemaining() { return ticksRemaining; }
 
-    /** Keep the footer free for action controls and committed history. */
-    public boolean showsInPortraitStrip(boolean actionSelected, boolean battlePlaying) {
-        return text != null && (actionSelected || battlePlaying || !WELCOME.equals(text));
+    /** Keep turn reports readable while showing transient prompts above the center view. */
+    public boolean showsInPortraitStrip(boolean actionSelected, boolean hasSettledTurn) {
+        return text != null && (actionSelected || hasSettledTurn || !WELCOME.equals(text));
     }
 
     public void resetWelcome() { show(WELCOME); }
@@ -51,9 +51,10 @@ public final class SourceActionInstruction {
         else if (ceasefire) show(CEASEFIRE);
     }
 
-    public void tick() {
-        if (ticksRemaining == 0) return;
-        if (--ticksRemaining == 0) text = null;
+    /** The private battle host advances time, but only the canonical host dispatches the timeout. */
+    public void tick(boolean canonicalHostActive) {
+        if (ticksRemaining > 0) ticksRemaining--;
+        if (ticksRemaining == 0 && canonicalHostActive) text = null;
     }
 
     private void show(String next) {

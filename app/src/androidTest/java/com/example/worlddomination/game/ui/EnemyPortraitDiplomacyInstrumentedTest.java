@@ -307,7 +307,7 @@ public final class EnemyPortraitDiplomacyInstrumentedTest {
                 GameState.Action.DIPLOMACY, game.getSelectedAction());
         assertFalse("Empty well leaves the leader unselected", actionMenu.hasLeader());
         assertEquals(previousTarget, game.getSelectedTargetPlayer());
-        assertFalse("Generic Diplomacy cannot queue terms without a leader", actionMenu.canAcceptFromMap(game));
+        assertFalse("Generic Diplomacy cannot queue terms without a leader", actionMenu.isAcceptVisible());
 
         tap(view, cards[1]);
         assertEquals(GameState.Action.DIPLOMACY, game.getSelectedAction());

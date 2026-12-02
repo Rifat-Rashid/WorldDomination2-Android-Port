@@ -5,10 +5,17 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
 
+import android.app.Application;
+
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
+import com.badlogic.gdx.backends.android.DefaultAndroidFiles;
+import com.badlogic.gdx.files.FileHandle;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.audio.OriginalAudio;
@@ -18,6 +25,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.lang.reflect.Field;
+import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -96,6 +104,38 @@ public final class SourceAndroidAudioInstrumentedTest {
                 SourceAndroidSound sound = soundRef.get();
                 if (sound != null) onGl(scenario, sound::dispose);
             }
+        }
+    }
+
+    @Test public void closingEffectsRetiresHandlesBeforeDeferredPoolRelease() throws Exception {
+        Application application = ApplicationProvider.getApplicationContext();
+        FileHandle sample = new DefaultAndroidFiles(application.getAssets(), application, false)
+                .internal("original/runtime/audio/58_interface_startup.wav.mp3");
+        ArrayDeque<Runnable> pendingReleases = new ArrayDeque<>();
+        SourceAndroidAudio audio = new SourceAndroidAudio(application,
+                new AndroidApplicationConfiguration(), pendingReleases::add);
+        try {
+            SourceAndroidSound sound = (SourceAndroidSound) audio.newSound(sample);
+            long handle = sound.playFinite(.15f, 1f, 0f, 2);
+            assertTrue(handle > 0L);
+            assertTrue(sound.isVoiceRetained(handle));
+
+            // Keep the native release pending while Java disposal completes.
+            audio.dispose();
+            audio.dispose();
+            assertEquals("Only one release owns the retired pool", 1, pendingReleases.size());
+            assertTrue(samples(audio).isEmpty());
+            assertFalse(sound.isVoiceRetained(handle));
+            sound.loaded(); // callback already in flight when the listener was detached
+            assertEquals(-1L, sound.play());
+            assertEquals(0, audio.play(1, 1f, 1f, 0, 1f));
+            assertFalse(audio.resume(1));
+            audio.pause();
+            audio.resume();
+            assertThrows(IllegalStateException.class, () -> audio.newSound(sample));
+        } finally {
+            audio.dispose();
+            while (!pendingReleases.isEmpty()) pendingReleases.removeFirst().run();
         }
     }
 

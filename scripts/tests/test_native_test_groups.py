@@ -129,6 +129,7 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.TECHNOLOGY_FIELDS, groups.TECHNOLOGY_FIELDS_EVIDENCE),
                             (groups.BIOLOGICAL_PLAYBACK,
                              groups.CONTAMINATION_REPORT_EVIDENCE),
+                            (groups.BIOLOGICAL_PLAYBACK, groups.PARKED_SUBMARINE_EVIDENCE),
                             (groups.CONTROL_HAZARDS, groups.CONTROL_HAZARDS_EVIDENCE),
                             (groups.ENDGAME_FAILURE, groups.ENDGAME_FAILURE_EVIDENCE),
                             (groups.CITY_POPULATION, groups.CITY_POPULATION_EVIDENCE),
@@ -397,7 +398,16 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(131, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(283, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(296, sum(row["requiredPngs"] for row in result.values()))
+
+    def test_parked_submarine_requires_the_hidden_hull_control(self):
+        self.fixture()
+        group = next(g for g in self.manifest["groups"] if groups.BIOLOGICAL_PLAYBACK in g["classes"])
+        folder = (self.root / ("android-native-" + group["id"] + "-results")
+                  / "reports/androidTests/beta-ui-evidence")
+        (folder / "source-parked-submarines-hidden.png").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing required parked submarine composition screenshots"):
+            groups.verify_artifacts(self.manifest, self.root)
 
     def test_planning_report_requires_settled_and_queued_captures(self):
         self.fixture()
@@ -507,7 +517,8 @@ class NativeGroupTests(unittest.TestCase):
                      if groups.ACTION_MENUS in g["classes"])
         folder = (self.root / ("android-native-" + group["id"] + "-results")
                   / "reports/androidTests/beta-ui-evidence")
-        for name in ("source-diplomacy-zero-budget.png", "source-spy-warning-text.png"):
+        for name in ("source-diplomacy-zero-budget.png", "source-spy-warning-text.png",
+                     "nav-defense-entry.png", "nav-mass_media-map.png"):
             image = folder / name
             image.unlink()
             with self.subTest(image=name), self.assertRaisesRegex(
@@ -650,7 +661,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(283, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(296, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

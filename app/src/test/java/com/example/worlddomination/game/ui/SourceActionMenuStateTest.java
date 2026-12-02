@@ -66,7 +66,7 @@ public final class SourceActionMenuStateTest {
         assertTrue(menu.chooseEquipment(game, "spy1"));
         assertEquals("spy_error", menu.getKey());
         assertFalse(menu.chooseCity(game, 1, 0));
-        assertFalse(menu.canAcceptFromMap(game));
+        assertFalse(menu.isAcceptVisible());
         menu.dismissError(game);
         assertEquals("spy1", menu.getSelectedEquipment());
         assertEquals("attack1", menu.getKey());
@@ -93,7 +93,7 @@ public final class SourceActionMenuStateTest {
         assertTrue(menu.chooseEquipment(game, "spy1"));
         assertNull(menu.getError());
     }
-    @Test public void propagandaStartsOnMapThenShowsOriginalStrengthCard() {
+    @Test public void propagandaSelectsATargetBeforeShowingOriginalStrengthCard() {
         begin(GameState.Action.PROPAGANDA); assertEquals("propaganda1", menu.getKey());
         assertTrue(menu.isMapSelection()); assertFalse(menu.accept(game));
         assertTrue(menu.chooseCity(game, 1, 3)); assertEquals("propaganda2", menu.getKey());
@@ -119,9 +119,9 @@ public final class SourceActionMenuStateTest {
     @Test public void diplomacyRequiresBothPortraitAndOption() {
         begin(GameState.Action.DIPLOMACY); game.getHuman().turnMoneyMillions = 100; assertFalse(menu.isAcceptVisible());
         assertTrue(menu.chooseOption(game, 2)); assertFalse(menu.isAcceptVisible());
-        assertFalse(menu.canCancelFromMap(game));
+        assertFalse(menu.isCancelVisible());
         assertTrue(menu.chooseLeader(game, 2)); assertTrue(menu.isAcceptVisible());
-        assertTrue(menu.canCancelFromMap(game));
+        assertTrue(menu.isCancelVisible());
         assertEquals(10, game.getSelectedDiplomacyDuration()); assertEquals(90, game.getSelectedDiplomacyAmount());
         assertTrue(menu.accept(game)); assertEquals(GameState.Action.DIPLOMACY, game.getQueuedAction(0));
     }
@@ -157,10 +157,10 @@ public final class SourceActionMenuStateTest {
     }
     @Test public void preparedPayloadRequiresMapTargetBeforeStepTwo() {
         readyCarrier("rocket1"); assertEquals("preAttack2", menu.getKey());
-        assertTrue(menu.canCancelFromMap(game));
+        assertTrue(menu.isCancelVisible());
         assertTrue(menu.chooseEquipment(game, "warhead1")); assertEquals("preAttack4", menu.getKey());
         assertTrue(menu.isMapSelection()); assertFalse(menu.isAcceptVisible());
-        assertFalse(menu.canCancelFromMap(game));
+        assertFalse(menu.isCancelVisible());
         assertTrue(menu.chooseCity(game, 1, 0)); assertEquals("preAttack3-warhead", menu.getKey());
         assertTrue(menu.accept(game));
     }
@@ -205,7 +205,7 @@ public final class SourceActionMenuStateTest {
         assertFalse(menu.chooseEquipment(game, "bioload1"));
         assertNull(menu.getSelectedEquipment());
         assertFalse(menu.chooseCity(game, 1, 3));
-        assertTrue(menu.canAcceptFromMap(game));
+        assertTrue(menu.isAcceptVisible());
         assertTrue(menu.accept(game));
         assertEquals(3, game.getQueuedShipStrikeCount(0));
         for (int city = 0; city < 3; city++) {
@@ -215,7 +215,7 @@ public final class SourceActionMenuStateTest {
         assertEquals(1, game.getAvailableWeaponStock(0, "warhead1"));
         assertEquals(1, game.getAvailableWeaponStock(0, "bioload1"));
     }
-    @Test public void freshMapCancelRequiresAnAuthoredCallback() {
+    @Test public void centerConfirmationDependsOnTheAuthoredActionPhase() {
         GameState.Action[] unconfigured = {
                 GameState.Action.PRODUCTION, GameState.Action.RESEARCH, GameState.Action.ATTACK,
                 GameState.Action.PREPARED_ATTACK, GameState.Action.DEFENSE,
@@ -223,83 +223,75 @@ public final class SourceActionMenuStateTest {
         };
         for (GameState.Action action : unconfigured) {
             begin(action);
-            assertFalse(action.name(), menu.canCancelFromMap(game));
-            assertFalse(action.name(), menu.canAcceptFromMap(game));
+            assertFalse(action.name(), menu.isCancelVisible());
+            assertFalse(action.name(), menu.isAcceptVisible());
         }
         begin(GameState.Action.MASS_MEDIA);
-        assertTrue(menu.canCancelFromMap(game));
-        assertTrue(menu.canAcceptFromMap(game));
+        assertTrue(menu.isCancelVisible());
+        assertTrue(menu.isAcceptVisible());
+        begin(GameState.Action.SKIP);
+        assertTrue(menu.isCancelVisible());
+        assertTrue(menu.isAcceptVisible());
     }
 
-    @Test public void economyRetainsMapCancelAfterClearingDraftButNotOnNewEntry() {
+    @Test public void dismissingEconomyWarningsPreservesTheDraft() {
         begin(GameState.Action.PRODUCTION);
         assertTrue(game.configureProductionSlider("defense", 30));
-        assertTrue(menu.canCancelFromMap(game));
-        assertTrue(menu.canAcceptFromMap(game));
-        menu.rememberEconomyMapCancel(game);
-        assertTrue(game.configureProductionSlider("defense", 0));
-        assertTrue(menu.canCancelFromMap(game));
-        assertFalse(menu.canAcceptFromMap(game));
         menu.showEconomyWarning(game, "Locked category");
-        assertFalse(menu.canCancelFromMap(game));
+        assertTrue(menu.isEconomyWarning(game));
         menu.dismissError(game);
-        assertFalse(menu.canCancelFromMap(game));
+        assertFalse(menu.isEconomyWarning(game));
+        assertEquals(30, game.getSelectedProductionAllocatedPercent());
 
         begin(GameState.Action.RESEARCH);
         assertTrue(game.selectResearchTechnology("soldier2"));
-        assertTrue(menu.canCancelFromMap(game));
-        assertTrue(menu.canAcceptFromMap(game));
-        menu.rememberEconomyMapCancel(game);
-        assertTrue(game.selectResearchTechnology("soldier2"));
-        assertNull(game.getSelectedTechnology());
-        assertTrue(menu.canCancelFromMap(game));
-        assertFalse(menu.canAcceptFromMap(game));
-        assertTrue(menu.cancel(game));
-        begin(GameState.Action.RESEARCH);
-        assertFalse(menu.canCancelFromMap(game));
+        menu.showEconomyWarning(game, "Insufficient funds");
+        assertTrue(menu.isEconomyWarning(game));
+        menu.dismissError(game);
+        assertFalse(menu.isEconomyWarning(game));
+        assertEquals("soldier2", game.getSelectedTechnology());
     }
 
-    @Test public void defenseRetainsCancelWhenStockIsDeselected() {
+    @Test public void defenseHidesCenterButtonsWhenStockIsDeselected() {
         stock("antiAir", 2);
         begin(GameState.Action.DEFENSE);
         assertTrue(menu.chooseEquipment(game, "antiAir"));
-        assertTrue(menu.canCancelFromMap(game));
+        assertTrue(menu.isCancelVisible());
         assertTrue(menu.chooseEquipment(game, "antiAir"));
         assertFalse(menu.isCancelVisible());
-        assertTrue(menu.canCancelFromMap(game));
+        assertFalse(menu.isAcceptVisible());
         assertTrue(menu.cancel(game));
         begin(GameState.Action.DEFENSE);
-        assertFalse(menu.canCancelFromMap(game));
+        assertFalse(menu.isCancelVisible());
     }
 
-    @Test public void shipMapFooterHasNoCallbacksWhileSelectingItsNextTarget() {
+    @Test public void shipKeepsEarlierStrikesWhenSelectingItsNextTarget() {
         readyCarrier("ship");
-        assertTrue(menu.canCancelFromMap(game));
-        assertFalse(menu.canAcceptFromMap(game));
+        assertTrue(menu.isCancelVisible());
+        assertFalse(menu.isAcceptVisible());
         assertTrue(menu.chooseEquipment(game, "warhead1"));
-        assertFalse(menu.canCancelFromMap(game));
-        assertFalse(menu.canAcceptFromMap(game));
+        assertTrue(menu.isMapSelection());
         assertTrue(menu.chooseCity(game, 1, 0));
-        assertTrue(menu.canCancelFromMap(game));
-        assertTrue(menu.canAcceptFromMap(game));
-        assertTrue(menu.chooseEquipment(game, "warhead1"));
+        assertTrue(menu.isCancelVisible());
         assertTrue(menu.isAcceptVisible());
-        assertFalse(menu.canCancelFromMap(game));
-        assertFalse(menu.canAcceptFromMap(game));
+        assertTrue(menu.chooseEquipment(game, "warhead1"));
+        assertTrue(menu.isMapSelection());
+        assertEquals(1, game.getSelectedShipStrikeCount());
         assertTrue(menu.chooseCity(game, 1, 1));
-        assertTrue(menu.canCancelFromMap(game));
-        assertTrue(menu.canAcceptFromMap(game));
+        assertEquals(2, game.getSelectedShipStrikeCount());
+        assertTrue(menu.isCancelVisible());
+        assertTrue(menu.isAcceptVisible());
     }
 
-    @Test public void directAttackDropsMapCancelWhenItReturnsToTargetSelection() {
+    @Test public void directAttackHidesCenterCancelWhenItReturnsToTargetSelection() {
         stock("soldier1", 2);
         begin(GameState.Action.ATTACK);
         assertTrue(menu.chooseEquipment(game, "soldier1"));
-        assertFalse(menu.canCancelFromMap(game));
+        assertFalse(menu.isCancelVisible());
         assertTrue(menu.chooseCity(game, 1, 0));
-        assertTrue(menu.canCancelFromMap(game));
+        assertTrue(menu.isCancelVisible());
         assertTrue(menu.chooseEquipment(game, "soldier1"));
-        assertFalse(menu.canCancelFromMap(game));
+        assertFalse(menu.isCancelVisible());
     }
 
     @Test public void newMenuDoesNotReuseOldWeaponAndCityChoices() {

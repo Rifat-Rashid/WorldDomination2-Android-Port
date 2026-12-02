@@ -428,7 +428,11 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 assertEquals(rejected.get("sourceProposal").getInt("_option"), proposal.optionIndex);
                 assertEquals(rejected.getDouble("rngBefore"), state.createPresentationRandomCopy().nextDouble(), 0d);
             }
-            render(app); tap(app, ((Rectangle[]) value(app, "actionFooterButtons"))[1]);
+            render(app);
+            if (field("pendingDiplomacyMapOpen").getBoolean(app)) {
+                tap(app, (Rectangle) value(app, "actionMapButton"));
+            }
+            sourceTap(app, 55f, 258f);
         }
 
         private void queue(String requested) throws Exception {
@@ -455,6 +459,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 assertEquals("Actual slider touch", percent, state.getProductionPercent(words[1]));
             } else if (action == GameState.Action.ATTACK) {
                 equipment(app, words[1]);
+                if ((boolean) value(app, "modalOpen")) tap(app, (Rectangle) value(app, "actionMapButton"));
                 Rectangle map = (Rectangle) value(app, "mapBounds");
                 int player = Integer.parseInt(words[2]), city = Integer.parseInt(words[3]);
                 tap(app, BattlefieldCityLayout.x(map, player, city), BattlefieldCityLayout.y(map, player, city));
@@ -463,9 +468,13 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
             int slot = state.getQueuedActionCount();
             if (action == GameState.Action.RESEARCH || action == GameState.Action.PRODUCTION
                     || action == GameState.Action.RESOURCES) tap(app, (Rectangle) value(app, "modalAccept"));
-            else if (action == GameState.Action.MASS_MEDIA || action == GameState.Action.ATTACK)
-                tap(app, ((Rectangle[]) value(app, "actionFooterButtons"))[2]);
-            else sourceTap(app, 307f, 258f);
+            else {
+                if (!(boolean) value(app, "modalOpen")) {
+                    tap(app, (Rectangle) value(app, "actionMapButton"));
+                    render(app);
+                }
+                sourceTap(app, 307f, 258f);
+            }
             assertEquals("Accepted physical slot: " + requested, action, state.getQueuedAction(slot));
         }
     }
