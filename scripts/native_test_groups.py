@@ -49,6 +49,10 @@ PREPARED_SHIP_TUBE_EVIDENCE = {"source-ship-tube-reselected.png"}
 SPY_REPORT = (
     "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest")
 SPY_REPORT_EVIDENCE = {"source-spy-money-only-result.png", "source-spy-money-only-research.png"}
+NEGATIVE_BUDGET_EVIDENCE = {
+    "source-negative-budget-resources.png", "source-negative-budget-queued-free-actions.png",
+    "source-negative-budget-settled-report.png",
+}
 PROPAGANDA_REPORT = SPY_REPORT
 PROPAGANDA_REPORT_EVIDENCE = {"source-propaganda-gain-footer.png", "source-propaganda-zero-footer.png"}
 CARRIER_REPORT = SPY_REPORT
@@ -443,6 +447,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (ACTION_MENUS, ACTION_MENUS_EVIDENCE, "source action menus"),
                     (DIPLOMACY_RESULTS, DIPLOMACY_RESULTS_EVIDENCE, "diplomacy result"),
                     (SPY_REPORT, SPY_REPORT_EVIDENCE, "spy result"),
+                    (SPY_REPORT, NEGATIVE_BUDGET_EVIDENCE, "negative-budget free actions"),
                     (PROPAGANDA_REPORT, PROPAGANDA_REPORT_EVIDENCE, "propaganda results"),
                     (CARRIER_REPORT, CARRIER_REPORT_EVIDENCE, "prepared defense result"),
                     (MIXED_ACTION_REPORT, MIXED_ACTION_REPORT_EVIDENCE, "mixed action results"),

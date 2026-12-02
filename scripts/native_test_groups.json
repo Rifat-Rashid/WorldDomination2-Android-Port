@@ -330,6 +330,10 @@
       "mixedActionFooterShowsPropagandaBeforeSpyInBothSlots"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "negativeBudgetResourcesAndMediaSettleFromTheLegalCheckpoint"
+    ],
+    [
       "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest",
       "equipmentRowShowsThreeSourceSwitchFramesAndPreviewCount"
     ],

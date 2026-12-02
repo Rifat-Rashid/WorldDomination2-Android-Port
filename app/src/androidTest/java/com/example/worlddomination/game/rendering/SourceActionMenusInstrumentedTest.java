@@ -1221,7 +1221,7 @@ public final class SourceActionMenusInstrumentedTest {
         Rectangle map = (Rectangle) field("mapBounds").get(app);
         tap(app, BattlefieldCityLayout.x(map, player, city), BattlefieldCityLayout.y(map, player, city));
     }
-    private static void sourceControlTap(WorldDominationGame app, String key, String name) throws Exception {
+    static void sourceControlTap(WorldDominationGame app, String key, String name) throws Exception {
         com.badlogic.gdx.utils.JsonValue controls = new com.badlogic.gdx.utils.JsonReader()
                 .parse(Gdx.files.internal("original/ui/action-menus/menus.json")).get(key).get("controls");
         for (com.badlogic.gdx.utils.JsonValue control : controls) {
