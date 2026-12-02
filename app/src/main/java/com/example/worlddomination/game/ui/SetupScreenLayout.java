@@ -22,6 +22,7 @@ public final class SetupScreenLayout {
     public final Rectangle opponentArrow = new Rectangle();
     public final Rectangle leaderDescription = new Rectangle();
     public final Rectangle startButton = new Rectangle();
+    public final Rectangle musicSwitch = new Rectangle();
     public final Rectangle[] difficultyButtons = rectangles(3);
     public final Rectangle[] colorSwatches = rectangles(5);
     public final Rectangle[] buildingButtons = rectangles(5);
@@ -59,6 +60,11 @@ public final class SetupScreenLayout {
                 contentWidth * 0.74f, contentHeight * 0.485f);
         startPanel.set(left + contentWidth * 0.13f, bottom + contentHeight * 0.005f,
                 contentWidth * 0.74f, contentHeight * 0.085f);
+        float musicWidth = Math.min(76f, Math.max(0f, contentWidth * 0.13f - 6f));
+        float musicHeight = Math.min(44f, contentHeight);
+        musicSwitch.set(left + contentWidth - musicWidth,
+                Math.max(bottom, startPanel.y + (startPanel.height - musicHeight) / 2f),
+                musicWidth, musicHeight);
 
         float difficultyGap = difficultyPanel.width * 0.035f;
         float difficultyWidth = (difficultyPanel.width * 0.87f - 2f * difficultyGap) / 3f;

@@ -342,6 +342,10 @@
       "selectedRivalsDimOnlyTheirCardsAndUpperIconsRemoveThem"
     ],
     [
+      "com.example.worlddomination.game.rendering.SetupEnemySelectionInstrumentedTest",
+      "setupSwitchTogglesThemeAndTouchesPlayOriginalCues"
+    ],
+    [
       "com.example.worlddomination.game.rendering.FlashStencilMasksInstrumentedTest",
       "coverageIsInvisibleAndClipsOnlyTheFollowingArtwork"
     ],

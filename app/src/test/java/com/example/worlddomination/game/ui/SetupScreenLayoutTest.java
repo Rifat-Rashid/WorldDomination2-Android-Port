@@ -311,6 +311,10 @@ public final class SetupScreenLayoutTest {
                 safeLeft, safeTop, safeRight, safeBottom);
         assertInside(layout.startButton, width, height,
                 safeLeft, safeTop, safeRight, safeBottom);
+        assertInside(layout.musicSwitch, width, height,
+                safeLeft, safeTop, safeRight, safeBottom);
+        assertFalse("Music sits beside the original setup panels",
+                layout.musicSwitch.overlaps(layout.startPanel));
         assertInside(layout.opponentArrow, width, height,
                 safeLeft, safeTop, safeRight, safeBottom);
 
