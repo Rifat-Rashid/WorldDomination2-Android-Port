@@ -1416,58 +1416,32 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         });
     }
 
-    private boolean advanceRocketUnit(FlashRocketAnimation animation,
-                                       GameState.CombatEvent event,
-                                       SourceRocketDisplayDepths sourceDepths) {
-        if (animation.isFinished()) return false;
-        if (animation.getSourcePlayback() != null
-                && (!turnPlaybackSequence.isReadyForBattle()
-                    || event.battleStartNum > battleRecordClock.getActivatedRecordCount())) {
-            if (animation.getSourcePlayback().isOrdinary())
-                animation.visitWaitingSourceOrdinary();
-            return false;
+    private void advanceOrdinaryRocketUnit(FlashRocketAnimation animation,
+                                           GameState.CombatEvent event,
+                                           SourceRocketDisplayDepths depths,
+                                           UnitSoundListener voice) {
+        if (!turnPlaybackSequence.isReadyForBattle()
+                || event.battleStartNum > battleRecordClock.getActivatedRecordCount()) {
+            animation.visitWaitingSourceOrdinary();
+            return;
         }
-        boolean source = animation.getSourcePlayback() != null;
-        float sourcePan = source && animation.getSourcePlayback().isOrdinary()
-                ? (float) (Math.floor(((animation.getSourcePlayback().getRenderX() / 8d
-                        - 50d) * 2d) + 0.5d) / 100d)
-                : sourceAudioPan(animation.getRocket().sourceX);
-        boolean impact = source ? animation.tickSourceFrame(false) : animation.tick();
-        if (sourceDepths != null) sourceDepths.afterUnitFrame();
-        if (animation.takeLaunchSound()) {
-            if (source) animation.setSourceLaunchSoundId(
-                    audio.playInstance(animation.getLaunchCue(),
-                            animation.getSourcePlayback().isOrdinary() ? sourcePan : 0f));
-            else audio.play(animation.getLaunchCue());
-        }
+        SourceRocketPlayback rocket = animation.getSourcePlayback();
+        double oldPaintedX = rocket.getRenderX();
+        boolean impact = animation.tickSourceFrame(false);
+        depths.afterUnitFrame();
+        if (animation.takeLaunchSound()) voice.start(0, animation.getLaunchCue(), 1);
         if (impact) {
-            applyProjectileCityImpact(event, !source || !animation.getSourcePlayback().isSelfImpact());
-            if (source) {
-                audio.stop(animation.getLaunchCue(), animation.getSourceLaunchSoundId());
-                animation.setSourceLaunchSoundId(-1L);
-                if (animation.getImpactCue() != null)
-                    audio.play(animation.getImpactCue(), sourcePan);
-            } else {
-                FlashAnimationTimeline timeline = flashAnimationAssets.getTimeline(
-                        animation.getImpactLinkage());
-                if (timeline != null) {
-                    FlashBattleRoutes.RocketStrike route = animation.getRoute();
-                    battleAnimations.add(new BattleAnimationSequence(timeline,
-                            route.targetPlayerId, route.targetCityIndex, 0,
-                            animation.getImpactCue(), animation.getImpactSourceX(),
-                            animation.getImpactSourceY()));
-                } else if (animation.getImpactCue() != null) {
-                    audio.play(animation.getImpactCue());
-                }
-            }
+            boolean selfImpact = rocket.isSelfImpact();
+            applyProjectileCityImpact(event, !selfImpact);
+            // Source killUnit stops the launch before a self-explosion. A
+            // city impact starts its global cue before killUnit.
+            if (selfImpact) voice.stop(0);
+            OriginalAudio.Cue cue = animation.getImpactCue();
+            if (cue != null) audio.playBattleEffect(cue, sourceAudioPan(oldPaintedX));
+            if (!selfImpact) voice.stop(0);
         }
-        if (source && animation.getSourcePlayback().isOrdinary())
-            audio.setInstancePan(animation.getLaunchCue(),
-                    animation.getSourceLaunchSoundId(), sourcePan);
-        if (animation.isFinished()) {
-            rocketBattleAnimations.remove(animation);
-        }
-        return false;
+        voice.panAtSourceX(0, oldPaintedX);
+        if (animation.isFinished()) rocketBattleAnimations.remove(animation);
     }
 
     private boolean advanceSubmarineRocketUnit(FlashRocketAnimation animation,
@@ -1579,15 +1553,15 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             // Unit.speedup_die updates the city even with zero casualties, then
             // killUnit captures an effect at logical XY while its cue uses old MC X.
             applyProjectileCityImpact(event, false);
-            audio.play(OriginalAudio.Cue.EXPLOSION_SMALL3,
-                    sourceAudioPan((float) animation.getSourcePlayback().getDeathSoundX()));
+            audio.playBattleEffect(OriginalAudio.Cue.EXPLOSION_SMALL3,
+                    sourceAudioPan(animation.getSourcePlayback().getDeathSoundX()));
         }
         if (impact) {
             applyProjectileCityImpact(event);
             if (depths != null) {
                 if (animation.getImpactCue() != null)
-                    audio.play(animation.getImpactCue(), sourceAudioPan(
-                            (float) animation.getSourcePlayback().getImpactSoundX()));
+                    audio.playBattleEffect(animation.getImpactCue(),
+                            sourceAudioPan(animation.getSourcePlayback().getImpactSoundX()));
             } else {
                 FlashAnimationTimeline timeline = flashAnimationAssets.getTimeline(
                         animation.getImpactLinkage());
@@ -1797,7 +1771,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         apacheMarineAnimations.clear();
         chinookTankAnimations.clear();
         suicideBomberAnimations.clear();
-        clearRocketBattleAnimations();
+        rocketBattleAnimations.clear();
         sourceRocketBindings.clear();
         sourceInterceptedAircraftBindings.clear();
         sourceAircraftTrails.clear();
@@ -1818,12 +1792,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         cityRenderer.endBattle();
         flagRenderer.endBattle();
         resetBattlefieldDisplay(false);
-    }
-
-    private void clearRocketBattleAnimations() {
-        for (FlashRocketAnimation animation : rocketBattleAnimations)
-            audio.stop(animation.getLaunchCue(), animation.getSourceLaunchSoundId());
-        rocketBattleAnimations.clear();
     }
 
     private void clearCarrierPlaneAnimations() {
@@ -1958,8 +1926,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         sourceRocketDefenseControllers.clear();
     }
 
-    private static float sourceAudioPan(float sourceX) {
-        return Math.max(-1f, Math.min(1f, (sourceX - 400f) / 400f));
+    private static float sourceAudioPan(double sourceX) {
+        return (float) ((sourceX / 8d - 50d) * 2d / 100d);
     }
 
     private void preparePendingBattleAnimations() {
@@ -4547,7 +4515,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         apacheMarineAnimations.clear();
         chinookTankAnimations.clear();
         suicideBomberAnimations.clear();
-        clearRocketBattleAnimations();
+        rocketBattleAnimations.clear();
         sourceRocketBindings.clear();
         sourceInterceptedAircraftBindings.clear();
         sourceAircraftTrails.clear();
@@ -5264,7 +5232,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         apacheMarineAnimations.clear();
         chinookTankAnimations.clear();
         suicideBomberAnimations.clear();
-        clearRocketBattleAnimations();
+        rocketBattleAnimations.clear();
         sourceRocketBindings.clear();
         sourceInterceptedAircraftBindings.clear();
         sourceAircraftTrails.clear();
@@ -6051,11 +6019,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 SourceRocketDefenseController.UnitVisit defenseUnit = defense == null ? null
                         : defense.register(rocketAnimation,
                             audio.createAntiDefenseOwner(AntiDefenseAudioPlayback.Type.ROCKET));
+                UnitSoundListener voice = audio.createUnitAudio(1);
                 addMovingUnitVisit(event, () -> {
                     if (rocketAnimation.isFinished()) return false;
                     boolean bodyWasAttached = rocketAnimation.getSourcePlayback().isBodyAttached();
-                    boolean stop = advanceRocketUnit(rocketAnimation, event, depths);
-                    if (!stop && defenseUnit != null) {
+                    advanceOrdinaryRocketUnit(rocketAnimation, event, depths, voice);
+                    if (defenseUnit != null) {
                         if (rocketAnimation.getSourcePlayback().takeFireDefense())
                             defense.notifyFireDefense(defense.getBuilding().seekSourceRocketFire());
                         boolean selfKill = rocketAnimation.getSourcePlayback().takeSelfKillPulse();
@@ -6064,7 +6033,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                                     && !rocketAnimation.getSourcePlayback().isBodyAttached());
                         synchronizeSourceRocketDefenseTracker(defense);
                     }
-                    return stop;
+                    return false;
                 });
                 continue;
             }
@@ -6610,7 +6579,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         apacheMarineAnimations.clear();
         chinookTankAnimations.clear();
         suicideBomberAnimations.clear();
-        clearRocketBattleAnimations();
+        rocketBattleAnimations.clear();
         sourceRocketBindings.clear();
         sourceInterceptedAircraftBindings.clear();
         sourceAircraftTrails.clear();
