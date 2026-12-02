@@ -78,23 +78,28 @@ public final class SourceActionInstructionsInstrumentedTest {
                     GlyphLayout glyphs = (GlyphLayout) field("instructionLayout").get(app);
                     assertTrue("Wrapped source instruction needs positive glyph height", glyphs.height > 0f);
                     Rectangle viewport = (Rectangle) field("instructionViewport").get(app);
-                    Rectangle cancel = ((Rectangle[]) field("actionFooterButtons").get(app))[1];
+                    Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
                     assertEquals("The phone shows instructions in the portrait strip",
                             field("portraitStrip").get(app), viewport);
-                    assertFalse("The pending action caption and buttons remain clear", viewport.overlaps(cancel));
+                    assertFalse("The center mode control clears the portrait strip",
+                            viewport.overlaps(modeButton));
                     assertOriginalStrip(app);
                     capture(app, "source-propaganda-instruction.png");
+                    showMap(app);
                     city(app, 0, 0);
                     assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 108);
                     assertEquals("propaganda1", menu(app).getKey());
                     capture(app, "source-propaganda-own-city-warning.png");
-                    tap(app, cancel);
+                    showDetails(app);
+                    sourceTap(app, 55, 258);
                     assertEquals(GameState.Action.PROPAGANDA, state.getSelectedAction());
                     assertEquals("propaganda1", menu(app).getKey());
                     assertPrompt(instruction, SourceActionInstruction.OWN_CITY, 108);
+                    showMap(app);
                     city(app, 1, 0);
                     assertEquals("propaganda2", menu(app).getKey());
-                    tap(app, cancel);
+                    showDetails(app);
+                    sourceTap(app, 55, 258);
                     assertNull(state.getSelectedAction());
                     advance(app, 108);
                     byte[] cleanOwnCityStrip = readInstructionStrip(app);
@@ -129,11 +134,13 @@ public final class SourceActionInstructionsInstrumentedTest {
                     capture(app, "source-idle-ceasefire-warning.png");
                     navigation(app, GameState.Action.PROPAGANDA);
                     assertPrompt(instruction, SourceActionInstruction.SELECT_CITY, 108);
+                    showMap(app);
                     city(app, 1, 0);
                     assertPrompt(instruction, SourceActionInstruction.CEASEFIRE, 108);
                     assertEquals("propaganda1", menu(app).getKey());
                     capture(app, "source-propaganda-ceasefire-warning.png");
-                    tap(app, cancel);
+                    showDetails(app);
+                    sourceTap(app, 55, 258);
                     assertEquals(GameState.Action.PROPAGANDA, state.getSelectedAction());
                     assertEquals("propaganda1", menu(app).getKey());
                     assertPrompt(instruction, SourceActionInstruction.CEASEFIRE, 108);
@@ -156,14 +163,12 @@ public final class SourceActionInstructionsInstrumentedTest {
                     assertPrompt(instruction, SourceActionInstruction.SELECT_WEAPON, 108);
 
                     advance(app, 1);
-                    navigation(app, GameState.Action.DEFENSE);
-                    assertFalse(field("modalOpen").getBoolean(app));
+                    showMap(app);
                     assertEquals(GameState.Action.DEFENSE, state.getSelectedAction());
                     assertPrompt(instruction, SourceActionInstruction.SELECT_WEAPON, 107);
-                    navigation(app, GameState.Action.DEFENSE);
-                    assertFalse(field("modalOpen").getBoolean(app));
+                    showDetails(app);
                     assertPrompt(instruction, SourceActionInstruction.SELECT_WEAPON, 107);
-                    tap(app, cancel);
+                    sourceTap(app, 55, 258);
                     assertEquals(GameState.Action.DEFENSE, state.getSelectedAction());
                     assertEquals("defenseSelect", menu(app).getKey());
                     GameState.WeaponState antiAir = state.getHuman().getWeapons().get("antiAir");
@@ -171,7 +176,7 @@ public final class SourceActionInstructionsInstrumentedTest {
                     antiAir.inStock = 1;
                     equipment(app, "antiAir");
                     assertEquals("defense-antiAir", menu(app).getKey());
-                    tap(app, cancel);
+                    sourceTap(app, 55, 258);
                     assertNull(state.getSelectedAction());
                     GameState.WeaponState soldier = state.getHuman().getWeapons().get("soldier1");
                     assertNotNull(soldier);
@@ -268,9 +273,10 @@ public final class SourceActionInstructionsInstrumentedTest {
                 }
                 SettingsSaveLoadInstrumentedTest.installMatch(app, game);
                 navigation(app, GameState.Action.PROPAGANDA);
+                showMap(app);
                 city(app, 1, 4);
-                Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
-                tap(app, footer[2]);
+                showDetails(app);
+                sourceTap(app, 307, 258);
                 assertEquals(GameState.Action.PROPAGANDA, game.getQueuedAction(0));
                 navigation(app, GameState.Action.RESOURCES);
                 tap(app, (Rectangle) field("modalAccept").get(app));
@@ -439,8 +445,10 @@ public final class SourceActionInstructionsInstrumentedTest {
 
     private static void queueMixedReportPropaganda(WorldDominationGame app) throws Exception {
         navigation(app, GameState.Action.PROPAGANDA);
+        showMap(app);
         city(app, 1, 4);
-        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+        showDetails(app);
+        sourceTap(app, 307, 258);
     }
 
     private static byte[] readInstructionStrip(WorldDominationGame app) throws Exception {
@@ -552,6 +560,21 @@ public final class SourceActionInstructionsInstrumentedTest {
         Rectangle map = (Rectangle) field("mapBounds").get(app);
         tap(app, BattlefieldCityLayout.x(map, player, city),
                 BattlefieldCityLayout.y(map, player, city));
+    }
+
+    private static void showMap(WorldDominationGame app) throws Exception {
+        tap(app, (Rectangle) field("actionMapButton").get(app));
+        assertFalse(field("modalOpen").getBoolean(app));
+    }
+
+    private static void showDetails(WorldDominationGame app) throws Exception {
+        tap(app, (Rectangle) field("actionMapButton").get(app));
+        assertTrue(field("modalOpen").getBoolean(app));
+    }
+
+    private static void sourceTap(WorldDominationGame app, float x, float y) throws Exception {
+        Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
+        tap(app, fit.x + x * fit.width / 365f, fit.y + fit.height - y * fit.height / 275f);
     }
 
     private static void tap(WorldDominationGame app, Rectangle bounds) throws Exception {

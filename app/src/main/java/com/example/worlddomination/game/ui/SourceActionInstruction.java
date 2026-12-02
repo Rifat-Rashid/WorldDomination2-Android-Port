@@ -17,7 +17,7 @@ public final class SourceActionInstruction {
     public String getText() { return text; }
     public int getTicksRemaining() { return ticksRemaining; }
 
-    /** Keep the footer free for action controls and committed history. */
+    /** Keep turn reports readable while showing transient prompts above the center view. */
     public boolean showsInPortraitStrip(boolean actionSelected, boolean hasSettledTurn) {
         return text != null && (actionSelected || hasSettledTurn || !WELCOME.equals(text));
     }

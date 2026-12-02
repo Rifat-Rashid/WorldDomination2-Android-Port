@@ -60,10 +60,10 @@ public final class SourceHelpInstrumentedTest {
             evidence("source-help-live-overview.png",ScreenUtils.getFrameBufferPixels(0,0,
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),true),
                     new int[]{Gdx.graphics.getWidth(),Gdx.graphics.getHeight()});
-            tap(app, (Rectangle) field("helpMapButton").get(app)); render(app);
+            tap(app, (Rectangle) field("actionMapButton").get(app)); render(app);
             assertFalse(help.isVisible()); assertTrue(help.isOpen());
             assertEquals(50, game.getProductionPercent("rockets"));
-            tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[0]); render(app);
+            tap(app, (Rectangle) field("actionMapButton").get(app)); render(app);
             assertTrue(help.isVisible()); assertEquals("help_overview", help.getTopic());
             // The source reopens Production with its unaccepted sliders cleared.
             tap(app, ((Rectangle[]) field("navRows").get(app))[1]); render(app);
@@ -90,8 +90,8 @@ public final class SourceHelpInstrumentedTest {
             assertEquals(32, game.getHuman().turnMoneyMillions);
             assertEquals("Help never consumes gameplay randomness", rng,
                     game.createPresentationRandomCopy().nextDouble(), 0d);
-            tap(app,(Rectangle)field("helpMapButton").get(app));render(app);
-            tap(app,((Rectangle[])field("actionFooterButtons").get(app))[1]);render(app);
+            tap(app,(Rectangle)field("actionMapButton").get(app));render(app);
+            assertTrue(app.keyDown(Input.Keys.BACK)); render(app);
             assertFalse(help.isOpen());assertEquals(1,game.getQueuedActionCount());
             assertEquals(32,game.getHuman().turnMoneyMillions);
             tap(app,(Rectangle)field("helpButton").get(app));render(app);

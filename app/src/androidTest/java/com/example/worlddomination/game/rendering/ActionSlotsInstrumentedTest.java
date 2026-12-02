@@ -69,9 +69,7 @@ public final class ActionSlotsInstrumentedTest {
                     assertEquals(GameState.Action.SKIP, state.getSelectedAction());
                     assertEquals("skip_action", menu(app).getKey());
                     assertEquals(0, state.getNextActionSlot());
-                    assertFalse(field("modalOpen").getBoolean(app));
-                    Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
-                    tap(app, footer[0]);
+                    assertTrue(field("modalOpen").getBoolean(app));
                     capture(app, "source-skip-action.png");
                     sourceTap(app, 50, 258);
                     assertNull(state.getSelectedAction()); assertEquals(0, state.getQueuedActionCount());
@@ -88,7 +86,7 @@ public final class ActionSlotsInstrumentedTest {
 
                     queueEconomy(app, state); tube(app, 0); tube(app, 0);
                     assertEquals(GameState.Action.SKIP, state.getSelectedAction());
-                    tap(app, footer[2]);
+                    sourceTap(app, 307, 258);
                     assertEquals(GameState.Action.SKIP, state.getQueuedAction(0));
                     assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(1));
                     assertEquals(65, state.getTurnMoneyMillions());
@@ -136,11 +134,38 @@ public final class ActionSlotsInstrumentedTest {
             assertFalse("Turn playback must finish before planning", playback.isBlockingInput());
             String income = "You GAINED $ 56.000.000 from resources";
             assertFooterReport(app, state, income);
+            byte[] settledReport = readReportPixels(app);
             capture(app, "source-turn-report-settled.png");
+
+            navigation(app, GameState.Action.MASS_MEDIA);
+            assertTrue(field("modalOpen").getBoolean(app));
+            assertFooterReport(app, state, income);
+            assertArrayEquals("The prior report is visible while drafting Details",
+                    settledReport, readReportPixels(app));
+            tap(app, (Rectangle) field("actionMapButton").get(app));
+            assertFalse(field("modalOpen").getBoolean(app));
+            assertFooterReport(app, state, income);
+            assertArrayEquals("The prior report is visible while inspecting Map",
+                    settledReport, readReportPixels(app));
+            Rectangle messagePanel = (Rectangle) field("messagePanel").get(app);
+            // Tap each of the three former console button centers.
+            for (int index = 0; index < 3; index++) {
+                tap(app, messagePanel.x + 8f + (index + 0.5f) * (messagePanel.width - 18f) / 3f,
+                        messagePanel.y + 20f);
+            }
+            assertFalse(field("modalOpen").getBoolean(app));
+            assertEquals(GameState.Action.MASS_MEDIA, state.getSelectedAction());
+            assertEquals(0, state.getQueuedActionCount());
+            assertArrayEquals("Console taps leave the report and draft in place",
+                    settledReport, readReportPixels(app));
+            tap(app, (Rectangle) field("actionMapButton").get(app));
+            sourceTap(app, 55, 258);
+            assertNull(state.getSelectedAction());
 
             queueEconomy(app, state);
             advance(app, 24);
             assertFooterReport(app, state, income);
+            assertArrayEquals(settledReport, readReportPixels(app));
             capture(app, "source-turn-report-orders-queued.png");
             tube(app, 0);
             assertNull(state.getQueuedAction(0));
@@ -154,6 +179,7 @@ public final class ActionSlotsInstrumentedTest {
             assertNull(state.getQueuedAction(0));
             assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(1));
             assertFooterReport(app, state, income);
+            assertArrayEquals(settledReport, readReportPixels(app));
         });
     }
 
@@ -255,6 +281,18 @@ public final class ActionSlotsInstrumentedTest {
         return pixels;
     }
 
+    private static byte[] readReportPixels(WorldDominationGame app) throws Exception {
+        render(app);
+        Rectangle bounds = (Rectangle) field("messageViewport").get(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 lower = viewport.project(new Vector2(bounds.x, bounds.y));
+        Vector2 upper = viewport.project(new Vector2(bounds.x + bounds.width, bounds.y + bounds.height));
+        int left = Math.round(lower.x);
+        int bottom = Math.round(lower.y);
+        return ScreenUtils.getFrameBufferPixels(left, bottom, Math.round(upper.x) - left,
+                Math.round(upper.y) - bottom, false);
+    }
+
     private static void assertFooterReport(WorldDominationGame app, GameState state, String expected)
             throws Exception {
         render(app);
@@ -284,7 +322,7 @@ public final class ActionSlotsInstrumentedTest {
                 assertEquals(GameState.Action.SKIP, state.getSelectedAction());
                 tube(app, 1);
                 audio.assertStarts(callbacks.get("empty-while-drafting"));
-                tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+                sourceTap(app, 307, 258);
                 audio.assertStarts(callbacks.get("accept-skip"));
                 advance(app, 1);
 
@@ -402,7 +440,7 @@ public final class ActionSlotsInstrumentedTest {
                     assertEquals(funds, state.getTurnMoneyMillions()); tube(app, 0);
 
                     navigation(app, GameState.Action.PRODUCTION);
-                    tap(app, (Rectangle) field("modalAccept").get(app));
+                    tap(app, (Rectangle) field("productionAccept").get(app));
                     assertEquals(0, state.getQueuedActionCount());
                     assertEquals(GameState.Action.PRODUCTION, state.getSelectedAction());
                     Rectangle modal = (Rectangle) field("modal").get(app);
@@ -415,7 +453,7 @@ public final class ActionSlotsInstrumentedTest {
                     assertEquals(60, state.getProductionPercent("soldier"));
                     assertEquals(39, state.getSelectedProductionTotalBudgetMillions());
                     capture(app, "source-production.png");
-                    tap(app, (Rectangle) field("modalAccept").get(app));
+                    tap(app, (Rectangle) field("productionAccept").get(app));
                     assertEquals(GameState.Action.PRODUCTION, state.getQueuedAction(0));
                     assertEquals(funds - 39, state.getTurnMoneyMillions());
 
@@ -435,7 +473,7 @@ public final class ActionSlotsInstrumentedTest {
                     tap(app, cards[available]); assertFalse(state.isResearchTechnologySelected(technology));
                     tap(app, cards[available]); assertEquals(cost, state.getSelectedResearchCostMillions());
                     capture(app, "source-technology.png");
-                    tap(app, (Rectangle) field("modalAccept").get(app));
+                    tap(app, (Rectangle) field("technologyAccept").get(app));
                     assertEquals(GameState.Action.RESEARCH, state.getQueuedAction(1));
                     assertEquals(funds - 39 - cost, state.getTurnMoneyMillions());
                     tube(app, 0);
@@ -598,7 +636,7 @@ public final class ActionSlotsInstrumentedTest {
         tap(app, (Rectangle) field("modalAccept").get(app));
         assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
         navigation(app, GameState.Action.MASS_MEDIA);
-        tap(app, ((Rectangle[]) field("actionFooterButtons").get(app))[2]);
+        sourceTap(app, 307, 258);
         assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(1));
     }
     private static SourceActionMenuState menu(WorldDominationGame app) throws Exception {

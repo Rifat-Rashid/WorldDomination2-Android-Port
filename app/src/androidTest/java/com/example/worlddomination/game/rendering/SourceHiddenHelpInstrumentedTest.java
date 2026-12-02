@@ -153,9 +153,8 @@ public final class SourceHiddenHelpInstrumentedTest {
 
         tap(app, navigation[3]);
         assertEquals(GameState.Action.MASS_MEDIA, game.getSelectedAction());
-        assertFalse(field("modalOpen").getBoolean(app));
-        Rectangle[] footer = (Rectangle[]) field("actionFooterButtons").get(app);
-        tap(app, footer[2]);
+        assertTrue(field("modalOpen").getBoolean(app));
+        tap(app, (Rectangle) field("modalAccept").get(app));
         assertEquals(GameState.Action.MASS_MEDIA, game.getQueuedAction(1));
         assertEquals(2, game.getQueuedActionCount());
     }

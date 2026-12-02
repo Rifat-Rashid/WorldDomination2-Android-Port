@@ -427,7 +427,7 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
-      "phoneMapAndDetailsKeepDraftsAndRouteFooterActions"
+      "phoneMapAndDetailsKeepDraftsAndRestoreBattlefield"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
@@ -467,7 +467,7 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
-      "authoredCancelPlaysCueInDetailsMapAndPreparedPrompt"
+      "authoredCancelPlaysCueInCenterAndPreparedPrompt"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",

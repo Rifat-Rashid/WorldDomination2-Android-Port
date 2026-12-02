@@ -11,40 +11,14 @@ import static org.junit.Assert.assertTrue;
 
 public final class ActionScreenLayoutTest {
     @Test
-    public void defenseAndMediaKeepTheirOrdersInTheConsole() {
-        for (GameState.Action action : new GameState.Action[]{GameState.Action.DEFENSE, GameState.Action.MASS_MEDIA}) {
-            assertFalse(ActionScreenLayout.opensCenterDialog(action));
-            assertFalse(ActionScreenLayout.hasDetailsButton(action));
-            assertTrue(ActionScreenLayout.hasInlineActionControls(action));
+    public void everyNavigationActionAndSkipOpenTheirCenterDetails() {
+        GameState.Action[] navigation = GameState.Action.navigationValues();
+        assertEquals(9, navigation.length);
+        for (GameState.Action action : navigation) {
+            assertTrue(action.name(), ActionScreenLayout.opensCenterDialog(action));
         }
-        assertTrue(ActionScreenLayout.hasDetailsButton(GameState.Action.ATTACK));
-        assertTrue(ActionScreenLayout.hasDetailsButton(GameState.Action.DIPLOMACY));
-    }
-
-    @Test
-    public void propagandaKeepsTheMapVisibleUntilACityIsChosen() {
-        assertFalse(ActionScreenLayout.opensCenterDialog(GameState.Action.PROPAGANDA));
-        assertTrue(ActionScreenLayout.hasInlineActionControls(GameState.Action.PROPAGANDA));
-        assertTrue(ActionScreenLayout.selectsTargetsOnMap(GameState.Action.PROPAGANDA));
-    }
-
-    @Test
-    public void mapFirstActionsKeepTheBattlefieldVisible() {
-        assertFalse(ActionScreenLayout.opensCenterDialog(GameState.Action.MASS_MEDIA));
-        assertFalse(ActionScreenLayout.opensCenterDialog(GameState.Action.ATTACK));
-        assertFalse(ActionScreenLayout.opensCenterDialog(GameState.Action.PREPARED_ATTACK));
-        assertFalse(ActionScreenLayout.opensCenterDialog(GameState.Action.DEFENSE));
-        assertTrue(ActionScreenLayout.hasInlineActionControls(GameState.Action.MASS_MEDIA));
-        assertTrue(ActionScreenLayout.hasInlineActionControls(GameState.Action.ATTACK));
-        assertTrue(ActionScreenLayout.selectsTargetsOnMap(GameState.Action.ATTACK));
-        assertFalse(ActionScreenLayout.selectsTargetsOnMap(GameState.Action.MASS_MEDIA));
-        assertTrue(ActionScreenLayout.opensCenterDialog(GameState.Action.RESOURCES));
-        assertTrue(ActionScreenLayout.opensCenterDialog(GameState.Action.PRODUCTION));
-        assertTrue(ActionScreenLayout.opensCenterDialog(GameState.Action.RESEARCH));
-        assertTrue(ActionScreenLayout.opensCenterDialog(GameState.Action.DIPLOMACY));
-        assertFalse(ActionScreenLayout.hasInlineActionControls(GameState.Action.RESOURCES));
-        assertTrue(ActionScreenLayout.hasInlineActionControls(GameState.Action.RESEARCH));
-        assertTrue(ActionScreenLayout.hasInlineActionControls(GameState.Action.DIPLOMACY));
+        assertTrue(ActionScreenLayout.opensCenterDialog(GameState.Action.SKIP));
+        assertFalse(ActionScreenLayout.opensCenterDialog(null));
     }
 
     @Test
@@ -103,25 +77,8 @@ public final class ActionScreenLayoutTest {
     }
 
     @Test
-    public void footerControlsFitAndRemainIndependent() {
-        Rectangle panel = new Rectangle(10f, 20f, 360f, 64f);
-        Rectangle[] buttons = new Rectangle[ActionFooterLayout.BUTTON_COUNT];
-        for (int i = 0; i < buttons.length; i++) {
-            buttons[i] = ActionFooterLayout.setButtonBounds(panel, i, new Rectangle());
-            assertTrue(panel.contains(buttons[i]));
-            for (int previous = 0; previous < i; previous++) {
-                assertFalse(buttons[i].overlaps(buttons[previous]));
-            }
-        }
-        Rectangle map = new Rectangle(10f, 90f, 380f, 280f);
-        Rectangle mapButton = ActionFooterLayout.setMapButtonBounds(map, new Rectangle());
-        assertTrue(map.contains(mapButton));
-        assertEquals(map.x + map.width - 2f, mapButton.x + mapButton.width, 0f);
-        assertEquals(map.y + map.height - 2f, mapButton.y + mapButton.height, 0f);
-    }
-
-    @Test
-    public void actionMapButtonReservesTheDialogHeaderOnCompactLayouts() {
+    public void centerViewButtonClearsTheDetailsArtworkAndConsoleOnCompactLayouts() {
+        Rectangle console = new Rectangle(10f, 21f, 255f, 64f);
         for (float frameWidth : new float[]{380f, 470f}) {
             Rectangle frame = new Rectangle(10f, 90f, frameWidth, 273f);
             float mapWidth = Math.min(frameWidth - 12f, 261f * 523f / 318f);
@@ -129,26 +86,29 @@ public final class ActionScreenLayoutTest {
             Rectangle map = new Rectangle(frame.x + (frameWidth - mapWidth) / 2f,
                     frame.y + (frame.height - mapHeight) / 2f, mapWidth, mapHeight);
             Rectangle modal = ProductionScreenLayout.setModalBounds(frame, new Rectangle());
-            Rectangle original = ActionFooterLayout.setMapButtonBounds(map, new Rectangle());
+            Rectangle original = new Rectangle(map.x + map.width - 52f,
+                    map.y + map.height - 24f, 50f, 22f);
 
             assertTrue("The previous placement covers the right side of the dialog", original.overlaps(modal));
-            Rectangle button = ActionFooterLayout.setActionMapButtonBounds(map, frame, modal, new Rectangle());
+            Rectangle button = ActionScreenLayout.setCenterViewButtonBounds(map, frame, modal, new Rectangle());
             assertTrue(frame.contains(button));
             assertFalse(button.overlaps(modal));
-            assertTrue("The full MAP label has room", button.width >= 37f);
+            assertFalse(button.overlaps(console));
+            assertTrue("The button retains space for the DETAILS caption", button.width >= 37f);
             assertEquals(original.height, button.height, 0f);
             assertEquals(original.y, button.y, 0f);
         }
     }
 
     @Test
-    public void actionMapButtonKeepsTheOriginalAnchorWhenThereIsRoom() {
+    public void centerViewButtonKeepsTheOriginalMapAnchorWhenThereIsRoom() {
         Rectangle frame = new Rectangle(10f, 90f, 600f, 273f);
         Rectangle map = new Rectangle(30f, 96f, 560f, 261f);
         Rectangle modal = ProductionScreenLayout.setModalBounds(frame, new Rectangle());
-        Rectangle original = ActionFooterLayout.setMapButtonBounds(map, new Rectangle());
+        Rectangle original = new Rectangle(map.x + map.width - 52f,
+                map.y + map.height - 24f, 50f, 22f);
 
-        assertEquals(original, ActionFooterLayout.setActionMapButtonBounds(map, frame, modal, new Rectangle()));
+        assertEquals(original, ActionScreenLayout.setCenterViewButtonBounds(map, frame, modal, new Rectangle()));
     }
 
     @Test
