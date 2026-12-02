@@ -538,6 +538,10 @@
       "acceptedTurnWaitsForFullFlashAtlasBeforePresentationClock"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceBattleCleanupInstrumentedTest",
+      "coldBattleFixtureTimeoutLeavesTheTitleRenderable"
+    ],
+    [
       "com.example.worlddomination.game.rendering.SourcePropagandaCityInstrumentedTest",
       "repeatedPropagandaReplacesPendingDustAtTheSourceReveal"
     ],
