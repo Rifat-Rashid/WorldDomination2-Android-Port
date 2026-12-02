@@ -168,6 +168,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final float BASE_HEIGHT = 414f;
     private static final float FIXED_STEP = 1f / 24f;
     private static final float TAP_SLOP = 9f;
+    // The source handset's presentation controls use these logical-point thresholds.
+    private static final float PLAYBACK_PANEL_DRAG_SLOP = 8f;
+    private static final float PLAYBACK_MUTE_TAP_SLOP = 10f;
+    private static final float PLAYBACK_PANEL_WHEEL_STEP = 48f;
     private static final float NAV_ROW_HEIGHT = 40f;
     private static final float NAV_ROW_GAP = 4f;
     private static final float EQUIPMENT_ROW_HEIGHT = 36f;
@@ -186,6 +190,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final int GESTURE_PRODUCTION = 3;
     private static final int GESTURE_MESSAGE = 4;
     private static final int GESTURE_PORTRAIT = 5;
+    private static final int GESTURE_PLAYBACK_MUTE = 6;
 
     private static final GameState.Action[] ACTIONS = GameState.Action.navigationValues();
     private static final String[] EQUIPMENT_ROWS = {
@@ -531,7 +536,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private int defenseWeaponIndex;
     private int setupLeaderListStart;
     private boolean dragging;
-    private boolean ignorePlaybackTouchUntilUp;
+    private boolean playbackPresentationGesture;
     private String cachedLatestMessage = "";
     private String cachedMessageText = "";
     private boolean modalOpen;
@@ -4872,6 +4877,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return area == GESTURE_NAV || area == GESTURE_EQUIPMENT;
     }
 
+    private int playbackGestureArea(float x, float y) {
+        if (!turnPlaybackSequence.isBlockingInput() || settingsMenu.isOpen()) return GESTURE_NONE;
+        if (muteButton.contains(x, y)) return GESTURE_PLAYBACK_MUTE;
+        if (navViewport.contains(x, y)) return GESTURE_NAV;
+        if (equipmentViewport.contains(x, y)) return GESTURE_EQUIPMENT;
+        return GESTURE_NONE;
+    }
+
     private Rectangle panelRowAt(int area, float x, float y) {
         boolean navigation = area == GESTURE_NAV;
         Rectangle[] rows = navigation ? navRows : equipmentRows;
@@ -6292,6 +6305,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return false;
         }
         pressedPanelRow = null;
+        playbackPresentationGesture = false;
         if (splashState.isVisible()) {
             unproject(screenX, screenY);
             splashPointerDown = true;
@@ -6301,27 +6315,26 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     : titleMenu.hit(pointer.x, pointer.y, titlePickingSlots, titleSlotLoadable);
             return true;
         }
-        if (isTurnInputBlocked() && !isOpponentPlanning()) {
-            ignorePlaybackTouchUntilUp = true;
-            gestureArea = GESTURE_NONE;
-            dragging = false;
-            return true;
-        }
         unproject(screenX, screenY);
-        if (game == null) updateSetupLeaderName(pointer.x, pointer.y);
-        updatePopulationRollover(pointer.x, pointer.y);
+        playbackPresentationGesture = isTurnInputBlocked() && !isOpponentPlanning();
+        if (!playbackPresentationGesture) {
+            if (game == null) updateSetupLeaderName(pointer.x, pointer.y);
+            updatePopulationRollover(pointer.x, pointer.y);
+        }
         pointerStartX = pointer.x;
         pointerStartY = pointer.y;
         lastPointerY = pointer.y;
         lastPointerNanos = System.nanoTime();
         gestureVelocityY = 0f;
         dragging = false;
-        gestureArea = pointArea(pointer.x, pointer.y);
+        gestureArea = playbackPresentationGesture
+                ? playbackGestureArea(pointer.x, pointer.y) : pointArea(pointer.x, pointer.y);
+        if (gestureArea == GESTURE_NAV) navigationScroll.beginGesture();
+        else if (gestureArea == GESTURE_EQUIPMENT) equipmentScroll.beginGesture();
+        if (playbackPresentationGesture) return true;
         boolean relationshipChanged = gestureArea == GESTURE_PORTRAIT
                 ? pointAtRivalRelationship(pointer.x, pointer.y) : rivalRelationship.leave();
         if (relationshipChanged) Gdx.graphics.requestRendering();
-        if (gestureArea == GESTURE_NAV) navigationScroll.beginGesture();
-        else if (gestureArea == GESTURE_EQUIPMENT) equipmentScroll.beginGesture();
         if (game != null && isPanelGesture(gestureArea)) {
             Rectangle row = panelRowAt(gestureArea, pointer.x, pointer.y);
             Rectangle clip = gestureArea == GESTURE_NAV ? navViewport : equipmentViewport;
@@ -6365,13 +6378,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (splashState.isVisible()) {
             return true;
         }
-        if (ignorePlaybackTouchUntilUp) {
-            ignorePlaybackTouchUntilUp = false;
-            gestureArea = GESTURE_NONE;
-            dragging = false;
-            return true;
-        }
-        if (isTurnInputBlocked() && !isOpponentPlanning()) {
+        // A touch started during playback cannot become a turn action on handoff.
+        boolean presentationOnly = playbackPresentationGesture;
+        playbackPresentationGesture = false;
+        if (!presentationOnly && isTurnInputBlocked() && !isOpponentPlanning()) {
             gestureArea = GESTURE_NONE;
             dragging = false;
             return true;
@@ -6379,7 +6389,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         unproject(screenX, screenY);
         if (game == null) updateSetupLeaderName(pointer.x, pointer.y);
         float distance = (float) Math.hypot(pointer.x - pointerStartX, pointer.y - pointerStartY);
-        if (gestureArea == GESTURE_PRODUCTION) {
+        if (presentationOnly && gestureArea == GESTURE_PLAYBACK_MUTE) {
+            if (distance <= PLAYBACK_MUTE_TAP_SLOP && muteButton.contains(pointer.x, pointer.y)) {
+                audio.toggleOutputMuted();
+            }
+        } else if (gestureArea == GESTURE_PRODUCTION) {
             finishProductionSliderGesture();
         } else if (gestureArea == GESTURE_MESSAGE) {
             // The source uses separate up/down hit targets; on Android the panel swipes instead.
@@ -6391,7 +6405,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             } else if (gestureArea == GESTURE_EQUIPMENT) {
                 equipmentScroll.endGesture(gestureVelocityY);
             }
-        } else if (!dragging && distance < TAP_SLOP
+        } else if (!presentationOnly && !dragging && distance < TAP_SLOP
                 && canActivateTap(pressedRow, pointer.x, pointer.y)) {
             activateAt(pointer.x, pointer.y);
         }
@@ -6411,7 +6425,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return true;
         }
         if (pointerIndex == 0) {
-            ignorePlaybackTouchUntilUp = false;
+            playbackPresentationGesture = false;
             gestureArea = GESTURE_NONE;
             pressedPanelRow = null;
             productionGestureSlider = -1;
@@ -6436,7 +6450,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             return true;
         }
-        if (ignorePlaybackTouchUntilUp || isTurnInputBlocked()) {
+        if (playbackPresentationGesture
+                ? !isPanelGesture(gestureArea) : isTurnInputBlocked()) {
             return true;
         }
         if (pointerIndex != 0) {
@@ -6488,7 +6503,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             return true;
         }
-        if (!dragging && Math.abs(totalY) > TAP_SLOP && Math.abs(totalY) > Math.abs(totalX)) {
+        float panelDragSlop = playbackPresentationGesture ? PLAYBACK_PANEL_DRAG_SLOP : TAP_SLOP;
+        if (!dragging && Math.abs(totalY) > panelDragSlop
+                && (playbackPresentationGesture || Math.abs(totalY) > Math.abs(totalX))) {
             dragging = true;
         }
         long now = System.nanoTime();
@@ -6509,20 +6526,22 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     @Override
     public boolean scrolled(float amountX, float amountY) {
-        if (settingsMenu.isOpen() || isTurnInputBlocked()) {
+        boolean blocked = isTurnInputBlocked();
+        if (settingsMenu.isOpen() || (blocked && !turnPlaybackSequence.isBlockingInput())) {
             return true;
         }
         unproject(Gdx.input.getX(), Gdx.input.getY());
         if (navViewport.contains(pointer.x, pointer.y)) {
-            navigationScroll.moveBy(amountY * NAV_ROW_HEIGHT);
+            navigationScroll.moveBy(amountY * (blocked ? PLAYBACK_PANEL_WHEEL_STEP : NAV_ROW_HEIGHT));
             Gdx.graphics.requestRendering();
             return true;
         }
         if (equipmentViewport.contains(pointer.x, pointer.y)) {
-            equipmentScroll.moveBy(amountY * EQUIPMENT_ROW_HEIGHT);
+            equipmentScroll.moveBy(amountY * (blocked ? PLAYBACK_PANEL_WHEEL_STEP : EQUIPMENT_ROW_HEIGHT));
             Gdx.graphics.requestRendering();
             return true;
         }
+        if (blocked) return true;
         if (messageViewport.contains(pointer.x, pointer.y) && canScrollMessageHistory()) {
             if (messageHistoryScroll.scrollBy(-Math.round(amountY))) {
                 Gdx.graphics.requestRendering();
@@ -6540,6 +6559,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         splashPointerDown = false;
         titlePressed = TitleMenuLayout.Action.NONE;
         pressedPanelRow = null;
+        if (playbackPresentationGesture) gestureArea = GESTURE_NONE;
         productionGestureSlider = -1;
         populationPopupCity = -1;
         cancelIdleInputFrame();

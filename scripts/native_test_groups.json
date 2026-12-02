@@ -428,6 +428,10 @@
       "equipmentTapRequiresTheStockControlPressedAtTouchDown"
     ],
     [
+      "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
+      "privatePlaybackAllowsMuteAndPanelScrollWhileOrdersStayBlocked"
+    ],
+    [
       "com.example.worlddomination.game.rendering.EconomyWarningsInstrumentedTest",
       "originalWarningsBlockAcceptanceAndRetainSelectionsAfterOk"
     ],
