@@ -20,6 +20,8 @@ public final class SourceActionMenuStateTest {
         assertFalse(menu.chooseCity(game, 1, 0));
         assertTrue(menu.chooseEquipment(game, "soldier1"));
         assertEquals("attack1", menu.getKey()); assertTrue(menu.isMapSelection());
+        assertTrue(menu.isMapSelection(game.getSelectedAction()));
+        assertFalse(menu.isMapSelection(GameState.Action.PREPARED_ATTACK));
         assertTrue(menu.chooseCity(game, 1, 0)); assertEquals("attack2-soldier1", menu.getKey());
         assertTrue(menu.accept(game)); assertEquals(GameState.Action.ATTACK, game.getQueuedAction(0));
     }
@@ -271,12 +273,16 @@ public final class SourceActionMenuStateTest {
         assertFalse(menu.isAcceptVisible());
         assertTrue(menu.chooseEquipment(game, "warhead1"));
         assertTrue(menu.isMapSelection());
+        assertTrue(menu.isCancelVisible());
+        assertFalse(menu.isAcceptVisible());
         assertTrue(menu.chooseCity(game, 1, 0));
         assertTrue(menu.isCancelVisible());
         assertTrue(menu.isAcceptVisible());
         assertTrue(menu.chooseEquipment(game, "warhead1"));
         assertTrue(menu.isMapSelection());
         assertEquals(1, game.getSelectedShipStrikeCount());
+        assertTrue(menu.isCancelVisible());
+        assertTrue(menu.isAcceptVisible());
         assertTrue(menu.chooseCity(game, 1, 1));
         assertEquals(2, game.getSelectedShipStrikeCount());
         assertTrue(menu.isCancelVisible());

@@ -459,7 +459,6 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 assertEquals("Actual slider touch", percent, state.getProductionPercent(words[1]));
             } else if (action == GameState.Action.ATTACK) {
                 equipment(app, words[1]);
-                if ((boolean) value(app, "modalOpen")) tap(app, (Rectangle) value(app, "actionMapButton"));
                 Rectangle map = (Rectangle) value(app, "mapBounds");
                 int player = Integer.parseInt(words[2]), city = Integer.parseInt(words[3]);
                 tap(app, BattlefieldCityLayout.x(map, player, city), BattlefieldCityLayout.y(map, player, city));
