@@ -5005,8 +5005,15 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             if (game.isHumanActionControlBioloaded(action)
                     || game.getQueuedActionCount() >= actionSlots.length) return;
-            boolean actionDetailsVisible = modalOpen && !helpState.isOpen();
-            if (helpState.isOpen()) closeHelp();
+            boolean helpWasOpen = helpState.isOpen();
+            boolean actionDetailsVisible = modalOpen && !helpWasOpen;
+            if (helpWasOpen) {
+                closeHelp();
+                // The source reenters Production from Help as a fresh action.
+                if (action == GameState.Action.PRODUCTION && game.getSelectedAction() == action) {
+                    game.cancelSelection();
+                }
+            }
             if (!action.isPorted()) {
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 game.cancelSelection();
