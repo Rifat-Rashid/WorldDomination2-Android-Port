@@ -412,6 +412,10 @@
       "cityHitsRespectSourceCueTimingAndMute"
     ],
     [
+      "com.example.worlddomination.game.rendering.CitySelectionAudioInstrumentedTest",
+      "idleMapSelectsOnlyOccupiedCitiesAfterPanelScrolling"
+    ],
+    [
       "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
       "panelDragsStayIndependentAndNeverActivateRows"
     ],
