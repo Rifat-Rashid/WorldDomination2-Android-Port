@@ -303,7 +303,7 @@ public final class SourceActionMenusInstrumentedTest {
                     for (GameState.Action action : new GameState.Action[]{
                             GameState.Action.DEFENSE, GameState.Action.MASS_MEDIA}) {
                         begin(app, action);
-                        assertBattlefieldMargins(action.label + " keeps the battlefield visible", mapPixels, app);
+                        assertSelectedBattlefieldIsVisible(action.label, app);
                         byte[][] mapFooter = readFooterButtons(app);
                         assertFalse(action.label + " omits the Details button artwork",
                                 Arrays.equals(originalFooter[0], mapFooter[0]));
@@ -318,7 +318,7 @@ public final class SourceActionMenusInstrumentedTest {
                                 state.getQueuedActionCount());
                         begin(app, action);
                         assertFalse(action.label, field("modalOpen").getBoolean(app));
-                        assertBattlefieldMargins(action.label + " stays on the map", mapPixels, app);
+                        assertSelectedBattlefieldIsVisible(action.label, app);
                     }
                     tap(app, footer[2]);
                     assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(0));
@@ -1373,8 +1373,23 @@ public final class SourceActionMenusInstrumentedTest {
         assertArrayEquals(message + " (right)", expected[1], pixels[1]);
     }
 
+    private static void assertSelectedBattlefieldIsVisible(String label, WorldDominationGame app) throws Exception {
+        byte[][] actual = readBattlefieldMargins(app);
+        // Target highlights depend on the selected action. Paint the expected map with the same draft.
+        Method drawMap = WorldDominationGame.class.getDeclaredMethod("drawPanelsAndMap", boolean.class);
+        drawMap.setAccessible(true);
+        drawMap.invoke(app, true);
+        byte[][] expected = sampleBattlefieldMargins(app);
+        assertArrayEquals(label + " left island", expected[0], actual[0]);
+        assertArrayEquals(label + " right island", expected[1], actual[1]);
+    }
+
     private static byte[][] readBattlefieldMargins(WorldDominationGame app) throws Exception {
         render(app);
+        return sampleBattlefieldMargins(app);
+    }
+
+    private static byte[][] sampleBattlefieldMargins(WorldDominationGame app) throws Exception {
         Rectangle map = (Rectangle) field("mapBounds").get(app);
         Viewport viewport = (Viewport) field("viewport").get(app);
         // Read inside the battlefield but outside the authored drawer on either side.
