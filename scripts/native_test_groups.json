@@ -80,6 +80,7 @@
     "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceSiloRocketClockInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceNaturalRocketInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceSiloRocketRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourcePreparedAirfieldLocationInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
@@ -181,6 +182,7 @@
         "com.example.worlddomination.game.ui.EnemyPortraitDiplomacyInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceRivalCeasefireInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceSiloRocketClockInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceNaturalRocketInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourcePreparedAirfieldLocationInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseClockInstrumentedTest",
@@ -904,6 +906,10 @@
     [
       "com.example.worlddomination.game.rendering.SourceSiloRocketClockInstrumentedTest",
       "lateInterceptedStrikeMatches646HostTicks"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceNaturalRocketInstrumentedTest",
+      "researchedRocketFourLaunchesThroughLiveCityAndHandsOff"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceSiloRocketRenderingInstrumentedTest",

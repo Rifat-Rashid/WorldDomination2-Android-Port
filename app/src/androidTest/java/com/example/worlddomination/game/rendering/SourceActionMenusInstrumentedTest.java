@@ -350,17 +350,19 @@ public final class SourceActionMenusInstrumentedTest {
             stock(state, "soldier1", 1);
             begin(app, GameState.Action.ATTACK);
             equipment(app, "soldier1");
+            assertAutomaticCityTargeting(app, "attack1");
+            byte[][] targetingPixels = readBattlefieldMargins(app);
+            cityTap(app, 0, 0);
+            assertEquals("attack1", menu(app).getKey());
+            assertFalse(state.hasSelectedActionCityTarget());
+            cityTap(app, 1, 0);
             assertTrue(field("modalOpen").getBoolean(app));
-            sourceTap(app, 55, 258);
-            assertEquals(GameState.Action.ATTACK, state.getSelectedAction());
-            assertEquals("attack1", menu(app).getKey());
-            cityTap(app, 1, 0);
-            assertEquals("attack1", menu(app).getKey());
-            assertSelectionDrawerGlass(app);
-            showMap(app);
-            cityTap(app, 1, 0);
-            assertFalse(field("modalOpen").getBoolean(app));
             assertEquals("attack2-soldier1", menu(app).getKey());
+            assertFalse("The authored confirmation replaces the live map",
+                    Arrays.deepEquals(targetingPixels, readBattlefieldMargins(app)));
+            cityTap(app, 2, 0);
+            assertEquals(1, state.getSelectedTargetPlayer());
+            showMap(app);
             begin(app, GameState.Action.ATTACK);
             assertTrue(field("modalOpen").getBoolean(app));
             assertEquals(1, state.getSelectedTargetPlayer());
@@ -421,9 +423,9 @@ public final class SourceActionMenusInstrumentedTest {
         int target = trace.getInt("target");
         int firstCity = trace.get("cities").getInt(0);
         equipment(app, stockName);
-        showMap(app);
+        assertAutomaticCityTargeting(app, prepared ? "preAttack4" : "attack1");
         cityTap(app, target, firstCity);
-        showDetails(app);
+        assertTrue(field("modalOpen").getBoolean(app));
         sourceTap(app, 307, 258);
         assertStockTrace(app, state, trace.get("first"), stockName, null, action);
         assertEquals(target, state.getQueuedTargetPlayer(0));
@@ -438,9 +440,9 @@ public final class SourceActionMenusInstrumentedTest {
         if (prepared) assertEquals("rocket1", state.getPreparedCarrierName(0));
 
         int newCity = trace.get("cities").getInt(1);
-        showMap(app);
+        assertAutomaticCityTargeting(app, prepared ? "preAttack4" : "attack1");
         cityTap(app, target, newCity);
-        showDetails(app);
+        assertTrue(field("modalOpen").getBoolean(app));
         sourceTap(app, 307, 258);
         assertStockTrace(app, state, trace.get("replaced"), stockName, null, action);
         assertEquals(target, state.getQueuedTargetPlayer(0));
@@ -541,13 +543,18 @@ public final class SourceActionMenusInstrumentedTest {
 
                     state = fresh(app); stock(state, "soldier1", 1); begin(app, GameState.Action.ATTACK);
                     assertEquals("attackSelect", menu(app).getKey()); equipment(app, "soldier1");
-                    assertEquals("attack1", menu(app).getKey()); showMap(app); cityTap(app, 1, 0);
+                    assertAutomaticCityTargeting(app, "attack1");
+                    capture(app, "source-direct-attack-targeting.png");
+                    cityTap(app, 1, 0);
                     assertEquals("attack2-soldier1", menu(app).getKey());
-                    showDetails(app);
+                    assertTrue(field("modalOpen").getBoolean(app));
                     capture(app, "source-direct-attack.png"); accept(app, state, GameState.Action.ATTACK);
 
                     state = fresh(app); begin(app, GameState.Action.ATTACK); equipment(app, "spy1");
-                    showMap(app); cityTap(app, 1, 0); showDetails(app);
+                    assertAutomaticCityTargeting(app, "attack1");
+                    capture(app, "source-spy-targeting.png");
+                    cityTap(app, 1, 0);
+                    assertTrue(field("modalOpen").getBoolean(app));
                     assertSelectionAudio(app, 313, 138, OriginalAudio.Cue.UNIT_SELECT);
                     assertEquals("factory", state.getSelectedSpyBuilding());
                     assertTrue(menu(app).getKey().startsWith("attack-spy-"));
@@ -563,12 +570,20 @@ public final class SourceActionMenusInstrumentedTest {
                     state.confirmTurn();
                     while (state.getPendingHumanDiplomacyProposal() != null) assertTrue(state.respondToDiplomacyProposal(false));
                     begin(app, GameState.Action.PREPARED_ATTACK);
-                    equipment(app, "warhead1"); assertEquals("preAttack4", menu(app).getKey());
-                    showDetails(app);
-                    assertSelectionDrawerGlass(app);
-                    showMap(app);
+                    equipment(app, "warhead1");
+                    assertAutomaticCityTargeting(app, "preAttack4");
+                    app.keyDown(com.badlogic.gdx.Input.Keys.BACK);
+                    assertEquals("preCancel", menu(app).getKey());
+                    assertTrue(field("modalOpen").getBoolean(app));
+                    sourceTap(app, 55, 258);
+                    assertNull(state.getSelectedAction());
+                    assertEquals("rocket1", state.getPreparedCarrierName(0));
+                    begin(app, GameState.Action.PREPARED_ATTACK);
+                    equipment(app, "warhead1");
+                    assertAutomaticCityTargeting(app, "preAttack4");
+                    capture(app, "source-prepared-attack-targeting.png");
                     cityTap(app, 1, 1); assertEquals("preAttack3-warhead", menu(app).getKey());
-                    showDetails(app);
+                    assertTrue(field("modalOpen").getBoolean(app));
                     capture(app, "source-prepared-step-two.png");
                     accept(app, state, GameState.Action.PREPARED_ATTACK);
 
@@ -579,6 +594,8 @@ public final class SourceActionMenusInstrumentedTest {
                     equipment(app, "soldier1"); assertEquals("attackSelect", menu(app).getKey());
                     assertNull(menu(app).getSelectedEquipment());
                     assertEquals("", field("selectedEquipment").get(app));
+                    equipment(app, "soldier1");
+                    assertAutomaticCityTargeting(app, "attack1");
                     app.keyDown(com.badlogic.gdx.Input.Keys.BACK);
                     assertNull(state.getSelectedAction());
 
@@ -599,15 +616,23 @@ public final class SourceActionMenusInstrumentedTest {
                     // Match the source callback diagnostic's injection boundaries;
                     // this exercises UI settlement, not legal stock acquisition.
                     stock(state, "warhead1", 2);
+                    begin(app, GameState.Action.PREPARED_ATTACK);
+                    showMap(app);
+                    equipment(app, "warhead1");
+                    assertAutomaticCityTargeting(app, "preAttack4-ship");
+                    assertPaintedShipControls(app, state, false);
+                    sourceTap(app, 55, 258);
+                    assertNull(state.getSelectedAction());
+                    assertEquals("ship", state.getPreparedCarrierName(0));
+                    assertEquals(2, state.getAvailableWeaponStock(0, "warhead1"));
                     begin(app, GameState.Action.PREPARED_ATTACK); equipment(app, "warhead1");
-                    assertEquals("preAttack4-ship", menu(app).getKey());
-                    showDetails(app);
-                    assertSelectionDrawerGlass(app);
-                    tap(app, (Rectangle) field("actionMapButton").get(app));
                     cityTap(app, 1, 0);
                     assertEquals("ship1-1", menu(app).getKey()); assertTrue(menu(app).isAcceptVisible());
-                    showDetails(app);
                     capture(app, "source-ship-one-payload.png");
+                    equipment(app, "warhead1");
+                    assertAutomaticCityTargeting(app, "preAttack4-ship");
+                    assertPaintedShipControls(app, state, true);
+                    capture(app, "source-ship-targeting-with-orders.png");
                     sourceTap(app, 307, 258);
                     assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
                     assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(1));
@@ -641,11 +666,10 @@ public final class SourceActionMenusInstrumentedTest {
 
                     begin(app, GameState.Action.PREPARED_ATTACK);
                     stock(state, "warhead2", 1);
-                    equipment(app, "warhead2"); showMap(app); cityTap(app, 2, 0);
+                    equipment(app, "warhead2"); cityTap(app, 2, 0);
                     assertEquals("ship1-1", menu(app).getKey());
                     assertTrue(menu(app).isAcceptVisible());
                     assertEquals(2, state.getSelectedShipTargetPlayerId());
-                    showDetails(app);
                     sourceTap(app, 307, 258);
                     assertEquals(2, state.getQueuedActionCount());
                     assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
@@ -991,10 +1015,14 @@ public final class SourceActionMenusInstrumentedTest {
             OriginalAudio.Cue cue = OriginalAudio.Cue.STOCK_SELECT;
             Sound original = sounds.put(cue, recorder);
             try {
-                showMap(app);
                 for (int city = 0; city < 3; city++) {
                     equipment(app, "warhead1");
-                    assertEquals("preAttack4-ship", menu(app).getKey());
+                    assertAutomaticCityTargeting(app, "preAttack4-ship");
+                    if (city > 0) {
+                        cityTap(app, 2, city);
+                        assertEquals("The previous strikes keep their target nation",
+                                city, state.getSelectedShipStrikeCount());
+                    }
                     cityTap(app, 1, city);
                     assertEquals(city + 1, state.getSelectedShipStrikeCount());
                 }
@@ -1006,7 +1034,7 @@ public final class SourceActionMenusInstrumentedTest {
                 assertNull(menu(app).getSelectedEquipment());
                 cityTap(app, 1, 3);
                 assertEquals("ship2", menu(app).getKey());
-                showDetails(app);
+                assertTrue(field("modalOpen").getBoolean(app));
                 sourceTap(app, 307, 258);
                 assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(0));
                 assertEquals(3, state.getQueuedShipStrikeCount(0));
@@ -1079,7 +1107,7 @@ public final class SourceActionMenusInstrumentedTest {
                 assertFalse(state.hasSelectedActionCityTarget());
                 showDetails(app);
                 sourceControlTap(app, "spy_error", "error_window/btnOK");
-                assertEquals("attack1", menu(app).getKey());
+                assertAutomaticCityTargeting(app, "attack1");
                 assertEquals("spy1", menu(app).getSelectedEquipment());
                 assertTrue(played.isEmpty());
 
@@ -1357,12 +1385,25 @@ public final class SourceActionMenusInstrumentedTest {
     private static void assertSelectedBattlefieldIsVisible(String label, WorldDominationGame app) throws Exception {
         byte[][] actual = readBattlefieldMargins(app);
         // Target highlights depend on the selected action. Paint the expected map with the same draft.
-        Method drawMap = WorldDominationGame.class.getDeclaredMethod("drawPanelsAndMap", boolean.class);
-        drawMap.setAccessible(true);
-        drawMap.invoke(app, true);
+        drawCenterBackdrop(app, true);
         byte[][] expected = sampleBattlefieldMargins(app);
         assertArrayEquals(label + " left island", expected[0], actual[0]);
         assertArrayEquals(label + " right island", expected[1], actual[1]);
+    }
+
+    private static void assertAutomaticCityTargeting(WorldDominationGame app, String frame) throws Exception {
+        assertEquals(frame, menu(app).getKey());
+        assertTrue(menu(app).isMapSelection());
+        Method caption = WorldDominationGame.class.getDeclaredMethod("centerViewButtonText");
+        caption.setAccessible(true);
+        assertNull("The target frame already exposes the battlefield", caption.invoke(app));
+        assertSelectedBattlefieldIsVisible(frame, app);
+    }
+
+    private static void drawCenterBackdrop(WorldDominationGame app, boolean mapVisible) throws Exception {
+        Method drawMap = WorldDominationGame.class.getDeclaredMethod("drawPanelsAndMap", boolean.class);
+        drawMap.setAccessible(true);
+        drawMap.invoke(app, mapVisible);
     }
 
     private static byte[][] readBattlefieldMargins(WorldDominationGame app) throws Exception {
@@ -1382,37 +1423,39 @@ public final class SourceActionMenusInstrumentedTest {
         };
     }
 
-    private static void assertSelectionDrawerGlass(WorldDominationGame app) throws Exception {
+    private static void assertPaintedShipControls(WorldDominationGame app, GameState state,
+                                                 boolean hasCompletedStrike) throws Exception {
         render(app);
-        String frame = menu(app).getKey();
         Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
+        Rectangle map = (Rectangle) field("mapBounds").get(app);
+        float cityX = BattlefieldCityLayout.x(map, 0, 1);
+        float cityY = BattlefieldCityLayout.y(map, 0, 1);
+        assertTrue("The sampled city is inside the transparent center frame", fit.contains(cityX, cityY));
+        BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+        assertEquals("The sample anchor hits the rendered city", 1, cities.hitTest(cityX, cityY, map, state));
         Viewport viewport = (Viewport) field("viewport").get(app);
-        double rim = drawerBrightness(viewport, fit, 4, 8);
-        double interior = drawerBrightness(viewport, fit, 43, 58);
-
-        // The source phone crop gains 57.7 RGB levels across the rim and zero
-        // in the body when the authored HUD layers are rendered over these frames.
-        Method drawBackdrop = WorldDominationGame.class.getDeclaredMethod("drawPanelsAndMap", boolean.class);
-        drawBackdrop.setAccessible(true);
-        drawBackdrop.invoke(app, false);
-        double rimIncrease = rim - drawerBrightness(viewport, fit, 4, 8);
-        assertTrue(frame + " should have a bright glass rim: " + rimIncrease, rimIncrease >= 25);
-        assertEquals(frame + " should have a clear body", interior, drawerBrightness(viewport, fit, 43, 58), 2);
+        Vector2 city = viewport.project(new Vector2(cityX, cityY));
+        int left = Math.round(city.x) - 4, bottom = Math.round(city.y) - 4;
+        byte[] actualCity = ScreenUtils.getFrameBufferPixels(left, bottom, 8, 8, false);
+        int[] actualCancel = sampleShipControl(app, fit, 55f);
+        int[] actualAccept = sampleShipControl(app, fit, 307f);
+        drawCenterBackdrop(app, true);
+        assertArrayEquals("The city stays visible through the center artwork",
+                ScreenUtils.getFrameBufferPixels(left, bottom, 8, 8, false), actualCity);
+        assertFalse("Cancel is actually painted over the live map",
+                Arrays.equals(sampleShipControl(app, fit, 55f), actualCancel));
+        assertEquals("The Accept position paints a button only after a completed strike",
+                hasCompletedStrike, !Arrays.equals(sampleShipControl(app, fit, 307f), actualAccept));
+        drawCenterBackdrop(app, false);
+        assertFalse("The same sample rejects the empty center backdrop",
+                Arrays.equals(ScreenUtils.getFrameBufferPixels(left, bottom, 8, 8, false), actualCity));
         render(app);
     }
 
-    private static double drawerBrightness(Viewport viewport, Rectangle fit, int top, int bottom) {
-        float scale = fit.width / 365f;
-        Vector2 lower = viewport.project(new Vector2(fit.x + 95 * scale, fit.y + fit.height - bottom * scale));
-        Vector2 upper = viewport.project(new Vector2(fit.x + 250 * scale, fit.y + fit.height - top * scale));
-        int x = Math.round(lower.x), y = Math.round(lower.y);
-        byte[] rgba = ScreenUtils.getFrameBufferPixels(x, y,
-                Math.round(upper.x) - x, Math.round(upper.y) - y, false);
-        long sum = 0;
-        for (int i = 0; i < rgba.length; i += 4) {
-            sum += (rgba[i] & 255) + (rgba[i + 1] & 255) + (rgba[i + 2] & 255);
-        }
-        return sum / (3d * (rgba.length / 4));
+    private static int[] sampleShipControl(WorldDominationGame app, Rectangle fit, float centerX)
+            throws Exception {
+        return new int[]{sourcePixel(app, fit, centerX - 12f, 253f),
+                sourcePixel(app, fit, centerX, 258f), sourcePixel(app, fit, centerX + 12f, 262f)};
     }
 
     private static void capture(WorldDominationGame app, String name) throws Exception {

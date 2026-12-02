@@ -459,7 +459,6 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 assertEquals("Actual slider touch", percent, state.getProductionPercent(words[1]));
             } else if (action == GameState.Action.ATTACK) {
                 equipment(app, words[1]);
-                if ((boolean) value(app, "modalOpen")) tap(app, (Rectangle) value(app, "actionMapButton"));
                 Rectangle map = (Rectangle) value(app, "mapBounds");
                 int player = Integer.parseInt(words[2]), city = Integer.parseInt(words[3]);
                 tap(app, BattlefieldCityLayout.x(map, player, city), BattlefieldCityLayout.y(map, player, city));
@@ -479,7 +478,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
         }
     }
 
-    private static void begin(WorldDominationGame app, GameState.Action action) throws Exception {
+    static void begin(WorldDominationGame app, GameState.Action action) throws Exception {
         ScrollPaneState scroll = (ScrollPaneState) value(app, "navigationScroll");
         scroll.moveBy(-scroll.getOffset()); render(app);
         Rectangle viewport = (Rectangle) value(app, "navViewport");
@@ -489,7 +488,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
         assertEquals(action, ((GameState) value(app, "game")).getSelectedAction());
     }
 
-    private static void equipment(WorldDominationGame app, String name) throws Exception {
+    static void equipment(WorldDominationGame app, String name) throws Exception {
         String[] names = (String[]) value(app, "EQUIPMENT_WEAPON_NAMES");
         int index = -1;
         for (int i = 0; i < names.length; i++) if (name.equals(names[i])) index = i;
@@ -504,14 +503,14 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
         tap(app, row); render(app);
     }
 
-    private static void sourceTap(WorldDominationGame app, float x, float y) throws Exception {
+    static void sourceTap(WorldDominationGame app, float x, float y) throws Exception {
         Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) value(app, "modal"), new Rectangle());
         tap(app, fit.x + x * fit.width / 365f, fit.y + fit.height - y * fit.height / 275f);
     }
     private static void tap(WorldDominationGame app, Rectangle rectangle) throws Exception {
         tap(app, rectangle.x + rectangle.width / 2, rectangle.y + rectangle.height / 2);
     }
-    private static void tap(WorldDominationGame app, float x, float y) throws Exception {
+    static void tap(WorldDominationGame app, float x, float y) throws Exception {
         Vector2 screen = ((Viewport) value(app, "viewport")).project(new Vector2(x, y));
         int sx = Math.round(screen.x), sy = Gdx.graphics.getHeight() - Math.round(screen.y);
         app.touchDown(sx, sy, 0, 0); app.touchUp(sx, sy, 0, 0);

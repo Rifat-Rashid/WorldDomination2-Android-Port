@@ -1,0 +1,16 @@
+{
+  "seed": 2609,
+  "difficulty": 0,
+  "color": 1,
+  "building": 3,
+  "opponents": [18, 13, 7],
+  "launch": {"carrier": "rocket4", "payload": "warhead2", "player": 1, "city": 2, "casualties": 28},
+  "checkpoints": [
+    {"money": 80, "rocketStock": 0, "payloadStock": 0, "prepared": null, "targetPopulation": 87, "rng": 0.9088563976848792},
+    {"money": 121, "rocketStock": 0, "payloadStock": 0, "prepared": null, "targetPopulation": 87, "rng": 0.9847260237036382},
+    {"money": 157, "rocketStock": 0, "payloadStock": 0, "prepared": null, "targetPopulation": 87, "rng": 0.35628617279497243},
+    {"money": 63, "rocketStock": 2, "payloadStock": 3, "prepared": null, "targetPopulation": 87, "rng": 0.5956262030568378},
+    {"money": 119, "rocketStock": 1, "payloadStock": 3, "prepared": "rocket4", "targetPopulation": 87, "rng": 0.8963360317978942},
+    {"money": 175, "rocketStock": 1, "payloadStock": 2, "prepared": null, "targetPopulation": 59, "rng": 0.47198605783152114}
+  ]
+}

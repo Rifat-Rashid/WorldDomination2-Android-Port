@@ -880,8 +880,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             boolean showProposal = showCenterControls && pendingDiplomacy && !pendingDiplomacyMapOpen;
             boolean showHelp = showCenterControls && !pendingDiplomacy && helpState.isVisible();
             boolean showActionDetails = showCenterControls && !pendingDiplomacy
-                    && !helpState.isOpen() && modalOpen;
-            drawPanelsAndMap(!showHelp && !showProposal && !showActionDetails);
+                    && !helpState.isOpen() && showsActionCenterArtwork();
+            drawPanelsAndMap(!showHelp && !showProposal
+                    && (!showActionDetails || isSelectingActionCity()));
             drawTextAndControls();
             if (showHelp) {
                 drawHelpScreen();
@@ -3339,7 +3340,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return helpState.isVisible() ? "MAP" : "DETAILS";
         }
         GameState.Action action = game.getSelectedAction();
-        if (!ActionScreenLayout.opensCenterDialog(action) || isSelectingPropagandaCity()) return null;
+        if (!ActionScreenLayout.opensCenterDialog(action) || isSelectingActionCity()) return null;
         if (!modalOpen) return "DETAILS";
         if (sourceActionMenu.isEconomyWarning(game)
                 || SourceActionMenuState.supports(action) && (sourceActionMenu.isCancelling()
@@ -3349,10 +3350,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return "MAP";
     }
 
-    private boolean isSelectingPropagandaCity() {
-        // The original propaganda1 frame is transparent. Its controls are the live cities.
-        return game.getSelectedAction() == GameState.Action.PROPAGANDA
-                && "propaganda1".equals(sourceActionMenu.getKey());
+    private boolean isSelectingActionCity() {
+        return sourceActionMenu.isMapSelection(game.getSelectedAction());
+    }
+
+    private boolean showsActionCenterArtwork() {
+        // The source ship target frame still draws its controls over the battlefield.
+        return isSelectingActionCity() ? sourceActionMenu.isCancelVisible() : modalOpen;
     }
 
     private void drawCenterViewButton(String text) {
@@ -5039,7 +5043,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     selectedEquipment = "";
                     modalOpen = false;
                 } else {
-                    modalOpen = !isSelectingPropagandaCity();
+                    modalOpen = !isSelectingActionCity();
                 }
             } else {
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
@@ -5058,7 +5062,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                             sourceActionMenu.getKey());
                 }
                 modalOpen = ActionScreenLayout.opensCenterDialog(game.getSelectedAction())
-                        && !isSelectingPropagandaCity();
+                        && !isSelectingActionCity();
             }
             return;
         }
@@ -5112,8 +5116,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     modalOpen = ActionScreenLayout.opensCenterDialog(automatic);
                     audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 }
+                boolean wasSelectingCity = isSelectingActionCity();
                 boolean chosen = sourceActionMenu.chooseEquipment(game, weapon);
                 if (SourceActionMenuState.supports(game.getSelectedAction())) {
+                    if (wasSelectingCity && !isSelectingActionCity()) modalOpen = true;
                     sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                             sourceActionMenu.getKey());
                     if (chosen) {
@@ -5481,12 +5487,17 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 && game.getHuman().alive && !isTurnInputBlocked()
                 && !settingsMenu.isOpen() && showExitPromptSeconds <= 0f
                 && !hasPendingHumanDiplomacy()
-                && (helpState.isOpen() ? !helpState.isVisible() : !modalOpen);
+                && (helpState.isOpen() ? !helpState.isVisible() : !modalOpen || isSelectingActionCity());
     }
 
     private int populationPopupCityAt(float x, float y) {
         if (!canInspectCityPopulation()) return -1;
         if (actionMapButton.contains(x, y) && centerViewButtonText() != null) return -1;
+        if (!helpState.isOpen() && isSelectingActionCity() && showsActionCenterArtwork()
+                && modal.contains(x, y)
+                && sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu) != null) {
+            return -1;
+        }
         int address = cityRenderer.hitTest(x, y, mapBounds, game);
         if (address < 0 || address >= BattlefieldCityLayout.CITIES_PER_PLAYER) return -1;
         CityState city = game.getHuman().getCity(address);
@@ -5502,7 +5513,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void activateSourceActionMenu(float x, float y, boolean pending) {
-        String control = (pending ? !pendingDiplomacyMapOpen : modalOpen)
+        String control = (pending ? !pendingDiplomacyMapOpen : showsActionCenterArtwork())
                 ? sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu) : null;
         if (control != null) {
             if (control.endsWith("btnOK")) {
@@ -5530,7 +5541,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             return;
         }
-        if (!pending && !modalOpen && sourceActionMenu.isMapSelection() && mapBounds.contains(x, y)) {
+        if (!pending && isSelectingActionCity() && mapBounds.contains(x, y)) {
             int address = cityRenderer == null ? -1
                     : cityRenderer.hitTest(x, y, mapBounds, game);
             if (address >= 0) {
@@ -5539,7 +5550,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 boolean chosen = sourceActionMenu.chooseCity(game, owner,
                         address % BattlefieldCityLayout.CITIES_PER_PLAYER);
                 if (chosen) {
-                    if (game.getSelectedAction() == GameState.Action.PROPAGANDA) modalOpen = true;
+                    modalOpen = true;
                     sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                             sourceActionMenu.getKey());
                     String selected = sourceActionMenu.getSelectedEquipment();
