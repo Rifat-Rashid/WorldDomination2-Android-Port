@@ -10,6 +10,8 @@ import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
@@ -19,7 +21,9 @@ import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
+import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.MessageHistoryScrollState;
+import com.example.worlddomination.game.ui.ResourceMenuText;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
 import com.example.worlddomination.game.ui.TurnActionDisplay;
@@ -27,8 +31,10 @@ import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -37,6 +43,147 @@ import static org.junit.Assert.*;
 /** Source infoLine prompts through real Android navigation, stock, map and Cancel touches. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceActionInstructionsInstrumentedTest {
+    @Test public void negativeBudgetResourcesAndMediaSettleFromTheLegalCheckpoint() throws Exception {
+        JsonValue campaign = hardSeedZeroCampaign();
+        JsonValue turns = campaign.get("turns");
+        GameState game = replayFreeActionsToTurn17(campaign);
+        JsonValue nextTurn = turns.get(17);
+
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            JsonValue response = nextTurn.get("offersHandled").get(0);
+            assertEquals("insufficient-accept-then-reject", response.getString("response"));
+            assertPendingOffer(game, response);
+            render(app);
+            tap(app, (Rectangle) field("actionMapButton").get(app));
+            sourceTap(app, 307f, 258f);
+            assertTrue(menu(app).hasPendingError());
+            SourceActionMenusInstrumentedTest.sourceControlTap(app, "diplomacy_error", "error_window/btnOK");
+            assertFalse(menu(app).hasPendingError());
+            sourceTap(app, 55f, 258f);
+            assertNull(game.getPendingHumanDiplomacyProposal());
+
+            JsonValue checkpoint = turns.get(16).get("state");
+            assertSourceCheckpoint(game, checkpoint);
+            assertEquals(-140, game.getTurnMoneyMillions());
+            render(app);
+            String priorReport = (String) field("cachedMessageText").get(app);
+            assertTrue(priorReport, priorReport.contains("AN ENEMY SPY STOLE"));
+
+            navigation(app, GameState.Action.RESOURCES);
+            assertEquals(GameState.Action.RESOURCES, game.getSelectedAction());
+            capture(app, "source-negative-budget-resources.png");
+            ResourceMenuText resources = (ResourceMenuText) SourceBattleCleanupInstrumentedTest
+                    .field(ResourceMenuRenderer.class, "text").get(field("resourceMenuRenderer").get(app));
+            // Read-only RealTest callback replay of this exact checkpoint and dialog.
+            assertEquals("Budget: $ 0", resources.getBudget());
+            assertEquals("380.000.000", resources.getPopulation());
+            assertEquals("29.000.000", resources.getIncome());
+            tap(app, (Rectangle) field("modalCancel").get(app));
+            assertNull(game.getSelectedAction());
+            assertEquals(0, game.getQueuedActionCount());
+            assertSourceCheckpoint(game, checkpoint);
+
+            navigation(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            assertEquals(GameState.Action.RESOURCES, game.getQueuedAction(0));
+            assertEquals(1, game.getQueuedActionCount());
+            assertSourceCheckpoint(game, checkpoint);
+
+            navigation(app, GameState.Action.MASS_MEDIA);
+            assertEquals(GameState.Action.MASS_MEDIA, game.getSelectedAction());
+            sourceTap(app, 307f, 258f);
+            assertEquals(GameState.Action.RESOURCES, game.getQueuedAction(0));
+            assertEquals(GameState.Action.MASS_MEDIA, game.getQueuedAction(1));
+            assertEquals(2, game.getQueuedActionCount());
+            assertSourceCheckpoint(game, checkpoint);
+
+            advance(app, 11);
+            ConfirmTurnAnimation confirm = (ConfirmTurnAnimation) field("confirmTurnAnimation").get(app);
+            assertEquals(ConfirmTurnAnimation.OPEN_FRAME, confirm.getFrame());
+            capture(app, "source-negative-budget-queued-free-actions.png");
+            assertEquals(priorReport, field("cachedMessageText").get(app));
+            tap(app, (Rectangle) field("confirmButton").get(app));
+            assertTrue(confirm.isPending());
+            assertEquals(17, game.getTurn());
+            advance(app, 20);
+
+            TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+            for (int tick = 0; tick < 6200 && playback.isBlockingInput(); tick += 24) advance(app, 24);
+            assertFalse("Turn 18 hands off from battle to the report console", playback.isBlockingInput());
+            assertSourceCheckpoint(game, nextTurn.get("state"));
+            assertEquals(0, game.getQueuedActionCount());
+            assertNull(game.getPendingHumanDiplomacyProposal());
+            String sourceReport = "You GAINED $ 29.000.000 from resources";
+            assertEquals(List.of(sourceReport), game.getMessages());
+            capture(app, "source-negative-budget-settled-report.png");
+            assertEquals(sourceReport, field("cachedMessageText").get(app));
+        });
+    }
+
+    private static JsonValue hardSeedZeroCampaign() throws Exception {
+        // Android's asset packager expands the `.gz` fixture from the JVM source set.
+        try (InputStream source = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("source-accepted-campaigns.json")) {
+            JsonValue matrix = new JsonReader().parse(source);
+            assertEquals("source-accepted-campaigns-v1", matrix.getString("schema"));
+            for (JsonValue campaign : matrix.get("campaigns")) {
+                JsonValue setup = campaign.get("setup");
+                if (setup.getLong("seed") == 0 && setup.getInt("difficulty") == 2) return campaign;
+            }
+        }
+        throw new AssertionError("Missing legal source Hard seed-zero campaign");
+    }
+
+    private static GameState replayFreeActionsToTurn17(JsonValue campaign) {
+        JsonValue recordedSetup = campaign.get("setup");
+        GameSetup setup = new GameSetup(recordedSetup.getLong("seed"));
+        setup.setDifficulty(recordedSetup.getInt("difficulty"));
+        for (JsonValue rival : recordedSetup.get("opponents")) assertTrue(setup.toggleOpponent(rival.asInt()));
+        GameState game = new GameState(setup);
+        assertSourceCheckpoint(game, campaign.get("initial"));
+        for (JsonValue turn : campaign.get("turns")) {
+            for (JsonValue response : turn.get("offersHandled")) {
+                assertPendingOffer(game, response);
+                boolean accepted = "accepted".equals(response.getString("response"));
+                assertEquals(accepted, game.respondToDiplomacyProposal(true));
+                if (!accepted) assertTrue(game.respondToDiplomacyProposal(false));
+                game.cancelSelection();
+                assertEquals(response.get("afterFinalResponse").getInt("humanTurnMoney"),
+                        game.getTurnMoneyMillions());
+            }
+            assertNull(game.getPendingHumanDiplomacyProposal());
+            assertEquals("resources", turn.get("humanQueuedActions").getString(0));
+            assertEquals("religion", turn.get("humanQueuedActions").getString(1));
+            queueResources(game);
+            game.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue(game.acceptSelectedAction());
+            game.confirmTurn();
+            assertSourceCheckpoint(game, turn.get("state"));
+            if (game.getTurn() == 17) return game;
+        }
+        throw new AssertionError("Source campaign did not reach the negative-budget checkpoint");
+    }
+
+    private static void assertPendingOffer(GameState game, JsonValue response) {
+        GameState.DiplomacyProposal offer = game.getPendingHumanDiplomacyProposal();
+        assertNotNull(offer);
+        assertEquals(response.get("proposal").getInt("_leader"), offer.proposerId);
+        assertEquals(response.get("proposal").getInt("_option"), offer.optionIndex);
+    }
+
+    private static void assertSourceCheckpoint(GameState game, JsonValue state) {
+        JsonValue human = state.get("players").get(0);
+        String turn = "Hard seed 0 turn " + state.getInt("turn");
+        assertEquals(turn, state.getInt("turn"), game.getTurn());
+        assertEquals(turn, human.getInt("money"), game.getHuman().moneyMillions);
+        assertEquals(turn, human.getInt("turnMoney"), game.getTurnMoneyMillions());
+        assertEquals(turn, human.getInt("religion"), game.getHuman().religion);
+        assertEquals(turn, human.getInt("population"), game.getHuman().populationMillions);
+        assertEquals(turn, human.getLong("score"), game.getHuman().score);
+        assertEquals(turn, state.getDouble("canonicalRngNext"), game.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
     @Test public void promptsWarnRearmAndExpireOnlyOnGameplayTicks() throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);

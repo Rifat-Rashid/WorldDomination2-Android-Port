@@ -18,6 +18,7 @@ import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
+import com.example.worlddomination.game.persistence.PersonalBestStore;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.ActionSlotAnimation;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
@@ -138,6 +139,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
         int outcomeTicks;
         int renderedBattleTurn = -1;
         long finalScore;
+        long personalBestBefore;
 
         Runner(boolean victory, JsonValue golden, JsonValue terminalControls, Method tubeLabel,
                JsonValue portraitTrace) {
@@ -155,6 +157,13 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                 assertTrue("Ten-minute campaign wall bound: " + position, System.nanoTime() < deadline);
                 if (app == null) {
                     app = (WorldDominationGame) Gdx.app.getApplicationListener();
+                    personalBestBefore = ((PersonalBestStore) value(app, "personalBestStore")).getBestScore();
+                    String expectedInitialBest = InstrumentationRegistry.getArguments()
+                            .getString("wd2ExpectedInitialPersonalBest");
+                    if (expectedInitialBest != null) {
+                        assertEquals("Fresh process reads the previous campaign's best",
+                                Long.parseLong(expectedInitialBest), personalBestBefore);
+                    }
                     assertNull("Fresh activity must start outside a match", value(app, "game"));
                     invoke(app, "initializeGameplayAssets");
                     // Only seed injection: no canonical state, stock or late-game snapshot injection.
@@ -282,6 +291,13 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                     case 4:
                         assertEquals(finalScore, outcome().getFinalScore());
                         assertEquals(MatchOutcomePresentation.formatScore(finalScore), outcome().getScoreText());
+                        long expectedBest = Math.max(personalBestBefore, finalScore);
+                        PersonalBestStore scores = (PersonalBestStore) value(app, "personalBestStore");
+                        assertEquals("Legal campaign updates only an improved personal best",
+                                expectedBest, scores.getBestScore());
+                        assertEquals("The result screen shows the saved personal best",
+                                MatchOutcomePresentation.personalBestLine(expectedBest),
+                                value(app, "outcomePersonalBestText"));
                         capture(app, prefix() + "-score-complete.png");
                         Rectangle bounds = (Rectangle) value(app, "endgameContentBounds");
                         EndgameScreenLayout layout = new EndgameScreenLayout();
