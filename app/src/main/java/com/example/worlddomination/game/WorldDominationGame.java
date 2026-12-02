@@ -536,7 +536,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private String cachedMessageText = "";
     private boolean modalOpen;
     private int populationPopupCity = -1;
-    private boolean pendingDiplomacyMapOpen;
+    private boolean pendingDiplomacyMapOpen = true;
     private boolean continuousRenderingEnabled = true;
     private boolean renderingFrame;
     private boolean skipNextFrameDelta;
@@ -4508,7 +4508,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         retainedPlaybackTurnControls = false;
         populationPopupCity = -1;
         rivalRelationship.reset();
-        pendingDiplomacyMapOpen = false;
+        pendingDiplomacyMapOpen = true;
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         blurHiddenHelpInput();
         helpState.resetMatch();
@@ -5220,7 +5220,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         game = nextGame;
         populationPopupCity = -1;
         rivalRelationship.reset();
-        pendingDiplomacyMapOpen = false;
+        pendingDiplomacyMapOpen = true;
         controlHazard.restart();
         sourceActionMenu.reset();
         resetProductionSliderControls();
@@ -5568,7 +5568,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void afterPendingDiplomacyAnswer() {
         game.cancelSelection();
-        pendingDiplomacyMapOpen = false;
+        if (!hasPendingHumanDiplomacy()) pendingDiplomacyMapOpen = true;
     }
 
     private void closeHelp() {
@@ -5799,7 +5799,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private void prepareTurnPlayback() {
         populationPopupCity = -1;
         rivalRelationship.reset();
-        pendingDiplomacyMapOpen = false;
+        pendingDiplomacyMapOpen = true;
         controlHazard.restart();
         SourceHiddenCommands hidden = game.getHiddenCommands();
         hiddenBattleEffects.begin(hidden.isActive(SourceHiddenCommands.Flag.ORCA),

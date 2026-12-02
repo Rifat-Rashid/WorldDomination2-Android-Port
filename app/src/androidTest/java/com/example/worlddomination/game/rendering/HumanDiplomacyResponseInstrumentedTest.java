@@ -60,8 +60,7 @@ public final class HumanDiplomacyResponseInstrumentedTest {
 
             byte[] pendingGame = GameSaveCodec.encode(game);
             SettingsSaveLoadInstrumentedTest.render(app);
-            assertTrue("An incoming offer opens in the center", detailsOpen(app));
-            tapMapDetails(app);
+            assertFalse("The first incoming offer leaves the battlefield visible", detailsOpen(app));
             byte[] pendingMap = responsePixels(app);
             SourceHelpState help = (SourceHelpState) field("helpState").get(app);
             Rectangle helpButton = (Rectangle) field("helpButton").get(app);
@@ -71,6 +70,7 @@ public final class HumanDiplomacyResponseInstrumentedTest {
             assertFalse("An unanswered offer blocks the Help button", help.isOpen());
             SettingsSaveLoadInstrumentedTest.tap(app, ((Rectangle[]) field("navRows").get(app))[0]);
             SettingsSaveLoadInstrumentedTest.tap(app, ((Rectangle[]) field("actionSlots").get(app))[0]);
+            sourceTap(app, 307, 258); // The hidden Accept button is inert while the map is visible.
             assertTrue(app.keyDown(Input.Keys.BACK));
             assertSame(proposal, game.getPendingHumanDiplomacyProposal());
             assertArrayEquals(pendingGame, GameSaveCodec.encode(game));
@@ -111,8 +111,7 @@ public final class HumanDiplomacyResponseInstrumentedTest {
             tapMapDetails(app);
             assertTrue(detailsOpen(app));
             GameState restored = saveAndReloadThroughSettings(app);
-            assertTrue("The restored offer starts in the center", detailsOpen(app));
-            tapMapDetails(app);
+            assertFalse("The restored offer leaves the battlefield visible", detailsOpen(app));
             assertArrayEquals(pendingGame, GameSaveCodec.encode(restored));
             assertEquals(2, restored.getPendingHumanDiplomacyProposal().proposerId);
             Rectangle firstRival = ((Rectangle[]) field("portraitCards").get(app))[0];
@@ -173,6 +172,8 @@ public final class HumanDiplomacyResponseInstrumentedTest {
                     double thirdRegard = game.getPlayerState(3).getRegardTowardExact(0);
 
                     assertEquals(1, game.getPendingHumanDiplomacyProposal().proposerId);
+                    assertFalse(detailsOpen(app));
+                    tapMapDetails(app);
                     assertTrue(detailsOpen(app));
                     capture(app, "source-diplomacy-deferred-offer.png");
                     sourceTap(app, 307, 258); // authored btnAccept
@@ -306,7 +307,9 @@ public final class HumanDiplomacyResponseInstrumentedTest {
     }
 
     private static boolean detailsOpen(WorldDominationGame app) throws Exception {
-        return !field("pendingDiplomacyMapOpen").getBoolean(app);
+        GameState game = (GameState) field("game").get(app);
+        return game.getPendingHumanDiplomacyProposal() != null
+                && !field("pendingDiplomacyMapOpen").getBoolean(app);
     }
 
     private static GameState saveAndReloadThroughSettings(WorldDominationGame app) throws Exception {

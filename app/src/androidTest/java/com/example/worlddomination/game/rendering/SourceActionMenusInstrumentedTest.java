@@ -693,13 +693,15 @@ public final class SourceActionMenusInstrumentedTest {
                     app.keyDown(com.badlogic.gdx.Input.Keys.BACK); assertNull(state.getSelectedAction());
 
                     state = fresh(app); assertTrue(state.submitDiplomacyProposal(1, 0, 0));
+                    Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
+                    tap(app, modeButton);
                     capture(app, "source-diplomacy-offer.png"); sourceTap(app, 307, 258);
                     assertNull(state.getPendingHumanDiplomacyProposal());
                     assertFalse("The source settles the answer on the next turn",
                             state.getHuman().hasCeasefireWith(1));
                     state = fresh(app); assertTrue(state.submitDiplomacyProposal(1, 0, 3));
                     state.getHuman().turnMoneyMillions = 0;
-                    Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
+                    tap(app, modeButton);
                     capture(app, "source-diplomacy-demand.png");
                     tap(app, modeButton);
                     assertTrue(field("pendingDiplomacyMapOpen").getBoolean(app));
@@ -888,6 +890,7 @@ public final class SourceActionMenusInstrumentedTest {
         field("game").set(app, game);
         ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
         render(app);
+        tap(app, (Rectangle) field("actionMapButton").get(app));
         played.clear();
         sourceTap(app, 55, 258);
         assertNull(game.getPendingHumanDiplomacyProposal());
@@ -1155,7 +1158,7 @@ public final class SourceActionMenusInstrumentedTest {
         }
         GameState state = new GameState(setup, 17L);
         field("game").set(app, state); field("modalOpen").setBoolean(app, false);
-        field("pendingDiplomacyMapOpen").setBoolean(app, false);
+        field("pendingDiplomacyMapOpen").setBoolean(app, true);
         // Match the production new-game path before dispatching touches to visible frames.
         ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(state);
         return state;
