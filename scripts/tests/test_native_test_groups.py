@@ -400,7 +400,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(132, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(305, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(307, sum(row["requiredPngs"] for row in result.values()))
 
     def test_parked_submarine_requires_the_hidden_hull_control(self):
         self.fixture()
@@ -678,7 +678,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(305, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(307, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD
@@ -747,16 +747,18 @@ class NativeGroupTests(unittest.TestCase):
                 groups.verify_artifacts(self.manifest, self.root)
             image.write_bytes(PNG)
 
-    def test_settings_checks_require_both_executed_cases_and_captures(self):
+    def test_settings_checks_require_executed_cases_and_captures(self):
         name = groups.SETTINGS
         self.assertIn(name, groups.group_by_id(self.manifest, "a")["classes"])
         self.assertEqual([
             [name, "setupDisablesSaveAndLoadsAStoredMatch"],
+            [name, "overwriteWritesOnlySelectedSlotAfterLoadCancellation"],
             [name, "gameplaySaveAndReloadConsistentlyRestoreQueuedOrdersAndRandomStream"],
         ], [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         folder = self.root / "android-native-a-results/reports/androidTests/beta-ui-evidence"
-        for filename in ("settings-save-load-menu.png", "settings-save-load-confirm.png"):
+        for filename in ("settings-save-load-menu.png", "settings-save-load-confirm.png",
+                         "settings-save-empty-slot.png", "settings-overwrite-occupied-slot.png"):
             image = folder / filename
             image.unlink()
             with self.subTest(image=filename), self.assertRaisesRegex(

@@ -46,6 +46,7 @@ import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -144,6 +145,91 @@ public final class SettingsSaveLoadInstrumentedTest {
             assertTrue("Activity Back closes Settings", menuClosed.get());
             assertEquals(Lifecycle.State.RESUMED, scenario.getState());
         });
+    }
+
+    @Test
+    public void overwriteWritesOnlySelectedSlotAfterLoadCancellation() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            File directory = createStoreDirectory();
+            GameSaveStore previous = (GameSaveStore) field("gameSaveStore").get(app);
+            try {
+                GameSaveStore store = AndroidGameSaveStore.create(directory);
+                GameState first = newMatch();
+                GameState second = newMatch();
+                queue(first, GameState.Action.RESOURCES);
+                queue(second, GameState.Action.MASS_MEDIA);
+                store.save(1, first);
+                store.save(2, second);
+                byte[] firstSlot = GameSaveCodec.encode(first);
+                byte[] secondSlot = GameSaveCodec.encode(second);
+                app.setGameSaveStore(store);
+                GameState current = newMatch();
+                installMatch(app, current);
+                byte[] currentBytes = GameSaveCodec.encode(current);
+                assertFalse(Arrays.equals(firstSlot, currentBytes));
+                assertFalse(Arrays.equals(secondSlot, currentBytes));
+
+                GameSettingsMenu menu = openSettings(app);
+                capture(app, "settings-overwrite-occupied-slot.png");
+                byte[] overwriteButton = buttonPixels(app, menu.save);
+                tap(app, menu.slots[2]);
+                capture(app, "settings-save-empty-slot.png");
+                assertFalse("Occupied and empty slot actions have different rendered labels",
+                        Arrays.equals(overwriteButton, buttonPixels(app, menu.save)));
+
+                tap(app, menu.slots[0]);
+                tap(app, menu.load);
+                assertTrue(menu.isConfirmingLoad());
+                tap(app, menu.slots[1]);
+                tap(app, menu.slots[2]);
+                assertEquals("Load confirmation keeps its original slot", 1, menu.getSelectedSlot());
+                assertSaveSlots(directory, firstSlot, secondSlot);
+                tap(app, menu.cancel);
+                assertTrue(menu.isOpen());
+                assertFalse(menu.isConfirmingLoad());
+                assertSame(current, game(app));
+                assertSaveSlots(directory, firstSlot, secondSlot);
+
+                tap(app, menu.slots[1]);
+                tap(app, menu.load);
+                assertTrue(menu.isConfirmingLoad());
+                tap(app, menu.slots[0]);
+                assertEquals(2, menu.getSelectedSlot());
+                assertTrue(app.keyDown(Input.Keys.BACK));
+                assertTrue(menu.isOpen());
+                assertFalse(menu.isConfirmingLoad());
+                assertEquals(2, menu.getSelectedSlot());
+                assertTrue(app.keyDown(Input.Keys.BACK));
+                assertFalse(menu.isOpen());
+                assertSame(current, game(app));
+                assertSaveSlots(directory, firstSlot, secondSlot);
+
+                openSettings(app);
+                tap(app, menu.slots[1]);
+                tap(app, menu.save);
+                assertFalse(menu.isConfirmingLoad());
+                assertEquals("Game saved. Turn 0.", menu.getStatus());
+                assertSaveSlots(directory, firstSlot, currentBytes);
+            } finally {
+                app.setGameSaveStore(previous);
+                removeStoreDirectory(directory);
+            }
+        });
+    }
+
+    private static byte[] buttonPixels(WorldDominationGame app, Rectangle button) throws Exception {
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 lower = viewport.project(new Vector2(button.x, button.y));
+        Vector2 upper = viewport.project(new Vector2(button.x + button.width, button.y + button.height));
+        int x = Math.round(lower.x);
+        int y = Math.round(lower.y);
+        return ScreenUtils.getFrameBufferPixels(x, y, Math.round(upper.x) - x, Math.round(upper.y) - y, false);
+    }
+
+    private static void assertSaveSlots(File directory, byte[] first, byte[] second) {
+        assertArrayEquals(first, Gdx.files.absolute(new File(directory, SAVE_FILENAME).getPath()).readBytes());
+        assertArrayEquals(second, Gdx.files.absolute(new File(directory, "manual-game-slot-2.wd2").getPath()).readBytes());
+        assertFalse(new File(directory, "manual-game-slot-3.wd2").exists());
     }
 
     @Test

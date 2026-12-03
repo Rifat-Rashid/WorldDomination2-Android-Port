@@ -143,7 +143,7 @@ public final class SettingsSaveScreenRenderer {
         if (confirming) message = menu.canSave() ? "Load this save and replace your current progress?" : "Load this saved game?";
         else if (message.isEmpty() && menu.canLoad() && menu.canSave()) message = "Saving here replaces this slot.";
         label(batch, font, message, 350, 125, 16, LIGHT);
-        buttonLabel(batch, font, menu.save, confirming ? "Confirm load" : "Save game",
+        buttonLabel(batch, font, menu.save, menu.getPrimaryActionLabel(),
                 confirming || menu.canSave() ? NIGHT : STEEL, 18);
         buttonLabel(batch, font, menu.load, confirming ? "Cancel" : "Load game",
                 confirming || menu.canLoad() ? Color.WHITE : STEEL, 18);

@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
@@ -35,6 +36,42 @@ import static org.junit.Assert.*;
 /** Real GLES coverage for flag tint, nested animation, terrain cleanup and state restoration. */
 @RunWith(AndroidJUnit4.class)
 public final class BattlefieldFlagsInstrumentedTest {
+    @Test public void planningBattlefieldMatchesBufferedSpritesAtTheSameAnimationTick() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(7);
+            for (int leader = 0; leader < 4; leader++) assertTrue(setup.toggleOpponent(leader));
+            SettingsSaveLoadInstrumentedTest.installMatch(app, new GameState(setup));
+            SettingsSaveLoadInstrumentedTest.render(app);
+
+            Field batchField = field("batch");
+            SpriteBatch active = (SpriteBatch) batchField.get(app);
+            Mesh.VertexDataType previous = SpriteBatch.defaultVertexDataType;
+            assertEquals(Mesh.VertexDataType.VertexArray, previous);
+            SpriteBatch buffered;
+            try {
+                SpriteBatch.defaultVertexDataType = Mesh.VertexDataType.VertexBufferObject;
+                buffered = new SpriteBatch();
+            } finally {
+                SpriteBatch.defaultVertexDataType = previous;
+            }
+            try {
+                int width = Gdx.graphics.getBackBufferWidth();
+                int height = Gdx.graphics.getBackBufferHeight();
+                batchField.set(app, buffered);
+                SettingsSaveLoadInstrumentedTest.render(app);
+                byte[] reference = ScreenUtils.getFrameBufferPixels(0, 0, width, height, false);
+                assertTrue("The buffered renderer drew multiple sprite batches", buffered.totalRenderCalls > 1);
+                batchField.set(app, active);
+                SettingsSaveLoadInstrumentedTest.render(app);
+                assertArrayEquals("The five islands and HUD must keep the same RGBA pixels",
+                        reference, ScreenUtils.getFrameBufferPixels(0, 0, width, height, false));
+            } finally {
+                batchField.set(app, active);
+                buffered.dispose();
+            }
+        });
+    }
+
     @Test public void flagsUseSelectedColorsAnimateAndRemoveUnusedBakedFlags() throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);

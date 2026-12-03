@@ -121,6 +121,10 @@ public final class GameSettingsMenu {
     public boolean isConfirmingLoad() { return confirmingLoad; }
     public boolean canSave() { return saveAvailable; }
     public boolean canLoad() { return isOccupied(selectedSlot); }
+    public String getPrimaryActionLabel() {
+        if (confirmingLoad) return "Confirm load";
+        return isOccupied(selectedSlot) ? "Overwrite slot" : "Save game";
+    }
     public float getScale() { return scale; }
     public String getStatus() { return status; }
 }

@@ -11,10 +11,12 @@ import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalCityAssets;
 import com.example.worlddomination.game.audio.OriginalAudio;
+import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
+import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -47,30 +49,9 @@ public final class CitySelectionAudioInstrumentedTest {
                     Object splash = field("splashState").get(app);
                     splash.getClass().getMethod("dismiss").invoke(splash);
                     audio = (OriginalAudio) field("audio").get(app);
-                    Field soundsField = OriginalAudio.class.getDeclaredField("sounds");
-                    soundsField.setAccessible(true);
-                    @SuppressWarnings("unchecked")
-                    Map<OriginalAudio.Cue, Sound> soundMap =
-                            (Map<OriginalAudio.Cue, Sound>) soundsField.get(audio);
-                    sounds = soundMap;
-                    original = sounds.get(OriginalAudio.Cue.UNIT_SELECT);
+                    sounds = audioCues(audio);
                     AtomicInteger plays = new AtomicInteger();
-                    Sound recording = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
-                            new Class<?>[]{Sound.class}, (proxy, method, args) -> {
-                                if ("play".equals(method.getName())) {
-                                    assertNotNull(args);
-                                    assertEquals("Source click uses the three-argument start", 3,
-                                            args.length);
-                                    assertEquals("Source UI gain", 1f, (Float) args[0], 0f);
-                                    assertEquals("Source pitch", 1f, (Float) args[1], 0f);
-                                    assertEquals("Centered city click", 0f, (Float) args[2], 0f);
-                                    plays.incrementAndGet();
-                                }
-                                if (method.getReturnType() == long.class) return 1L;
-                                if (method.getReturnType() == boolean.class) return false;
-                                return null;
-                            });
-                    sounds.put(OriginalAudio.Cue.UNIT_SELECT, recording);
+                    original = sounds.put(OriginalAudio.Cue.UNIT_SELECT, recordingCue(plays));
 
                     GameState game = newAttackSelection(app);
                     BattlefieldCityRenderer renderer =
@@ -133,6 +114,110 @@ public final class CitySelectionAudioInstrumentedTest {
             assertTrue("City audio integration timed out", done.await(90, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("City selection audio", failure.get());
         }
+    }
+
+    @Test public void idleMapSelectsOnlyOccupiedCitiesAfterPanelScrolling() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(0L);
+            setup.setDifficulty(1);
+            assertTrue(setup.toggleOpponent(0));
+            assertTrue(setup.toggleOpponent(1));
+            GameState game = new GameState(setup);
+            assertFalse(game.getPlayerState(3).alive);
+            assertFalse(game.getPlayerState(4).alive);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            SettingsSaveLoadInstrumentedTest.render(app);
+
+            BattlefieldCityRenderer renderer = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            Rectangle map = (Rectangle) field("mapBounds").get(app);
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Map<OriginalAudio.Cue, Sound> sounds = audioCues(audio);
+            AtomicInteger plays = new AtomicInteger();
+            Sound original = sounds.put(OriginalAudio.Cue.UNIT_SELECT, recordingCue(plays));
+            try {
+                byte[] unopened = GameSaveCodec.encode(game);
+                double nextRandom = game.createPresentationRandomCopy().nextDouble();
+                scrollPanel(app, "navViewport", "navigationScroll");
+                scrollPanel(app, "equipmentViewport", "equipmentScroll");
+                SettingsSaveLoadInstrumentedTest.render(app);
+                assertArrayEquals("Panel drags leave the gameplay checkpoint alone",
+                        unopened, GameSaveCodec.encode(game));
+
+                // Source handset no-hit points on the seeded map, measured from its top left.
+                float[][] landmarks = {{78f / 523f, 72f / 318f}, {472f / 523f, 65f / 318f},
+                        {286f / 523f, 160f / 318f}, {78f / 523f, 260f / 318f},
+                        {478f / 523f, 270f / 318f}, {0.5f, 0.16f}};
+                for (float[] landmark : landmarks) {
+                    float x = map.x + map.width * landmark[0];
+                    float y = map.y + map.height * (1f - landmark[1]);
+                    assertEquals("Map point has no city artwork", -1, renderer.hitTest(x, y, map, game));
+                    tap(app, screen(app, x, y));
+                    assertEquals("Miss leaves the idle selection empty", -1, game.getSelectedIsland());
+                    assertEquals("Miss is silent", 0, plays.get());
+                    assertArrayEquals("Miss leaves both the saved target and turn untouched",
+                            unopened, GameSaveCodec.encode(game));
+                }
+
+                tap(app, cityPoint(app, renderer, game, map, 2));
+                assertEquals("Occupied city selects its owner", 2, game.getSelectedIsland());
+                assertEquals(2, game.getSelectedMapCityOwner());
+                assertTrue(game.getSelectedMapCityIndex() >= 0);
+                assertEquals("Occupied city emits one authored cue", 1, plays.get());
+                assertNull(game.getSelectedAction());
+                assertFalse(game.hasSelectedActionCityTarget());
+
+                byte[] afterCity = GameSaveCodec.encode(game);
+                float x = map.x + map.width * landmarks[0][0];
+                float y = map.y + map.height * (1f - landmarks[0][1]);
+                tap(app, screen(app, x, y));
+                assertEquals("A miss after a city click is also silent", 1, plays.get());
+                assertArrayEquals("A miss preserves an existing occupied-city selection",
+                        afterCity, GameSaveCodec.encode(game));
+                assertEquals(nextRandom, game.createPresentationRandomCopy().nextDouble(), 0d);
+            } finally {
+                if (original == null) sounds.remove(OriginalAudio.Cue.UNIT_SELECT);
+                else sounds.put(OriginalAudio.Cue.UNIT_SELECT, original);
+            }
+        });
+    }
+
+    private static void scrollPanel(WorldDominationGame app, String viewportField, String scrollField)
+            throws Exception {
+        Rectangle panel = (Rectangle) field(viewportField).get(app);
+        ScrollPaneState scroll = (ScrollPaneState) field(scrollField).get(app);
+        float before = scroll.getOffset();
+        float x = panel.x + panel.width / 2f;
+        float y = panel.y + panel.height / 3f;
+        int[] start = screen(app, x, y);
+        int[] end = screen(app, x, y + 30f);
+        app.touchDown(start[0], start[1], 0, 0);
+        app.touchDragged(end[0], end[1], 0);
+        app.touchUp(end[0], end[1], 0, 0);
+        assertTrue(viewportField + " scrolled", scroll.getOffset() > before);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<OriginalAudio.Cue, Sound> audioCues(OriginalAudio audio) throws Exception {
+        Field soundsField = OriginalAudio.class.getDeclaredField("sounds");
+        soundsField.setAccessible(true);
+        return (Map<OriginalAudio.Cue, Sound>) soundsField.get(audio);
+    }
+
+    private static Sound recordingCue(AtomicInteger plays) {
+        return (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                    if ("play".equals(method.getName())) {
+                        assertNotNull(args);
+                        assertEquals("Source click uses the three-argument start", 3, args.length);
+                        assertEquals("Source UI gain", 1f, (Float) args[0], 0f);
+                        assertEquals("Source pitch", 1f, (Float) args[1], 0f);
+                        assertEquals("Centered city click", 0f, (Float) args[2], 0f);
+                        plays.incrementAndGet();
+                    }
+                    if (method.getReturnType() == long.class) return 1L;
+                    if (method.getReturnType() == boolean.class) return false;
+                    return null;
+                });
     }
 
     private static GameState newAttackSelection(WorldDominationGame app) throws Exception {

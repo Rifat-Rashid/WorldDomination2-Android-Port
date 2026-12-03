@@ -32,6 +32,15 @@ final class SourceBattleAudioProbe implements AutoCloseable {
 
     SourceAndroidSound instrument(OriginalAudio.Cue cue, String sourceName, boolean real)
             throws Exception {
+        return instrument(cue, sourceName, real, true);
+    }
+
+    void instrumentOneShot(OriginalAudio.Cue cue, String sourceName) throws Exception {
+        instrument(cue, sourceName, false, false);
+    }
+
+    private SourceAndroidSound instrument(OriginalAudio.Cue cue, String sourceName,
+                                          boolean real, boolean finite) throws Exception {
         String asset = sourceName + ".mp3";
         assertEquals(asset + ".gz", field(OriginalAudio.Cue.class, "compressedAsset").get(cue));
         assertTrue("Packaged original " + asset,
@@ -40,7 +49,7 @@ final class SourceBattleAudioProbe implements AutoCloseable {
         assertTrue("Original sample uses SourceAndroidSound: " + cue, original instanceof SourceAndroidSound);
         SourceAndroidSound nativeSound = real ? (SourceAndroidSound) original : null;
         if (nativeSound != null) awaitLoaded(nativeSound, cue);
-        originals.put(cue, sounds.put(cue, sample(cue, nativeSound)));
+        originals.put(cue, sounds.put(cue, sample(cue, nativeSound, finite)));
         return nativeSound;
     }
 
@@ -128,22 +137,24 @@ final class SourceBattleAudioProbe implements AutoCloseable {
     final List<Voice> voices = new ArrayList<>();
     int tick, order;
 
-    private Sound sample(OriginalAudio.Cue cue, SourceAndroidSound actual) {
+    private Sound sample(OriginalAudio.Cue cue, SourceAndroidSound actual, boolean finite) {
         Map<Long, Voice> active = new HashMap<>();
+        String start = finite ? "playFinite" : "play";
         return (Sound) Proxy.newProxyInstance(FiniteRepeatSound.class.getClassLoader(),
                 new Class<?>[]{FiniteRepeatSound.class, SoundHandleOwner.class},
                 (proxy, method, args) -> {
                     String call = method.getName();
-                    if ("playFinite".equals(call)) {
+                    if (start.equals(call)) {
+                        assertEquals("Source playback parameters for " + cue, finite ? 4 : 3, args.length);
                         long id = actual == null ? voices.size() + 1L : (long) method.invoke(actual, args);
-                        assertTrue("Accepted finite playback for " + cue, id > 0);
+                        assertTrue("Accepted source playback for " + cue, id > 0);
                         Voice voice = new Voice(cue, id, tick, order++, args);
                         voices.add(voice);
                         active.put(id, voice);
                         return id;
                     }
-                    if ("play".equals(call) || "loop".equals(call)) {
-                        throw new AssertionError("Expected original finite playback for " + cue);
+                    if ("play".equals(call) || "playFinite".equals(call) || "loop".equals(call)) {
+                        throw new AssertionError("Expected " + start + " for " + cue);
                     }
                     if ("isVoiceRetained".equals(call)) return active.containsKey((long) args[0]);
                     if ("stop".equals(call) || "setPan".equals(call) || "setVolume".equals(call)) {
@@ -203,7 +214,7 @@ final class SourceBattleAudioProbe implements AutoCloseable {
             volume = initialVolume = (float) args[0];
             pitch = (float) args[1];
             pan = initialPan = (float) args[2];
-            plays = (int) args[3];
+            plays = args.length == 4 ? (int) args[3] : 1;
         }
 
         void setMix(int tick, float nextPan, float nextVolume) {
