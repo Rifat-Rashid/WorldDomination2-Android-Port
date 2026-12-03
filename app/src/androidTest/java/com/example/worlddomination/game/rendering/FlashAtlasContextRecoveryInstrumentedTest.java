@@ -13,6 +13,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.android.AndroidGraphics;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
@@ -21,6 +22,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.assets.OriginalUiAssets;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -38,11 +40,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-/** Proves the separate early portrait and marker atlases survive EGL context loss. */
+/** Proves the early artwork and minified strength font survive EGL context loss. */
 @RunWith(AndroidJUnit4.class)
 public final class FlashAtlasContextRecoveryInstrumentedTest {
     private static final int[] MARKERS = {2218, 2221, 2224, 2227, 2230, 2233};
     private static final int[] PORTRAITS = {3158, 3160};
+    private static final int STRENGTH_GLYPH = MARKERS.length + PORTRAITS.length;
 
     @Test
     public void earlyFlashAtlasRestoresAfterEglContextLoss() throws Exception {
@@ -74,7 +77,7 @@ public final class FlashAtlasContextRecoveryInstrumentedTest {
                 assertTrue("Early marker/dialog atlas did not finish loading",
                         assets.areBattlefieldFlagsLoaded()
                                 && assets.areCenterUiAssetsLoaded());
-                TextureRegion[] regions = new TextureRegion[MARKERS.length + PORTRAITS.length];
+                TextureRegion[] regions = new TextureRegion[STRENGTH_GLYPH + 1];
                 for (int index = 0; index < MARKERS.length; index++) {
                     regions[index] = assets.getShape(MARKERS[index]);
                     assertNotNull("Missing original marker " + MARKERS[index], regions[index]);
@@ -90,6 +93,13 @@ public final class FlashAtlasContextRecoveryInstrumentedTest {
                 }
                 assertFalse("Portraits and markers must occupy separate staged atlases",
                         regions[0].getTexture() == regions[MARKERS.length].getTexture());
+                BitmapFont strengthFont = strengthFont(app);
+                assertTrue("Strength font owns its managed atlas", strengthFont.ownsTexture());
+                assertTrue(strengthFont.getRegion().getTexture().isManaged());
+                assertTrue(strengthFont.getRegion().getTexture().getMinFilter().isMipMap());
+                BitmapFont.Glyph zero = strengthFont.getData().getGlyph('0');
+                regions[STRENGTH_GLYPH] = new TextureRegion(strengthFont.getRegion().getTexture(),
+                        zero.srcX, zero.srcY, zero.width, zero.height);
                 EGLContext context = EGL14.eglGetCurrentContext();
                 EGLDisplay display = EGL14.eglGetCurrentDisplay();
                 assertFalse("No EGL context on render thread", EGL14.EGL_NO_CONTEXT.equals(context));
@@ -147,12 +157,22 @@ public final class FlashAtlasContextRecoveryInstrumentedTest {
                             before.regions[regionIndex], before.assets.getShape(PORTRAITS[index]));
                     assertTrue(before.regions[regionIndex].getTexture().isManaged());
                 }
+                assertSame("The strength glyph atlas must survive recovery",
+                        before.regions[STRENGTH_GLYPH].getTexture(),
+                        strengthFont(before.app).getRegion().getTexture());
+                assertTrue(before.regions[STRENGTH_GLYPH].getTexture().getMinFilter().isMipMap());
                 assertEquals("Restored source artwork must render identically",
                         before.pixelHash, render(before.regions));
                 assertEquals(GL20.GL_NO_ERROR, Gdx.gl.glGetError());
                 return null;
             });
         }
+    }
+
+    private static BitmapFont strengthFont(WorldDominationGame app) throws ReflectiveOperationException {
+        Field field = WorldDominationGame.class.getDeclaredField("uiAssets");
+        field.setAccessible(true);
+        return ((OriginalUiAssets) field.get(app)).propagandaStrengthFont;
     }
 
     private static <T> T onGlThread(GameActivityScenario scenario,
@@ -185,7 +205,8 @@ public final class FlashAtlasContextRecoveryInstrumentedTest {
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
             batch.begin();
             for (int index = 0; index < regions.length; index++) {
-                batch.draw(regions[index], 12 + index * 40, 40, 32, 32);
+                boolean strength = index == STRENGTH_GLYPH;
+                batch.draw(regions[index], 12 + index * 40, 40, strength ? 4 : 32, strength ? 5 : 32);
             }
             batch.end();
             pixels = ScreenUtils.getFrameBufferPixmap(0, 0, 352, 128);

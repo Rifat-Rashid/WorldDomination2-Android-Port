@@ -124,9 +124,10 @@ public final class OriginalUiAssets implements Disposable {
         propagandaFrameTexture.setFilter(TextureFilter.MipMapLinearLinear, TextureFilter.Linear);
         propagandaFrame = new TextureRegion(propagandaFrameTexture);
         propagandaStrengthFont = new BitmapFont(
-                Gdx.files.internal("original/ui/fonts/propaganda-source-36.fnt"), false);
-        propagandaStrengthFont.getRegion().getTexture().setFilter(
-                TextureFilter.Linear, TextureFilter.Linear);
+                Gdx.files.internal("original/ui/fonts/propaganda-source-36.fnt"),
+                HighResolutionBitmapFont.mipmappedWhiteGlyphs("original/ui/fonts/propaganda-source-36.png", 1.4f),
+                false);
+        propagandaStrengthFont.setOwnsTexture(true);
         propagandaStrengthFont.setUseIntegerPositions(false);
         resourceModal = require("resourceModal");
         inventoryCounter = require("inventoryCounter");
