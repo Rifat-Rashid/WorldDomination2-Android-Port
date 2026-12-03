@@ -34,6 +34,8 @@ PROPAGANDA_CITY_EVIDENCE = {
 ACTION_MENUS = "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest"
 ACTION_MENUS_EVIDENCE = {
     "source-diplomacy-zero-budget.png", "source-spy-warning-text.png",
+    "pending-diplomacy-offer-1.png", "pending-diplomacy-offer-2.png",
+    "pending-diplomacy-after-turn-2.png", "pending-diplomacy-after-turn-3.png",
     "source-direct-attack-targeting.png", "source-spy-targeting.png",
     "source-prepared-attack-targeting.png", "source-ship-targeting-with-orders.png",
     "source-prepared-bioload-confirmation.png", "source-defense-antiRocket.png",

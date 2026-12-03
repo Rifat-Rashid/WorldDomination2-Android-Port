@@ -3694,7 +3694,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                             .equals("offer")
                             && game.getSelectedDiplomacyAmount() > game.getTurnMoneyMillions()
                             ? "The selected offer exceeds the remaining budget."
-                            : "A ceasefire or proposal is already active.";
+                            : "A ceasefire is already active.";
                     drawCentered(error, modal.x + modal.width / 2f,
                             modal.y + modal.height * 0.18f, 7f);
                 }

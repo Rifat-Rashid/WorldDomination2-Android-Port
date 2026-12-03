@@ -402,7 +402,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(132, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(325, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(329, sum(row["requiredPngs"] for row in result.values()))
 
     def test_parked_submarine_requires_the_hidden_hull_control(self):
         self.fixture()
@@ -683,7 +683,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(325, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(329, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

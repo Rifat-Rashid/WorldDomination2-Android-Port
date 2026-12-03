@@ -2176,17 +2176,18 @@ public final class GameState {
     }
 
     public boolean canAcceptDiplomacy() {
-        if (selectedAction != Action.DIPLOMACY || selectedTargetPlayer <= 0
-                || selectedTargetPlayer >= players.length) {
-            return false;
-        }
-        PlayerState target = players[selectedTargetPlayer];
-        if (!target.alive || getHuman().hasCeasefireWith(target.id)
-                || target.pendingDiplomacy[0] != null) {
+        if (selectedAction != Action.DIPLOMACY || !isDiplomacyTargetAvailable(selectedTargetPlayer)) {
             return false;
         }
         return selectedDiplomacyOption >= 3
                 || DIPLOMACY_AMOUNT[selectedDiplomacyOption] <= getHuman().turnMoneyMillions;
+    }
+
+    private boolean isDiplomacyTargetAvailable(int playerId) {
+        // The prior offer is answered at turn resolution. Its recipient stays
+        // selectable during planning until a ceasefire actually takes effect.
+        return playerId > 0 && playerId < players.length && players[playerId].alive
+                && !getHuman().hasCeasefireWith(playerId);
     }
 
     public DiplomacyProposal getPendingDiplomacyProposal(int targetPlayerId) {
@@ -2315,9 +2316,7 @@ public final class GameState {
     }
 
     public boolean selectDiplomacyTarget(int playerId) {
-        if (selectedAction != Action.DIPLOMACY || playerId <= 0 || playerId >= players.length
-                || !players[playerId].alive || getHuman().hasCeasefireWith(playerId)
-                || players[playerId].pendingDiplomacy[0] != null) return false;
+        if (selectedAction != Action.DIPLOMACY || !isDiplomacyTargetAvailable(playerId)) return false;
         selectedTargetPlayer = playerId;
         return true;
     }
