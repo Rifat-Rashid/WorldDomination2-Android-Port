@@ -86,3 +86,4 @@ app/src/test/resources/source-unused-island-frames.json -text whitespace=cr-at-e
 
 # Mixed prepared-defense playback fixtures pin the original capture bytes.
 app/src/androidTest/assets/source-mixed-prepared-anti*.json -text whitespace=cr-at-eol
+app/src/androidTest/assets/source-mixed-battle-audio.json text eol=lf
