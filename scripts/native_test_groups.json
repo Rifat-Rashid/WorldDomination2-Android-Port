@@ -400,6 +400,10 @@
       "flagsUseSelectedColorsAnimateAndRemoveUnusedBakedFlags"
     ],
     [
+      "com.example.worlddomination.game.rendering.BattlefieldFlagsInstrumentedTest",
+      "planningBattlefieldMatchesBufferedSpritesAtTheSameAnimationTick"
+    ],
+    [
       "com.example.worlddomination.game.rendering.BattlefieldTerrainInstrumentedTest",
       "terrainMatchesOriginalNationAndRetainsUnusedIslandGround"
     ],
@@ -414,6 +418,10 @@
     [
       "com.example.worlddomination.game.rendering.CitySelectionAudioInstrumentedTest",
       "cityHitsRespectSourceCueTimingAndMute"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.CitySelectionAudioInstrumentedTest",
+      "idleMapSelectsOnlyOccupiedCitiesAfterPanelScrolling"
     ],
     [
       "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
