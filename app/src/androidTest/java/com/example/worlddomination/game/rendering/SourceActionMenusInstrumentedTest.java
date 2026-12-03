@@ -48,6 +48,31 @@ import static org.junit.Assert.*;
 /** Runs original menu controls through the real phone viewport and touch dispatcher. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceActionMenusInstrumentedTest {
+    @Test
+    public void propagandaConfirmationWrapsAndPlacesTheOriginalStrengthField() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            begin(app, GameState.Action.PROPAGANDA);
+            cityTap(app, 1, 2);
+            assertEquals("propaganda2", menu(app).getKey());
+            assertEquals(65, state.getHuman().religion);
+
+            // The original phone renderer's orange glyph bounds in the 365 by 275
+            // Details crop, independently measured from its rendered EditText.
+            capture(app, "source-propaganda-strength-65.png");
+            assertPropagandaStrengthInk(app, new float[]{35.05f, 131.8f, 125.05f, 133.8f},
+                    new float[]{126.05f, 131.8f, 136.05f, 142.8f});
+            state.getHuman().religion = 0;
+            capture(app, "source-propaganda-strength-0.png");
+            assertPropagandaStrengthInk(app, new float[]{40.05f, 131.8f, 125.05f, 133.8f},
+                    new float[]{126.05f, 131.8f, 136.05f, 142.8f});
+            state.getHuman().religion = 100;
+            capture(app, "source-propaganda-strength-100.png");
+            assertPropagandaStrengthInk(app, new float[]{47.55f, 132.3f, 125.05f, 133.8f},
+                    new float[]{108.55f, 131.8f, 136.05f, 142.8f});
+        });
+    }
+
     @Test @SuppressWarnings("unchecked")
     public void disabledResourcesTapKeepsProductionOpenAndAcceptable() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
@@ -1409,6 +1434,39 @@ public final class SourceActionMenusInstrumentedTest {
     private static byte[][] readBattlefieldMargins(WorldDominationGame app) throws Exception {
         render(app);
         return sampleBattlefieldMargins(app);
+    }
+
+    private static void assertPropagandaStrengthInk(WorldDominationGame app,
+                                                     float[] first, float[] second) throws Exception {
+        Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 topLeft = viewport.project(new Vector2(fit.x, fit.y + fit.height));
+        Vector2 bottomRight = viewport.project(new Vector2(fit.x + fit.width, fit.y));
+        float scaleX = (bottomRight.x - topLeft.x) / 365f;
+        float scaleY = (topLeft.y - bottomRight.y) / 275f;
+        int left = Math.round(topLeft.x + 29f * scaleX);
+        int right = Math.round(topLeft.x + 141f * scaleX);
+        int bottom = Math.round(topLeft.y - 150f * scaleY);
+        int top = Math.round(topLeft.y - 119f * scaleY);
+        int width = right - left;
+        byte[] pixels = ScreenUtils.getFrameBufferPixels(left, bottom, width, top - bottom, false);
+        float[][] bounds = {{141f, 29f, 150f, 119f}, {141f, 29f, 150f, 119f}};
+        for (int row = 0; row < top - bottom; row++) {
+            float y = (topLeft.y - (bottom + row + .5f)) / scaleY;
+            float[] line = bounds[y < 134.9f ? 0 : 1];
+            for (int column = 0; column < width; column++) {
+                int index = (row * width + column) * 4;
+                int red = pixels[index] & 255, green = pixels[index + 1] & 255, blue = pixels[index + 2] & 255;
+                if (red <= 150 || green <= 50 || green >= 180 || blue >= 90 || red <= green * 1.4f) continue;
+                float x = (left + column + .5f - topLeft.x) / scaleX;
+                line[0] = Math.min(line[0], x);
+                line[1] = Math.max(line[1], x);
+                line[2] = Math.min(line[2], y);
+                line[3] = Math.max(line[3], y);
+            }
+        }
+        assertArrayEquals("First strength line ink [left, right, top, bottom]", first, bounds[0], 1.5f);
+        assertArrayEquals("Second strength line ink [left, right, top, bottom]", second, bounds[1], 1.5f);
     }
 
     private static byte[][] sampleBattlefieldMargins(WorldDominationGame app) throws Exception {
