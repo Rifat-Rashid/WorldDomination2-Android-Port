@@ -57,19 +57,19 @@ public final class SourceActionMenusInstrumentedTest {
             assertEquals("propaganda2", menu(app).getKey());
             assertEquals(65, state.getHuman().religion);
 
-            // The original phone renderer's orange glyph bounds in the 365 by 275
-            // Details crop, independently measured from its rendered EditText.
+            // Original phone pixels measured from the left and top of the selected
+            // card's lower orange border, then converted to source units.
             capture(app, "source-propaganda-strength-65.png");
-            assertPropagandaStrengthInk(app, new float[]{35.05f, 131.8f, 125.05f, 133.8f},
-                    new float[]{126.05f, 131.8f, 136.05f, 142.8f});
+            assertPropagandaStrengthInk(app, new float[]{7.02f, 103.53f, -28.12f, -19.77f},
+                    new float[]{97.83f, 103.53f, -17.13f, -10.54f});
             state.getHuman().religion = 0;
             capture(app, "source-propaganda-strength-0.png");
-            assertPropagandaStrengthInk(app, new float[]{40.05f, 131.8f, 125.05f, 133.8f},
-                    new float[]{126.05f, 131.8f, 136.05f, 142.8f});
+            assertPropagandaStrengthInk(app, new float[]{11.84f, 103.53f, -28.12f, -19.77f},
+                    new float[]{97.83f, 103.53f, -17.13f, -10.54f});
             state.getHuman().religion = 100;
             capture(app, "source-propaganda-strength-100.png");
-            assertPropagandaStrengthInk(app, new float[]{47.55f, 132.3f, 125.05f, 133.8f},
-                    new float[]{108.55f, 131.8f, 136.05f, 142.8f});
+            assertPropagandaStrengthInk(app, new float[]{19.3f, 103.97f, -28.12f, -19.77f},
+                    new float[]{80.28f, 103.53f, -17.13f, -10.54f});
         });
     }
 
@@ -1437,36 +1437,47 @@ public final class SourceActionMenusInstrumentedTest {
     }
 
     private static void assertPropagandaStrengthInk(WorldDominationGame app,
-                                                     float[] first, float[] second) throws Exception {
+                                                    float[] first, float[] second) throws Exception {
         Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
         Viewport viewport = (Viewport) field("viewport").get(app);
         Vector2 topLeft = viewport.project(new Vector2(fit.x, fit.y + fit.height));
         Vector2 bottomRight = viewport.project(new Vector2(fit.x + fit.width, fit.y));
         float scaleX = (bottomRight.x - topLeft.x) / 365f;
         float scaleY = (topLeft.y - bottomRight.y) / 275f;
-        int left = Math.round(topLeft.x + 29f * scaleX);
-        int right = Math.round(topLeft.x + 141f * scaleX);
-        int bottom = Math.round(topLeft.y - 150f * scaleY);
+        int left = Math.round(topLeft.x + 24f * scaleX);
+        int right = Math.round(topLeft.x + 189f * scaleX);
+        int bottom = Math.round(topLeft.y - 164f * scaleY);
         int top = Math.round(topLeft.y - 119f * scaleY);
         int width = right - left;
         byte[] pixels = ScreenUtils.getFrameBufferPixels(left, bottom, width, top - bottom, false);
-        float[][] bounds = {{141f, 29f, 150f, 119f}, {141f, 29f, 150f, 119f}};
+        float[][] bounds = {
+                {189f, 24f, 164f, 119f}, {189f, 24f, 164f, 119f}, {189f, 24f, 164f, 119f}
+        };
         for (int row = 0; row < top - bottom; row++) {
             float y = (topLeft.y - (bottom + row + .5f)) / scaleY;
-            float[] line = bounds[y < 134.9f ? 0 : 1];
+            boolean border = y >= 147f;
+            float[] line = bounds[border ? 2 : y < 134.4f ? 0 : 1];
             for (int column = 0; column < width; column++) {
+                float x = (left + column + .5f - topLeft.x) / scaleX;
+                if (!border && x > 143f) continue;
                 int index = (row * width + column) * 4;
                 int red = pixels[index] & 255, green = pixels[index + 1] & 255, blue = pixels[index + 2] & 255;
                 if (red <= 150 || green <= 50 || green >= 180 || blue >= 90 || red <= green * 1.4f) continue;
-                float x = (left + column + .5f - topLeft.x) / scaleX;
                 line[0] = Math.min(line[0], x);
                 line[1] = Math.max(line[1], x);
                 line[2] = Math.min(line[2], y);
                 line[3] = Math.max(line[3], y);
             }
         }
-        assertArrayEquals("First strength line ink [left, right, top, bottom]", first, bounds[0], 1.5f);
-        assertArrayEquals("Second strength line ink [left, right, top, bottom]", second, bounds[1], 1.5f);
+        float[] border = bounds[2];
+        assertTrue("The selected card's lower border is visible", border[1] - border[0] > 140f);
+        for (int i = 0; i < 2; i++) {
+            float[] line = bounds[i];
+            float[] relative = {line[0] - border[0], line[1] - border[0],
+                    line[2] - border[2], line[3] - border[2]};
+            assertArrayEquals("Strength line relative to the card border [left, right, top, bottom]",
+                    i == 0 ? first : second, relative, 1.5f);
+        }
     }
 
     private static byte[][] sampleBattlefieldMargins(WorldDominationGame app) throws Exception {
