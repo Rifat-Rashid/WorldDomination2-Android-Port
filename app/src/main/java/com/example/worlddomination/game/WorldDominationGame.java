@@ -13,6 +13,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputProcessor;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.example.worlddomination.game.rendering.ResourceMenuRenderer;
@@ -622,6 +623,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         continuousRenderingEnabled = false;
         Gdx.input.setCatchKey(Input.Keys.BACK, true);
         authoredBattleFrame = OriginalBattleDisplayAssets.load();
+        // The GLES2 renderer streams small sprite batches from reusable client arrays.
+        SpriteBatch.defaultVertexDataType = Mesh.VertexDataType.VertexArray;
         batch = new SpriteBatch();
         shapes = new ShapeRenderer();
         resourceMenuRenderer = new ResourceMenuRenderer();
