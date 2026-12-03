@@ -84,6 +84,7 @@ import com.example.worlddomination.game.rendering.SourceRocketPlayback;
 import com.example.worlddomination.game.rendering.SourceSubmarineSite;
 import com.example.worlddomination.game.rendering.SourceInterceptedAircraftDisplayDepths;
 import com.example.worlddomination.game.rendering.SourceCarrierPlaneDisplayDepths;
+import com.example.worlddomination.game.rendering.SourceCarrierPlanePlayback;
 import com.example.worlddomination.game.rendering.SourceAirDefenseController;
 import com.example.worlddomination.game.rendering.SourceRocketDefenseController;
 import com.example.worlddomination.game.rendering.SourceAircraftTrail;
@@ -1485,7 +1486,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                                              GameState.CombatEvent event,
                                              SourceCarrierPlaneDisplayDepths depths) {
         if (animation.isFinished()) return false;
-        boolean impact = animation.getSourcePlayback() == null ? animation.tick()
+        SourceCarrierPlanePlayback source = animation.getSourcePlayback();
+        // Unit.ship_plane_bomb pans from the body already painted before this visit.
+        double impactSoundX = source == null ? 0d : source.getRenderX();
+        boolean impact = source == null ? animation.tick()
                 : animation.tickSourceFrame(turnPlaybackSequence.isReadyForBattle()
                     && event.battleStartNum <= battleRecordClock.getActivatedRecordCount());
         updateAircraftTrailDisplay(animation.getSourceTrail());
@@ -1493,12 +1497,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         AircraftAudioPlayback.Owner voice = aircraftAudioOwners.get(animation);
         if (voice != null) {
             if (animation.takeTakeoffCue()) voice.requestTakeoff();
-            if (animation.getSourcePlayback() != null) {
-                voice.setSourceVolumePercent(animation.getSourcePlayback()
-                        .getSourceSoundVolumePercent());
-                voice.setSourcePanPercent(animation.getSourcePlayback()
-                        .getSourceSoundPanPercent());
-                if (animation.getSourcePlayback().takeSoundStop()) voice.stop();
+            if (source != null) {
+                voice.setSourceVolumePercent(source.getSourceSoundVolumePercent());
+                voice.setSourcePanPercent(source.getSourceSoundPanPercent());
+                if (source.takeSoundStop()) voice.stop();
             }
         }
         if (impact) {
@@ -1507,7 +1509,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 // killUnit(default) has no explosion sound; a successful payload
                 // uses its original cue while its effect paints in root depth order.
                 if (!animation.getRoute().intercepted && animation.getImpactCue() != null)
-                    audio.play(animation.getImpactCue());
+                    audio.playBattleEffect(animation.getImpactCue(), sourceAudioPan(impactSoundX));
             } else {
                 FlashAnimationTimeline timeline = flashAnimationAssets.getTimeline(
                         animation.getImpactLinkage());
