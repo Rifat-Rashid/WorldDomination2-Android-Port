@@ -472,6 +472,128 @@ public final class SourceActionMenusInstrumentedTest {
         assertEquals(frame.name, frame.getDouble("rng"), state.createPresentationRandomCopy().nextDouble(), 0d);
     }
 
+    @Test public void readyPlaneQueuesBiologicalPayloadForTheTouchedCity() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = activateMenuVariantGame(app);
+            stock(state, "plane1", 1);
+            stock(state, "bioload1", 1);
+            begin(app, GameState.Action.PREPARED_ATTACK);
+            equipment(app, "plane1");
+            sourceControlTap(app, "preAttack-plane1", "btnAccept");
+            assertTrue(state.isQueuedCarrierPreparation(0));
+            begin(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(1));
+            state.confirmTurn();
+            assertEquals("plane1", state.getPreparedCarrierName(0));
+            assertNull(state.getPendingHumanDiplomacyProposal());
+
+            begin(app, GameState.Action.PREPARED_ATTACK);
+            equipment(app, "bioload1");
+            assertAutomaticCityTargeting(app, "preAttack4");
+            assertEquals("bioload1", state.getSelectedPreparedPayload());
+            assertEquals(0, state.getQueuedActionCount());
+            assertEquals(1, state.getAvailableWeaponStock(0, "bioload1"));
+
+            cityTap(app, 1, 1);
+            assertEquals("preAttack3-bioload", menu(app).getKey());
+            assertEquals(1, state.getSelectedTargetPlayer());
+            assertEquals(1, state.getSelectedTargetCity());
+            assertEquals(0, state.getQueuedActionCount());
+            capture(app, "source-prepared-bioload-confirmation.png");
+            assertEquals("10 megaton", renderedActionText(app, "text1"));
+            sourceControlTap(app, "preAttack3-bioload", "btnAccept");
+            assertEquals(1, state.getQueuedActionCount());
+            assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(0));
+            assertEquals(1, state.getQueuedTargetPlayer(0));
+            assertEquals(1, state.getQueuedTargetCity(0));
+            assertEquals("plane1", state.getQueuedWeaponName(0));
+            assertFalse(state.isQueuedCarrierPreparation(0));
+            assertEquals(0, state.getAvailableWeaponStock(0, "bioload1"));
+            assertEquals(1, state.getWeaponStock(0, "bioload1"));
+        });
+    }
+
+    @Test public void selectedAntiRocketPaintsTheTwoSourceDefenseIcons() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = activateMenuVariantGame(app);
+            stock(state, "antiRocket", 1);
+            stock(state, "antiAir", 1);
+            begin(app, GameState.Action.DEFENSE);
+            equipment(app, "antiRocket");
+            assertEquals("antiRocket", state.getSelectedDefenseWeapon());
+            assertEquals("defense-antiRocket", menu(app).getKey());
+            capture(app, "source-defense-antiRocket.png");
+            try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
+                    .getAssets().open("source-action-menu-variants/antiRocket.png")) {
+                byte[] encoded = input.readAllBytes();
+                Pixmap oracle = new Pixmap(encoded, 0, encoded.length);
+                try {
+                    Rectangle selectedIcon = new Rectangle(26, 69, 65, 44);
+                    Rectangle noteIcon = new Rectangle(198, 142, 62, 41);
+                    double selected = defenseIconError(app, oracle, selectedIcon);
+                    double note = defenseIconError(app, oracle, noteIcon);
+                    assertTrue("Selected Anti Rocket icon source error " + selected, selected < 12);
+                    assertTrue("Anti Air note icon source error " + note, note < 12);
+
+                    equipment(app, "antiAir");
+                    assertEquals("defense-antiAir", menu(app).getKey());
+                    capture(app, "source-defense-antiRocket-wrong-equipment.png");
+                    assertTrue("Swapped selection fails the same source icon comparison",
+                            defenseIconError(app, oracle, selectedIcon) > 20);
+                    assertTrue("Swapped note fails the same source icon comparison",
+                            defenseIconError(app, oracle, noteIcon) > 20);
+                } finally {
+                    oracle.dispose();
+                }
+            }
+        });
+    }
+
+    private static GameState activateMenuVariantGame(WorldDominationGame app) throws Exception {
+        GameSetup setup = new GameSetup(0L);
+        setup.setDifficulty(1);
+        setup.setStartingBuilding(2);
+        assertTrue(setup.toggleOpponent(0));
+        GameState state = new GameState(setup);
+        Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+        activate.setAccessible(true);
+        activate.invoke(app, state);
+        return state;
+    }
+
+    private static double defenseIconError(WorldDominationGame app, Pixmap expected, Rectangle icon)
+            throws Exception {
+        Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 origin = viewport.project(new Vector2(fit.x, fit.y + fit.height));
+        Vector2 end = viewport.project(new Vector2(fit.x + fit.width, fit.y));
+        float scaleX = (end.x - origin.x) / 365f;
+        float scaleY = (origin.y - end.y) / 275f;
+        // The phone atlas normalizes the stage artwork by (+4.95, -1.05).
+        // Compare the authored icons within the two panels, excluding text and the glass frame.
+        int left = (int) Math.floor(origin.x + (icon.x + 4.95f) * scaleX);
+        int bottom = (int) Math.floor(origin.y - (icon.y + icon.height - 1.05f) * scaleY);
+        int width = (int) Math.ceil(origin.x + (icon.x + icon.width + 4.95f) * scaleX) - left;
+        int height = (int) Math.ceil(origin.y - (icon.y - 1.05f) * scaleY) - bottom;
+        byte[] actual = ScreenUtils.getFrameBufferPixels(left, bottom, width, height, false);
+        long error = 0;
+        int channels = 0;
+        for (int y = 0; y < height; y++) {
+            int sourceY = (int) ((origin.y - (bottom + y + 0.5f)) / scaleY + 1.05f);
+            for (int x = 0; x < width; x++) {
+                int sourceX = (int) ((left + x + 0.5f - origin.x) / scaleX - 4.95f);
+                int rgb = expected.getPixel(sourceX, sourceY);
+                int pixel = (y * width + x) * 4;
+                error += Math.abs((actual[pixel] & 255) - (rgb >>> 24));
+                error += Math.abs((actual[pixel + 1] & 255) - (rgb >>> 16 & 255));
+                error += Math.abs((actual[pixel + 2] & 255) - (rgb >>> 8 & 255));
+                channels += 3;
+            }
+        }
+        return error / (double) channels;
+    }
+
     @Test public void originalMenusSelectTargetsEquipmentAndQueueAllFiveActions() throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);

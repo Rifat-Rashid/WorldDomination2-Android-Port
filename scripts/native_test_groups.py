@@ -36,6 +36,8 @@ ACTION_MENUS_EVIDENCE = {
     "source-diplomacy-zero-budget.png", "source-spy-warning-text.png",
     "source-direct-attack-targeting.png", "source-spy-targeting.png",
     "source-prepared-attack-targeting.png", "source-ship-targeting-with-orders.png",
+    "source-prepared-bioload-confirmation.png", "source-defense-antiRocket.png",
+    "source-defense-antiRocket-wrong-equipment.png",
     "nav-resources-entry.png", "nav-production-entry.png", "nav-research-entry.png",
     "nav-mass_media-entry.png", "nav-attack-entry.png", "nav-prepared_attack-entry.png",
     "nav-defense-entry.png", "nav-propaganda-entry.png", "nav-diplomacy-entry.png",
@@ -251,7 +253,8 @@ PRODUCTION_REPORT_EVIDENCE = {"source-production-mixed-stock-report.png",
 MASS_MEDIA_FIELDS = "com.example.worlddomination.game.rendering.MassMediaValueLayoutInstrumentedTest"
 MASS_MEDIA_FIELDS_EVIDENCE = {
     f"source-mass-media-{variant}-{width}.png"
-    for variant in ("value", "value-old-control", "mus", "mus-oracle", "wrong-religion")
+    for variant in ("value", "value-old-control", "wrong-religion",
+                    "bhu", "bhu-oracle", "com", "com-oracle", "jew", "jew-oracle", "mus", "mus-oracle")
     for width in (800, 1194)
 }
 
