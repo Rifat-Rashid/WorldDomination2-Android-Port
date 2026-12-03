@@ -3403,8 +3403,10 @@ public final class GameStateTest {
                     }
                 }
                 assertEquals("difficulty " + difficulty + ", player " + playerId,
-                        expected, player.getInventedTechnologies());
+                        new ArrayList<>(expected), new ArrayList<>(player.getInventedTechnologies()));
                 for (WeaponCatalog.Definition weapon : WeaponCatalog.all()) {
+                    assertEquals(weapon.technology, expected.contains(weapon.technology),
+                            player.hasTechnology(weapon.id));
                     assertEquals("difficulty " + difficulty + ", player " + playerId
                                     + ", active weapon " + weapon.id.sourceId(),
                             expected.contains(weapon.technology),

@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.audio;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.SourceCarrierBuildingFrames;
 
 import java.util.List;
 import java.util.Objects;
@@ -32,13 +33,13 @@ final class ActionRevealSounds {
                 String frame = building.frameName;
                 if (action == GameState.Action.ATTACK) {
                     if ("hatch".equals(frame)) sink.play(OriginalAudio.Cue.HATCH_REVEAL);
-                } else if ("airfield".equals(frame) && !airfield) {
+                } else if (SourceCarrierBuildingFrames.AIRFIELD.equals(frame) && !airfield) {
                     sink.play(OriginalAudio.Cue.AIRFIELD_REVEAL);
                     airfield = true;
-                } else if ("silo".equals(frame) && !silo) {
+                } else if (SourceCarrierBuildingFrames.SILO.equals(frame) && !silo) {
                     sink.play(OriginalAudio.Cue.SILO_REVEAL);
                     silo = true;
-                } else if ("sub".equals(frame) && !sub) {
+                } else if (SourceCarrierBuildingFrames.SUBMARINE.equals(frame) && !sub) {
                     sink.play(OriginalAudio.Cue.SUB_REVEAL);
                     sub = true;
                 }
