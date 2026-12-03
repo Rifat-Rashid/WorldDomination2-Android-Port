@@ -42,10 +42,10 @@ public final class SourceActionMenuRenderer implements Disposable {
     private static final Color PROPAGANDA_STRENGTH_INK = new Color(1f, 120f / 255f, 0f, 1f);
     // EditText 3887 uses ceil(104.2) minus two 2-point insets for word wrapping.
     private static final float PROPAGANDA_STRENGTH_WIDTH = 101f;
-    // Through centerScreen's (-4.95, +1.05) phone-crop offset, the inset starts at
-    // x = 37 - 4.95. The 4x bitmap font's cap anchor is one point above its first ink.
-    private static final float PROPAGANDA_STRENGTH_X = 32.05f;
-    private static final float PROPAGANDA_STRENGTH_CAP_TOP = 124.05f;
+    // The card artwork uses centerScreen-local coordinates. Its text start is
+    // bounds (35, 120) plus insets (2, 4), with the bitmap cap anchor one point higher.
+    private static final float PROPAGANDA_STRENGTH_X = 37f;
+    private static final float PROPAGANDA_STRENGTH_CAP_TOP = 123f;
     private static final float PROPAGANDA_STRENGTH_ATLAS_LINE_HEIGHT = (9f + 2f) * 4f;
     private final JsonValue menus = new JsonReader().parse(Gdx.files.internal(DIRECTORY + "menus.json"));
     private final LinkedHashMap<String, Texture> cache = new LinkedHashMap<>(4, .75f, true);
