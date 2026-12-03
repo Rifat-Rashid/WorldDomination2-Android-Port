@@ -147,6 +147,8 @@ android {
     }
 
     androidResources {
+        // Android opens the original audio straight from an APK asset descriptor.
+        noCompress += "mp3"
         if (packagedModel != null) noCompress += "gguf"
         // The Android splash does not play the desktop opening video.
         ignoreAssetsPatterns.add("<file>5911.webp")

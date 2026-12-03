@@ -7,9 +7,6 @@ import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.files.FileHandle;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -92,7 +89,6 @@ public final class OriginalAudio {
     }
 
     private static final String INTERNAL_ROOT = "original/runtime/audio/";
-    private static final String CACHE_ROOT = "worlddomination/audio/";
     private static final float SOURCE_THEME_VOLUME = 1f;
     private static final float SOURCE_SATELLITE_VOLUME = 1f;
     private static final float EFFECT_VOLUME = 0.8f;
@@ -701,12 +697,6 @@ public final class OriginalAudio {
                 cue.compressedAsset.length() - ".gz".length());
     }
 
-    static String cachePath(Cue cue) {
-        String outputName = cue.compressedAsset.substring(0,
-                cue.compressedAsset.length() - ".gz".length());
-        return CACHE_ROOT + outputName.replaceAll("[^A-Za-z0-9._-]", "_");
-    }
-
     private void preload(Cue cue) {
         loadSound(cue);
     }
@@ -720,14 +710,11 @@ public final class OriginalAudio {
     }
 
     private Sound loadSound(Cue cue) {
-        if (Gdx.audio == null) {
+        if (Gdx.audio == null || Gdx.files == null) {
             return null;
         }
         try {
-            FileHandle file = unpack(cue);
-            if (file == null) {
-                return null;
-            }
+            FileHandle file = Gdx.files.internal(internalPath(cue));
             Sound sound = Gdx.audio.newSound(file);
             sounds.put(cue, sound);
             // All packaged cues are MPEG audio, whose minimum supported bitrate is
@@ -744,49 +731,20 @@ public final class OriginalAudio {
     }
 
     private Music loadAntiDefenseMusic(Cue cue, int repeats) {
-        String path = antiDefenseMusicPath(cue, repeats);
-        if (Gdx.audio == null || Gdx.files == null) return null;
-        try {
-            return Gdx.audio.newMusic(Gdx.files.internal(path));
-        } catch (RuntimeException exception) {
-            logFailure(cue, exception);
-            return null;
-        }
+        return loadMusic(cue, antiDefenseMusicPath(cue, repeats));
     }
 
     private Music loadMusic(Cue cue) {
-        if (Gdx.audio == null) {
+        return loadMusic(cue, internalPath(cue));
+    }
+
+    private Music loadMusic(Cue cue, String path) {
+        if (Gdx.audio == null || Gdx.files == null) {
             return null;
         }
         try {
-            FileHandle file = unpack(cue);
-            return file == null ? null : Gdx.audio.newMusic(file);
+            return Gdx.audio.newMusic(Gdx.files.internal(path));
         } catch (RuntimeException exception) {
-            logFailure(cue, exception);
-            return null;
-        }
-    }
-
-    private FileHandle unpack(Cue cue) {
-        if (Gdx.files == null) {
-            return null;
-        }
-        FileHandle cached = Gdx.files.local(cachePath(cue));
-        if (cached.exists() && cached.length() > 0) {
-            return cached;
-        }
-        FileHandle packagedAsset = Gdx.files.internal(internalPath(cue));
-        try (InputStream input = packagedAsset.read();
-             OutputStream output = cached.write(false)) {
-            byte[] buffer = new byte[16 * 1024];
-            int count;
-            while ((count = input.read(buffer)) >= 0) {
-                if (count > 0) {
-                    output.write(buffer, 0, count);
-                }
-            }
-            return cached;
-        } catch (IOException | RuntimeException exception) {
             logFailure(cue, exception);
             return null;
         }
