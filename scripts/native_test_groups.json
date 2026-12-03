@@ -481,6 +481,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "rivalCanReceiveAnotherOfferWhileItsPreviousOfferAwaitsAnAnswer"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "readyPlaneQueuesBiologicalPayloadForTheTouchedCity"
     ],
     [

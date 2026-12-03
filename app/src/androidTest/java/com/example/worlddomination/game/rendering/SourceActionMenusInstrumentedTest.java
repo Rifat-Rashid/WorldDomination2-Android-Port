@@ -24,6 +24,7 @@ import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
+import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
@@ -49,6 +50,87 @@ import static org.junit.Assert.*;
 /** Runs original menu controls through the real phone viewport and touch dispatcher. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceActionMenusInstrumentedTest {
+    @Test public void rivalCanReceiveAnotherOfferWhileItsPreviousOfferAwaitsAnAnswer() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = SettingsSaveLoadInstrumentedTest.newMatch();
+            SettingsSaveLoadInstrumentedTest.installMatch(app, state);
+            render(app);
+            Rectangle firstRival = ((Rectangle[]) field("portraitCards").get(app))[0];
+            assertEquals(0, state.getPlayerState(1).getLeaderId());
+            assertEquals(1, state.getPlayerState(2).getLeaderId());
+
+            for (int option = 0; option < 2; option++) {
+                assertEquals(option, state.getTurn());
+                assertFalse(state.getHuman().hasCeasefireWith(1));
+                if (option == 1) {
+                    GameState.DiplomacyProposal earlier = state.getPendingDiplomacyProposal(1);
+                    assertNotNull(earlier);
+                    assertEquals(0, earlier.optionIndex);
+                }
+
+                tap(app, firstRival);
+                assertEquals(GameState.Action.DIPLOMACY, state.getSelectedAction());
+                assertTrue("Rival portrait selects the leader on turn " + (option + 1),
+                        menu(app).hasLeader());
+                assertEquals(1, state.getSelectedTargetPlayer());
+                sourceControlTap(app, "diplomacy", option == 0 ? "btn1" : "btn2");
+                assertEquals(option, state.getSelectedDiplomacyOption());
+                assertTrue(menu(app).isAcceptVisible());
+                capture(app, "pending-diplomacy-offer-" + (option + 1) + ".png");
+                accept(app, state, GameState.Action.DIPLOMACY);
+                assertEquals(1, state.getQueuedTargetPlayer(0));
+
+                begin(app, GameState.Action.RESOURCES);
+                tap(app, (Rectangle) field("modalAccept").get(app));
+                assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(1));
+                confirmAndFinishPlayback(app, state);
+                assertEquals(option + 1, state.getTurn());
+            }
+
+            GameState.DiplomacyProposal replacement = state.getPendingDiplomacyProposal(1);
+            assertNotNull(replacement);
+            assertEquals(1, replacement.optionIndex);
+            assertEquals(2, state.getHuman().getCeasefireTurnsWith(1));
+            assertTrue(state.getMessages().contains("Diplomacy was accepted."));
+            capture(app, "pending-diplomacy-after-turn-2.png");
+
+            begin(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            begin(app, GameState.Action.MASS_MEDIA);
+            showDetails(app);
+            sourceTap(app, 307, 258);
+            assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
+            assertEquals(GameState.Action.MASS_MEDIA, state.getQueuedAction(1));
+            confirmAndFinishPlayback(app, state);
+            assertNull(state.getPendingDiplomacyProposal(1));
+            assertEquals(5, state.getHuman().getCeasefireTurnsWith(1));
+            capture(app, "pending-diplomacy-after-turn-3.png");
+        });
+    }
+
+    private static void confirmAndFinishPlayback(WorldDominationGame app, GameState game)
+            throws Exception {
+        Method update = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
+        update.setAccessible(true);
+        ConfirmTurnAnimation confirm = (ConfirmTurnAnimation) field("confirmTurnAnimation").get(app);
+        TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+        int turn = game.getTurn();
+        for (int tick = 0; tick < 30; tick++) {
+            update.invoke(app, 1f / 24f);
+            if (confirm.getFrame() == ConfirmTurnAnimation.OPEN_FRAME && !confirm.isAnimating()) break;
+        }
+        assertEquals("Two queued actions open the hatch on turn " + (turn + 1),
+                ConfirmTurnAnimation.OPEN_FRAME, confirm.getFrame());
+        tap(app, (Rectangle) field("confirmButton").get(app));
+        assertTrue("Confirm touch closes the hatch on turn " + (turn + 1), confirm.isPending());
+        for (int tick = 0; tick < 2000 && (game.getTurn() == turn || playback.isBlockingInput()); tick++) {
+            update.invoke(app, 1f / 24f);
+        }
+        assertEquals("The confirmed turn resolves", turn + 1, game.getTurn());
+        assertFalse("Battle playback returns control", playback.isBlockingInput());
+        render(app);
+    }
+
     @Test
     public void propagandaConfirmationWrapsAndPlacesTheOriginalStrengthField() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {

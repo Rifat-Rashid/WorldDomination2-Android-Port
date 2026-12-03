@@ -7,9 +7,47 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public final class SourceDiplomacyFeedbackTest {
+    @Test public void secondOfferCanBeQueuedBeforeTheFirstCeasefireStarts() {
+        GameSetup setup = new GameSetup(0L);
+        setup.setDifficulty(1);
+        assertTrue(setup.toggleOpponent(0));
+        assertTrue(setup.toggleOpponent(1));
+        GameState game = new GameState(setup);
+
+        propose(game, 1, 0);
+        resources(game);
+        game.confirmTurn();
+        assertEquals(0, game.getPendingDiplomacyProposal(1, 0).optionIndex);
+        assertFalse(game.getHuman().hasCeasefireWith(1));
+        assertEquals(96, game.getHuman().moneyMillions);
+        assertEquals(90, game.getPlayerState(1).moneyMillions);
+
+        propose(game, 1, 1);
+        resources(game);
+        game.confirmTurn();
+        assertEquals(1, game.getPendingDiplomacyProposal(1, 0).optionIndex);
+        assertEquals(2, game.getHuman().getCeasefireTurnsWith(1));
+        assertEquals(87, game.getHuman().moneyMillions);
+        assertEquals(145, game.getPlayerState(1).moneyMillions);
+        assertEquals(List.of("Diplomacy was accepted."), diplomacyMessages(game, 0));
+
+        resources(game);
+        game.selectAction(GameState.Action.MASS_MEDIA);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+        assertNull(game.getPendingDiplomacyProposal(1, 0));
+        assertEquals(5, game.getHuman().getCeasefireTurnsWith(1));
+        assertEquals(128, game.getHuman().moneyMillions);
+        assertEquals(135, game.getPlayerState(1).moneyMillions);
+        assertEquals(List.of("Diplomacy was accepted."), diplomacyMessages(game, 0));
+        game.selectAction(GameState.Action.DIPLOMACY);
+        assertFalse(game.selectDiplomacyTarget(1));
+    }
+
     @Test public void originalCampaignReportsBothAcceptedTermsToTheHumanProposer() {
         GameSetup setup = new GameSetup(129L);
         setup.setDifficulty(0);
@@ -57,11 +95,16 @@ public final class SourceDiplomacyFeedbackTest {
 
     private static void proposeAfterResources(GameState game, int receiver, int option) {
         resources(game);
+        propose(game, receiver, option);
+        game.confirmTurn();
+    }
+
+    private static void propose(GameState game, int receiver, int option) {
         game.selectAction(GameState.Action.DIPLOMACY);
         assertTrue(game.selectDiplomacyTarget(receiver));
         assertTrue(game.selectDiplomacyOption(option));
+        assertTrue(game.canAcceptDiplomacy());
         assertTrue(game.acceptSelectedAction());
-        game.confirmTurn();
     }
 
     private static void research(GameState game, String technology) {
