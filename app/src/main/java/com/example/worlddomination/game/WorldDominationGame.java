@@ -387,9 +387,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             new Rectangle[TechnologyScreenLayout.CARD_COUNT];
     private final String[] researchChoiceByCard =
             new String[TechnologyScreenLayout.CARD_COUNT];
-    private final StringBuilder selectedResearchSummary = new StringBuilder(128);
     private final int[] researchFrameIndexes = new int[TechnologyScreenLayout.CARD_COUNT];
-    private final Rectangle technologySelectedArea = new Rectangle();
     private final Rectangle[] productionSpecialStatFills = {
             new Rectangle(), new Rectangle(), new Rectangle(), new Rectangle()
     };
@@ -743,7 +741,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         for (int i = 0; i < technologyCards.length; i++) {
             TechnologyScreenLayout.setCardBounds(i, modal, technologyCards[i]);
         }
-        TechnologyScreenLayout.setSelectedBounds(modal, technologySelectedArea);
         TechnologyScreenLayout.setFooterButtonBounds(modal, true, technologyAccept);
         TechnologyScreenLayout.setFooterButtonBounds(modal, false, technologyCancel);
         float researchRowHeight = Math.min(18f, (modal.height - 83f) / RESEARCH_ROWS_PER_PAGE);
@@ -2117,7 +2114,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (action == TitleMenuLayout.Action.NEW_GAME) {
             requestSplashContinue();
         } else if (action == TitleMenuLayout.Action.CONTINUE || action == TitleMenuLayout.Action.BACK) {
-            showTitleSlots(action == TitleMenuLayout.Action.CONTINUE);
+            boolean choosingSave = action == TitleMenuLayout.Action.CONTINUE;
+            showTitleSlots(choosingSave);
+            if (choosingSave && latestTitleSave != null) {
+                startFlashAssetLoading();
+            }
         } else if (action.slotNumber > 0) {
             try {
                 restoreMatch(action.slotNumber);
@@ -3302,7 +3303,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private boolean showsActionCenterArtwork() {
         // The source ship target frame still draws its controls over the battlefield.
-        return isSelectingActionCity() ? sourceActionMenu.isCancelVisible() : modalOpen;
+        return isSelectingActionCity() ? sourceActionMenu.isCancelVisible()
+                : modalOpen && !isResearchArtworkPending();
+    }
+
+    /** Research Details can open as soon as its original artwork is ready. */
+    private boolean isResearchArtworkPending() {
+        return game.getSelectedAction() == GameState.Action.RESEARCH
+                && (flashAnimationAssets == null || !flashAnimationAssets.areResearchAssetsLoaded());
     }
 
     private void drawCenterViewButton(String text) {
@@ -3714,124 +3722,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawTechnologyModal() {
-        java.util.List<String> choices = game.getResearchChoices();
-        updateResearchChoiceCards(choices);
+        updateResearchChoiceCards(game.getResearchChoices());
         boolean showActions = game.getSelectedTechnology() != null;
-
-        if (drawOriginalTechnologyModal(showActions)) {
-            return;
-        }
-
-        shapes.setProjectionMatrix(camera.combined);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        drawPanelFill(modal);
-        shapes.end();
-
-        batch.setProjectionMatrix(camera.combined);
-        batch.begin();
-        drawPanelTexture(modal);
-        if (showActions) {
-            drawOriginalButton(technologyCancel);
-            drawOriginalButton(technologyAccept);
-        }
-        batch.end();
-
-        shapes.setProjectionMatrix(camera.combined);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(MODAL_ORANGE);
-        shapes.rect(modal.x + 3f, modal.y + modal.height - 29f,
-                modal.width - 6f, 25f);
-        shapes.rect(modal.x + 3f, modal.y + 3f, modal.width - 6f, 25f);
-        shapes.setColor(0.02f, 0.07f, 0.10f, 0.95f);
-        shapes.rect(technologySelectedArea.x, technologySelectedArea.y,
-                technologySelectedArea.width, technologySelectedArea.height);
-        for (int i = 0; i < technologyCards.length; i++) {
-            Rectangle card = technologyCards[i];
-            String technology = researchChoiceByCard[i];
-            boolean selected = technology != null
-                    && game.isResearchTechnologySelected(technology);
-            boolean available = technology != null && game.isResearchAvailable(technology);
-            if (technology == null) {
-                shapes.setColor(0.05f, 0.09f, 0.11f, 0.95f);
-            } else if (selected) {
-                shapes.setColor(0.12f, 0.30f, 0.35f, 0.98f);
-            } else if (available) {
-                shapes.setColor(0.08f, 0.17f, 0.21f, 0.98f);
-            } else {
-                shapes.setColor(0.10f, 0.10f, 0.11f, 0.96f);
-            }
-            shapes.rect(card.x, card.y, card.width, card.height);
-        }
-        if (showActions) {
-            drawButtonGradient(technologyCancel, false);
-            drawButtonGradient(technologyAccept, false);
-        }
-        shapes.end();
-
-        batch.begin();
-        font.setColor(Color.WHITE);
-        drawCentered("TECHNOLOGY", modal.x + modal.width / 2f,
-                modal.y + modal.height - 12f, 12f);
-        for (int i = 0; i < technologyCards.length; i++) {
-            Rectangle card = technologyCards[i];
-            String technology = researchChoiceByCard[i];
-            drawFittedCentered(RESEARCH_GROUP_LABELS[i],
-                    card.x + card.width / 2f, card.y + card.height - 7f,
-                    6.5f, card.width - 8f);
-            if (technology == null) {
-                font.setColor(DISABLED_TEXT);
-                drawFittedCentered("COMPLETED", card.x + card.width / 2f,
-                        card.y + card.height * 0.52f, 7f, card.width - 8f);
-                drawCentered("ALL", card.x + card.width / 2f, card.y + 12f, 6f);
-                continue;
-            }
-            boolean selected = game.isResearchTechnologySelected(technology);
-            boolean available = game.isResearchAvailable(technology);
-            font.setColor(available ? TITLE_TEXT : DISABLED_TEXT);
-            drawFittedCentered(game.getTechnologyLabel(technology),
-                    card.x + card.width / 2f, card.y + card.height * 0.55f,
-                    7f, card.width - 8f);
-            font.setColor(selected ? GOLD : available ? GREEN : RESEARCH_UNAVAILABLE_TEXT);
-            String status = selected ? "SELECTED"
-                    : available ? researchCostLabel(game.getTechnologyCost(technology))
-                    : "LOCKED";
-            drawFittedCentered(status, card.x + card.width / 2f,
-                    card.y + 12f, 6f, card.width - 8f);
-        }
-
-        CharSequence selectedCategories = selectedResearchCategoriesSummary();
-        font.setColor(TITLE_TEXT);
-        drawFittedCentered(selectedCategories, technologySelectedArea.x
-                        + technologySelectedArea.width / 2f,
-                technologySelectedArea.y + technologySelectedArea.height - 7f,
-                7f, technologySelectedArea.width - 12f);
-        font.setColor(GOLD);
-        selectedResearchSummary.setLength(0);
-        selectedResearchSummary.append("RESEARCH BUDGET  $")
-                .append(game.getSelectedResearchCostMillions()).append('M');
-        drawFittedCentered(selectedResearchSummary,
-                technologySelectedArea.x + technologySelectedArea.width / 2f,
-                technologySelectedArea.y + 14f, 7f,
-                technologySelectedArea.width - 12f);
-        if (showActions) {
-            font.setColor(TITLE_TEXT);
-            drawCentered("CANCEL", technologyCancel.x + technologyCancel.width / 2f,
-                    technologyCancel.y + technologyCancel.height / 2f + 3f, 8f);
-            drawCentered("ACCEPT", technologyAccept.x + technologyAccept.width / 2f,
-                    technologyAccept.y + technologyAccept.height / 2f + 3f, 8f);
-        }
-        batch.end();
-
-        shapes.begin(ShapeRenderer.ShapeType.Line);
-        for (Rectangle card : technologyCards) {
-            drawTechnologyFrame(card);
-        }
-        drawTechnologyFrame(technologySelectedArea);
-        drawPanelEdges(modal);
-        shapes.end();
-    }
-
-    private boolean drawOriginalTechnologyModal(boolean showActions) {
         for (int i = 0; i < researchFrameIndexes.length; i++) {
             String technology = researchChoiceByCard[i];
             if (technology == null) {
@@ -3858,7 +3750,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         batch.end();
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
-        return drawn;
     }
 
     private void drawOriginalTechnologyText() {
@@ -4003,15 +3894,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         font.setColor(Color.WHITE);
     }
 
-    private void drawTechnologyFrame(Rectangle rectangle) {
-        shapes.setColor(PANEL_EDGE);
-        shapes.rect(rectangle.x, rectangle.y, rectangle.width, rectangle.height);
-        shapes.setColor(0.65f, 0.77f, 0.81f, 1f);
-        shapes.line(rectangle.x + 5f, rectangle.y + rectangle.height - 1.5f,
-                rectangle.x + rectangle.width - 5f,
-                rectangle.y + rectangle.height - 1.5f);
-    }
-
     private void updateResearchChoiceCards(java.util.List<String> choices) {
         for (int i = 0; i < researchChoiceByCard.length; i++) {
             researchChoiceByCard[i] = null;
@@ -4025,47 +3907,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (card >= 0) {
                 researchChoiceByCard[card] = technology;
             }
-        }
-    }
-
-    private CharSequence selectedResearchCategoriesSummary() {
-        selectedResearchSummary.setLength(0);
-        boolean hasSelectedCategory = false;
-        for (int i = 0; i < researchChoiceByCard.length; i++) {
-            String technology = researchChoiceByCard[i];
-            if (technology == null || !game.isResearchTechnologySelected(technology)) {
-                continue;
-            }
-            if (hasSelectedCategory) {
-                selectedResearchSummary.append("  |  ");
-            }
-            selectedResearchSummary.append(RESEARCH_GROUP_LABELS[i]);
-            hasSelectedCategory = true;
-        }
-        if (!hasSelectedCategory) {
-            selectedResearchSummary.append("SELECT A TECHNOLOGY CATEGORY");
-        } else {
-            selectedResearchSummary.insert(0, "SELECTED  ");
-        }
-        return selectedResearchSummary;
-    }
-
-    private String researchCostLabel(int costMillions) {
-        switch (costMillions) {
-            case 5:
-                return "$5M";
-            case 10:
-                return "$10M";
-            case 15:
-                return "$15M";
-            case 20:
-                return "$20M";
-            case 40:
-                return "$40M";
-            case 50:
-                return "$50M";
-            default:
-                return "$" + costMillions + "M";
         }
     }
 
@@ -5387,7 +5228,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 && game.getHuman().alive && !isTurnInputBlocked()
                 && !settingsMenu.isOpen() && showExitPromptSeconds <= 0f
                 && !hasPendingHumanDiplomacy()
-                && (helpState.isOpen() ? !helpState.isVisible() : !modalOpen || isSelectingActionCity());
+                && (helpState.isOpen() ? !helpState.isVisible()
+                : !modalOpen || isResearchArtworkPending() || isSelectingActionCity());
     }
 
     private int populationPopupCityAt(float x, float y) {
@@ -5603,7 +5445,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             else activateSourceActionMenu(x, y, false);
             return;
         }
-        if (modalOpen) {
+        if (modalOpen && !isResearchArtworkPending()) {
             GameState.Action action = game.getSelectedAction();
             if (navViewport.contains(x, y)) {
                 activateNavigationRow(x, y);
