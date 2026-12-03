@@ -1,0 +1,187 @@
+{
+  "provenance": "Read-only RealTest SetupMenu and BattlePlayback. Turn 1 records live preparation anchors, which are carried into the isolated turn 2 presentation only.",
+  "seed": 12,
+  "difficulty": 2,
+  "opponents": [
+    0,
+    9,
+    18,
+    5
+  ],
+  "initialStock": 2,
+  "preLaunchStock": 2,
+  "resolvedStock": 1,
+  "preLaunchRandom": 0.873169601306292,
+  "canonicalRandom": 0.6593931588317239,
+  "strikes": [
+    {
+      "_a": 2,
+      "_b": 0,
+      "_city": 2,
+      "_casualties": 0
+    },
+    {
+      "_a": 1,
+      "_b": 0,
+      "_city": 1,
+      "_casualties": 0
+    }
+  ],
+  "defenseSlot": 1,
+  "firstLock": 195,
+  "firstLoss": 280,
+  "secondLock": 281,
+  "handoff": 344,
+  "checkpoints": [
+    {
+      "tick": 0,
+      "turretFrame": 1,
+      "privateRandom": 0.6221084267730591,
+      "first": {
+        "action": "default",
+        "moving": false,
+        "status": "alive"
+      },
+      "second": {
+        "action": "default",
+        "moving": false,
+        "status": "alive"
+      }
+    },
+    {
+      "tick": 194,
+      "turretFrame": 1,
+      "privateRandom": 0.2457591524104188,
+      "first": {
+        "action": "default",
+        "moving": false,
+        "status": "alive"
+      },
+      "second": {
+        "action": "default",
+        "moving": false,
+        "status": "alive"
+      }
+    },
+    {
+      "tick": 195,
+      "turretFrame": 32,
+      "privateRandom": 0.2457591524104188,
+      "first": {
+        "action": "default",
+        "moving": true,
+        "status": "alive"
+      },
+      "second": {
+        "action": "default",
+        "moving": false,
+        "status": "alive"
+      }
+    },
+    {
+      "tick": 196,
+      "turretFrame": 32,
+      "privateRandom": 0.2457591524104188,
+      "first": {
+        "action": "default",
+        "moving": true,
+        "status": "alive"
+      },
+      "second": {
+        "action": "default",
+        "moving": true,
+        "status": "alive"
+      }
+    },
+    {
+      "tick": 209,
+      "turretFrame": 32,
+      "privateRandom": 0.9656566882560107,
+      "first": {
+        "action": "none",
+        "moving": true,
+        "status": "alive"
+      },
+      "second": {
+        "action": "rocket_follow_ellipse_with_anti",
+        "moving": true,
+        "status": "alive"
+      }
+    },
+    {
+      "tick": 279,
+      "turretFrame": 30,
+      "privateRandom": 0.7424981452274061,
+      "first": {
+        "action": "rocket_explode_self",
+        "moving": true,
+        "status": "alive"
+      },
+      "second": {
+        "action": "none",
+        "moving": true,
+        "status": "alive"
+      }
+    },
+    {
+      "tick": 280,
+      "turretFrame": 30,
+      "privateRandom": 0.7424981452274061,
+      "first": {
+        "action": "dying",
+        "moving": true,
+        "status": "dead"
+      },
+      "second": {
+        "action": "rocket_explode_self",
+        "moving": true,
+        "status": "alive"
+      }
+    },
+    {
+      "tick": 281,
+      "turretFrame": 26,
+      "privateRandom": 0.7424981452274061,
+      "first": {
+        "action": "dying",
+        "moving": true,
+        "status": "dead"
+      },
+      "second": {
+        "action": "dying",
+        "moving": true,
+        "status": "dead"
+      }
+    },
+    {
+      "tick": 282,
+      "turretFrame": 26,
+      "privateRandom": 0.7424981452274061,
+      "first": {
+        "action": "dying",
+        "moving": true,
+        "status": "dead"
+      },
+      "second": {
+        "action": "dying",
+        "moving": true,
+        "status": "dead"
+      }
+    },
+    {
+      "tick": 343,
+      "turretFrame": 1,
+      "privateRandom": 0.7424981452274061,
+      "first": {
+        "action": "dying",
+        "moving": true,
+        "status": "dead"
+      },
+      "second": {
+        "action": "dying",
+        "moving": true,
+        "status": "dead"
+      }
+    }
+  ]
+}

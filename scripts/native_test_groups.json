@@ -84,6 +84,7 @@
     "com.example.worlddomination.game.rendering.SourceSiloRocketRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourcePreparedAirfieldLocationInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourcePairedRocketInterceptionInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseClockInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseRenderingInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceAircraftSmokeCropRenderingInstrumentedTest",
@@ -185,6 +186,7 @@
         "com.example.worlddomination.game.rendering.SourceNaturalRocketInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourcePreparedAirfieldLocationInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourcePairedRocketInterceptionInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseClockInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceAircraftSmokeCropRenderingInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceRocketImpactRenderingInstrumentedTest",
@@ -958,6 +960,10 @@
     [
       "com.example.worlddomination.game.rendering.SourceMixedPreparedDefenseInstrumentedTest",
       "airfieldAndSiloShareAnAntiRocketDefender"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourcePairedRocketInterceptionInstrumentedTest",
+      "oneDefenseInterceptsBothRocketsAndTransfersTheTurretLock"
     ],
     [
       "com.example.worlddomination.game.rendering.SourcePassedRocketDefenseClockInstrumentedTest",
