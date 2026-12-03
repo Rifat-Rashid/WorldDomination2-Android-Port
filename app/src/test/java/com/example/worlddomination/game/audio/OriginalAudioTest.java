@@ -2,11 +2,20 @@ package com.example.worlddomination.game.audio;
 
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.WeaponId;
+import com.badlogic.gdx.Audio;
+import com.badlogic.gdx.Files;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.zip.GZIPInputStream;
 
 import static org.junit.Assert.assertEquals;
@@ -15,6 +24,42 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public final class OriginalAudioTest {
+    @Rule public final TemporaryFolder temporary = new TemporaryFolder();
+
+    @Test
+    public void startupUsesPackagedMusicAndSoundsEvenWithTruncatedOldCopies() throws Exception {
+        FileHandle truncated = new FileHandle(temporary.newFile("partial.mp3"));
+        truncated.writeBytes(new byte[]{0}, false);
+        List<String> music = new ArrayList<>();
+        List<String> effects = new ArrayList<>();
+        Files previousFiles = Gdx.files;
+        Audio previousAudio = Gdx.audio;
+        try {
+            Gdx.files = (Files) Proxy.newProxyInstance(Files.class.getClassLoader(),
+                    new Class<?>[]{Files.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("local")) return truncated;
+                        if (method.getName().equals("internal")) return new FileHandle((String) args[0]);
+                        throw new AssertionError(method.getName());
+                    });
+            Gdx.audio = (Audio) Proxy.newProxyInstance(Audio.class.getClassLoader(),
+                    new Class<?>[]{Audio.class}, (proxy, method, args) -> {
+                        String path = ((FileHandle) args[0]).path();
+                        if (method.getName().equals("newMusic")) music.add(path);
+                        else if (method.getName().equals("newSound")) effects.add(path);
+                        else throw new AssertionError(method.getName());
+                        return null;
+                    });
+            new OriginalAudio().initialize();
+        } finally {
+            Gdx.files = previousFiles;
+            Gdx.audio = previousAudio;
+        }
+        assertEquals(List.of("original/runtime/audio/2_WDTheme.wav.mp3"), music);
+        assertTrue(effects.contains("original/runtime/audio/58_interface_startup.wav.mp3"));
+        assertTrue(effects.contains("original/runtime/audio/3_unit_Warrocket.wav.mp3"));
+        assertFalse(effects.contains(truncated.path()));
+    }
+
     @Test
     public void sourceAntiDefenseGroupsUsePretrimmedFiniteWavs() {
         assertEquals("generated/audio/anti-air-gun-eight.wav",
@@ -102,9 +147,6 @@ public final class OriginalAudioTest {
                 assertTrue("Audio asset is not an MP3 stream: " + cue.name(),
                         mpegSync || id3Header);
             }
-            assertTrue(OriginalAudio.cachePath(cue).endsWith(".mp3"));
-            assertTrue("Cache paths should be safe for Android filesystems",
-                    !OriginalAudio.cachePath(cue).contains(" "));
         }
     }
 

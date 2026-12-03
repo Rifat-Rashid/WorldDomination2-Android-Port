@@ -1,9 +1,11 @@
 package com.example.worlddomination.game.audio;
 
+import android.content.res.AssetFileDescriptor;
 import android.media.MediaMetadataRetriever;
 
 import androidx.lifecycle.Lifecycle;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Music;
@@ -59,9 +61,9 @@ public final class ThemeCompletionInstrumentedTest {
                 RecordingMusic music = recorded.get();
                 assertEquals(1, music.plays.get());
                 MediaMetadataRetriever metadata = new MediaMetadataRetriever();
-                try {
-                    metadata.setDataSource(Gdx.files.local(OriginalAudio.cachePath(
-                            OriginalAudio.Cue.THEME)).file().getAbsolutePath());
+                try (AssetFileDescriptor track = InstrumentationRegistry.getInstrumentation()
+                        .getTargetContext().getAssets().openFd("original/runtime/audio/2_WDTheme.wav.mp3")) {
+                    metadata.setDataSource(track.getFileDescriptor(), track.getStartOffset(), track.getLength());
                     String millis = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
                     assertNotNull(millis);
                     float duration = Long.parseLong(millis) / 1000f;
