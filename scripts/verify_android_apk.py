@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Check that the Android APK contains original audio and required libGDX natives."""
 
+from gzip import decompress
 from pathlib import Path
 import sys
-from zipfile import BadZipFile, ZipFile
+from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
 
 EXPECTED_ANDROID_ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
@@ -35,7 +36,14 @@ def main() -> int:
                     print(f"Missing packaged audio asset: {packaged_path}", file=sys.stderr)
                     return 1
 
+                if apk.getinfo(packaged_path).compress_type != ZIP_STORED:
+                    print(f"Android cannot open a descriptor for compressed audio: {packaged_path}", file=sys.stderr)
+                    return 1
+
                 data = apk.read(packaged_path)
+                if data != decompress(source.read_bytes()):
+                    print(f"Packaged audio differs from its original source: {packaged_path}", file=sys.stderr)
+                    return 1
                 has_mpeg_sync = len(data) >= 2 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0
                 if not (data.startswith(b"ID3") or has_mpeg_sync):
                     print(f"Packaged audio is not valid MP3 data: {packaged_path}", file=sys.stderr)

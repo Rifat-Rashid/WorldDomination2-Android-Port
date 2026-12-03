@@ -10,8 +10,11 @@ public final class TechnologyScreenLayout {
     public static final float SOURCE_ORIGIN_Y = 1.05f;
     public static final float ART_WIDTH = 365f;
     public static final float ART_HEIGHT = 275f;
-    // The seven original Flash tech clips appear in this order in centerScreen.
+    // Hit areas run down the left column first, then across the other columns.
     private static final int[] SOURCE_GROUP_ORDER = {1, 6, 4, 5, 7, 2, 3};
+    // Flash instances tech1..tech7 are rockets, aircraft, carriers, warheads,
+    // bioloads, infantry and intelligence, independently of their screen order.
+    private static final int[] CARD_BY_FLASH_CLIP = {0, 1, 4, 5, 6, 2, 3};
     private static final float[] SOURCE_X = {14f, 15f, 14f, 14f, 145f, 245f, 245f};
     private static final float[] SOURCE_Y = {39f, 92f, 141f, 194f, 38f, 36f, 80f};
     private static final float[] SOURCE_WIDTH = {111f, 111f, 111f, 111f, 96f, 110f, 110f};
@@ -22,6 +25,7 @@ public final class TechnologyScreenLayout {
     private static final float SELECTED_HEIGHT = 112f;
     private static final float STANDARD_COST_FIELD_X = 43.2f;
     private static final float STANDARD_COST_FIELD_Y = 2.2f;
+    private static final float INFANTRY_COST_FIELD_Y = 1.7f;
     private static final float CARRIER_COST_FIELD_X = 6.6f;
     private static final float CARRIER_COST_FIELD_Y = 71.7f;
     private static final float FLASH_TEXT_BASELINE_OFFSET = 5f;
@@ -44,6 +48,10 @@ public final class TechnologyScreenLayout {
     public static int sourceGroupAtCard(int cardIndex) {
         checkCard(cardIndex);
         return SOURCE_GROUP_ORDER[cardIndex];
+    }
+
+    public static int cardForFlashClip(int clipIndex) {
+        return CARD_BY_FLASH_CLIP[clipIndex];
     }
 
     public static int cardIndexForGroup(int group) {
@@ -75,8 +83,12 @@ public final class TechnologyScreenLayout {
     /** Source baseline for the first line in a technology clip's cost field. */
     public static float cardCostBaselineTop(int cardIndex) {
         checkCard(cardIndex);
-        float localY = SOURCE_GROUP_ORDER[cardIndex] == 7
-                ? CARRIER_COST_FIELD_Y : STANDARD_COST_FIELD_Y;
+        float localY = STANDARD_COST_FIELD_Y;
+        if (SOURCE_GROUP_ORDER[cardIndex] == 7) {
+            localY = CARRIER_COST_FIELD_Y;
+        } else if (SOURCE_GROUP_ORDER[cardIndex] == 4) {
+            localY = INFANTRY_COST_FIELD_Y;
+        }
         return SOURCE_ORIGIN_Y + SOURCE_Y[cardIndex] + localY + FLASH_TEXT_BASELINE_OFFSET;
     }
 
