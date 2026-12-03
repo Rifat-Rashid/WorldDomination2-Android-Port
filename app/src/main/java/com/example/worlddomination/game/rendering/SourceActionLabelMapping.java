@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.SourceCarrierBuildingFrames;
 
 import java.util.List;
 
@@ -10,7 +11,8 @@ public final class SourceActionLabelMapping {
 
     /** Ships contribute a label interval but get_playerAB_mc skips their clip. */
     public static boolean selectsBuilding(String frameName, GameState.Action label) {
-        return label != null && label == actionForFrame(frameName) && !"ship".equals(frameName);
+        return label != null && label == actionForFrame(frameName)
+                && !SourceCarrierBuildingFrames.AIRCRAFT_CARRIER.equals(frameName);
     }
 
     /** Returns null when the source building has no matching action-name entry. */
@@ -22,11 +24,11 @@ public final class SourceActionLabelMapping {
             case "tech":
             case "technology": return GameState.Action.RESEARCH;
             case "religion": return GameState.Action.MASS_MEDIA;
-            case "sub":
-            case "space":
-            case "ship":
-            case "silo":
-            case "airfield": return GameState.Action.PREPARED_ATTACK;
+            case SourceCarrierBuildingFrames.SUBMARINE:
+            case SourceCarrierBuildingFrames.SPACE_ROCKET:
+            case SourceCarrierBuildingFrames.AIRCRAFT_CARRIER:
+            case SourceCarrierBuildingFrames.SILO:
+            case SourceCarrierBuildingFrames.AIRFIELD: return GameState.Action.PREPARED_ATTACK;
             case "base":
             case "helipad":
             case "____":
@@ -64,10 +66,10 @@ public final class SourceActionLabelMapping {
 
     private static int preparedSelectionPriority(String frameName) {
         switch (frameName) {
-            case "silo": return 0;
-            case "airfield": return 1;
-            case "sub": return 2;
-            case "space": return 3;
+            case SourceCarrierBuildingFrames.SILO: return 0;
+            case SourceCarrierBuildingFrames.AIRFIELD: return 1;
+            case SourceCarrierBuildingFrames.SUBMARINE: return 2;
+            case SourceCarrierBuildingFrames.SPACE_ROCKET: return 3;
             default: return Integer.MAX_VALUE;
         }
     }

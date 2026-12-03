@@ -389,11 +389,15 @@ public final class GameState {
             return inventedTechnologies.contains(name);
         }
 
+        public boolean hasTechnology(WeaponId weapon) {
+            return weapon != null && hasTechnology(weapon.sourceId());
+        }
+
         /** Source TechTree.techLevel: sum the weights of every invented technology. */
         public int getTechnologyLevel() {
             int level = 0;
             for (TechnologyCatalog.Definition technology : TechnologyCatalog.all()) {
-                if (inventedTechnologies.contains(technology.name)) {
+                if (hasTechnology(technology.weaponId)) {
                     level += technology.strengthWeight;
                 }
             }
@@ -402,9 +406,9 @@ public final class GameState {
 
         /** Mirrors TechTree.allow_special from the reference game's unlock rule. */
         public boolean allowsSpecialTechnologies() {
-            int unlockedSpecialTechCount = hasTechnology("plane2") ? 1 : 0;
+            int unlockedSpecialTechCount = hasTechnology(WeaponId.PLANE2) ? 1 : 0;
             for (TechnologyCatalog.Definition technology : TechnologyCatalog.all()) {
-                if (technology.level == 4 && hasTechnology(technology.name)) {
+                if (technology.level == 4 && hasTechnology(technology.weaponId)) {
                     unlockedSpecialTechCount++;
                 }
             }
@@ -461,11 +465,6 @@ public final class GameState {
                 }
             }
             return technologyWeight + weaponStrength + moneyMillions;
-        }
-
-        private WeaponState weaponForTechnology(String technology) {
-            WeaponCatalog.Definition weapon = WeaponCatalog.byTechnology(technology);
-            return weapon == null ? null : weapons.get(weapon.id);
         }
 
         public Map<WeaponId, WeaponState> getWeapons() {
@@ -775,9 +774,10 @@ public final class GameState {
     private static final int[] PLAYER_RELIGION_ADDITION = {30, 30, 25};
     private static final int[] ENEMY_RELIGION_ADDITION = {45, 35, 25};
     private static final String PRODUCTION_REFUND_PREFIX = "Money returned from production: ";
-    private static final String[] STARTING_TECHNOLOGIES = {
-            "rocket1", "warhead1", "bioload1", "soldier1", "spy1", "plane1",
-            "antiAir", "antiRocket"
+    private static final WeaponId[] STARTING_TECHNOLOGIES = {
+            WeaponId.ROCKET1, WeaponId.WARHEAD1, WeaponId.BIOLOAD1,
+            WeaponId.SOLDIER1, WeaponId.SPY1, WeaponId.PLANE1,
+            WeaponId.ANTI_AIR, WeaponId.ANTI_ROCKET
     };
     private static final String[] STARTING_PRODUCTION_CATEGORIES = {
             "rockets", "warhead", "bioload", "soldier", "spy", "planes", "special", "defense"
@@ -1669,7 +1669,7 @@ public final class GameState {
                 continue;
             }
             player.inventedTechnologies.add(technology.name);
-            WeaponState weapon = player.weaponForTechnology(technology.name);
+            WeaponState weapon = player.weapons.get(technology.weaponId);
             if (weapon != null) {
                 weapon.active = true;
             }
@@ -1785,15 +1785,16 @@ public final class GameState {
 
     private static void initializeInventory(PlayerState player) {
         if (player.alive) {
-            Collections.addAll(player.inventedTechnologies, STARTING_TECHNOLOGIES);
+            for (WeaponId weapon : STARTING_TECHNOLOGIES) {
+                player.inventedTechnologies.add(weapon.sourceId());
+            }
         }
         for (WeaponCatalog.Definition definition : WeaponCatalog.all()) {
             WeaponState weapon = new WeaponState(definition);
             if (!player.alive) {
                 weapon.inStock = 0;
             }
-            weapon.active = player.alive
-                    && player.inventedTechnologies.contains(definition.technology);
+            weapon.active = player.alive && player.hasTechnology(definition.id);
             player.weapons.put(definition.id, weapon);
         }
     }
@@ -2111,13 +2112,13 @@ public final class GameState {
     private boolean isResearchChoice(String technology) {
         TechnologyCatalog.Definition definition = TechnologyCatalog.byName(technology);
         return definition != null && definition.group >= 1 && definition.group <= 7
-                && !getHuman().hasTechnology(definition.name)
+                && !getHuman().hasTechnology(definition.weaponId)
                 && technology.equals(nextUnresearchedTechnology(definition.group));
     }
 
     private String nextUnresearchedTechnology(int group) {
         for (TechnologyCatalog.Definition definition : TechnologyCatalog.all()) {
-            if (definition.group == group && !getHuman().hasTechnology(definition.name)) {
+            if (definition.group == group && !getHuman().hasTechnology(definition.weaponId)) {
                 return definition.name;
             }
         }
@@ -4278,7 +4279,7 @@ public final class GameState {
             if (researcher.id == 0) {
                 invalidateResearchChoices();
             }
-            WeaponState weapon = researcher.weaponForTechnology(technology.name);
+            WeaponState weapon = researcher.weapons.get(technology.weaponId);
             if (weapon != null) {
                 weapon.active = true;
             }
@@ -4448,7 +4449,8 @@ public final class GameState {
     }
 
     private static boolean isShipPreparation(ActionOrder order) {
-        return order.prepareCarrier && "ship".equals(order.actionBuildingFrameName);
+        return order.prepareCarrier
+                && SourceCarrierBuildingFrames.AIRCRAFT_CARRIER.equals(order.actionBuildingFrameName);
     }
 
     private static String sourceActionBuildingFrame(ActionOrder order, WeaponState weapon) {
@@ -4479,19 +4481,19 @@ public final class GameState {
                     return null;
                 }
                 if (weapon.definition.id.isRocket()) {
-                    return "silo";
+                    return SourceCarrierBuildingFrames.SILO;
                 }
                 if (weapon.definition.id.isPlane()) {
-                    return "airfield";
+                    return SourceCarrierBuildingFrames.AIRFIELD;
                 }
                 if (weapon.definition.id == WeaponId.SUB) {
-                    return "sub";
+                    return SourceCarrierBuildingFrames.SUBMARINE;
                 }
                 if (weapon.definition.id == WeaponId.SHIP) {
-                    return "ship";
+                    return SourceCarrierBuildingFrames.AIRCRAFT_CARRIER;
                 }
                 if (weapon.definition.id == WeaponId.SPACE) {
-                    return "space";
+                    return SourceCarrierBuildingFrames.SPACE_ROCKET;
                 }
                 return null;
             case DEFENSE:
@@ -4623,7 +4625,8 @@ public final class GameState {
             case PREPARED_ATTACK:
                 // Submarine preparation emits a dummy battle record, so the
                 // init queue assigns its building before the last queue.
-                return !order.prepareCarrier || "sub".equals(order.actionBuildingFrameName)
+                return !order.prepareCarrier
+                        || SourceCarrierBuildingFrames.SUBMARINE.equals(order.actionBuildingFrameName)
                         ? 0 : 4;
             case PRODUCTION:
             case RESEARCH:
@@ -5005,8 +5008,10 @@ public final class GameState {
     }
 
     private static boolean usesFixedPreparedLaunchSlot(String frame) {
-        return "silo".equals(frame) || "airfield".equals(frame)
-                || "ship".equals(frame) || "space".equals(frame);
+        return SourceCarrierBuildingFrames.SILO.equals(frame)
+                || SourceCarrierBuildingFrames.AIRFIELD.equals(frame)
+                || SourceCarrierBuildingFrames.AIRCRAFT_CARRIER.equals(frame)
+                || SourceCarrierBuildingFrames.SPACE_ROCKET.equals(frame);
     }
 
     private void publishCarrierPreparations(ActionOrder[] carrierPreparations) {
@@ -5609,7 +5614,7 @@ public final class GameState {
             return true;
         }
         for (TechnologyCatalog.Definition technology : TechnologyCatalog.all()) {
-            if (technology.group == group && player.hasTechnology(technology.name)) {
+            if (technology.group == group && player.hasTechnology(technology.weaponId)) {
                 return true;
             }
         }

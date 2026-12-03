@@ -292,16 +292,15 @@ public final class TurnPlanner {
     }
 
     private static double researchValue(PlayerState actor, TechnologyCatalog.Definition technology) {
-        WeaponCatalog.Definition equipment = WeaponCatalog.byTechnology(technology.name);
-        int desiredStock = equipment == null ? 0 : actor.getDesiredStock(equipment.id);
+        int desiredStock = actor.getDesiredStock(technology.weaponId);
         return 6 + technology.strengthWeight + desiredStock / 4d
                 + (technology.group == 4 ? 8 : 0)
-                + (technology.group == 2 && actor.hasTechnology("rocket1") ? 6 : 0)
-                + (technology.group == 1 && actor.hasTechnology("warhead1") ? 5 : 0);
+                + (technology.group == 2 && actor.hasTechnology(WeaponId.ROCKET1) ? 6 : 0)
+                + (technology.group == 1 && actor.hasTechnology(WeaponId.WARHEAD1) ? 5 : 0);
     }
 
     private static boolean canResearch(PlayerState actor, TechnologyCatalog.Definition technology) {
-        return technology != null && !actor.hasTechnology(technology.name)
+        return technology != null && !actor.hasTechnology(technology.weaponId)
                 && (!actor.human || technology.group <= 7)
                 && (technology.group != 7 || actor.allowsSpecialTechnologies())
                 && (technology.prerequisite == null || actor.hasTechnology(technology.prerequisite));
