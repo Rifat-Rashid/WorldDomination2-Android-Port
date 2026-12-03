@@ -221,9 +221,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     };
     private static final int[] EQUIPMENT_GROUP_STARTS = {0, 5, 8, 13, 18, 23, 28, 33};
     private static final int[] EQUIPMENT_GROUP_COUNTS = {4, 2, 4, 4, 4, 4, 4, 2};
-    private static final float[][] ISLAND_CENTERS = {
-            {286f, 160f}, {78f, 72f}, {472f, 65f}, {78f, 260f}, {478f, 270f}
-    };
     private static final Color PANEL = new Color(0.025f, 0.075f, 0.105f, 0.97f);
     private static final Color PANEL_EDGE = new Color(0.40f, 0.56f, 0.63f, 1f);
     private static final Color BUTTON = new Color(0.10f, 0.20f, 0.26f, 1f);
@@ -5412,41 +5409,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 payloads.get(preparedPayloadIndex));
     }
 
-    private void activateIsland(float x, float y) {
-        if (!mapBounds.contains(x, y)) {
-            return;
-        }
-        int selectedCity = cityRenderer == null ? -1
-                : cityRenderer.hitTest(x, y, mapBounds, game);
-        if (selectedCity >= 0) {
-            int owner = selectedCity / BattlefieldCityLayout.CITIES_PER_PLAYER;
-            sourceActionInstruction.onCityAttempt(owner, game.getHuman().hasCeasefireWith(owner));
-        }
-        if (selectedCity >= 0 && game.selectBattlefieldCity(
-                selectedCity / BattlefieldCityLayout.CITIES_PER_PLAYER,
-                selectedCity % BattlefieldCityLayout.CITIES_PER_PLAYER)) {
-            audio.play(OriginalAudio.Cue.UNIT_SELECT);
-            return;
-        }
-        int best = -1;
-        float bestDistance = Float.MAX_VALUE;
-        for (int i = 0; i < ISLAND_CENTERS.length; i++) {
-            float cx = mapBounds.x + mapBounds.width * ISLAND_CENTERS[i][0] / MAP_WIDTH;
-            float cy = mapBounds.y + mapBounds.height
-                    * (MAP_HEIGHT - ISLAND_CENTERS[i][1]) / MAP_HEIGHT;
-            float dx = x - cx;
-            float dy = y - cy;
-            float distance = dx * dx + dy * dy;
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = i;
-            }
-        }
-        float hitRadius = Math.max(26f, mapBounds.height * 0.13f);
-        if (best >= 0 && bestDistance <= hitRadius * hitRadius) {
-            game.selectIsland(best);
-            audio.play(OriginalAudio.Cue.UNIT_SELECT);
-        }
+    private void activateBattlefieldCity(float x, float y) {
+        if (!mapBounds.contains(x, y) || cityRenderer == null) return;
+        int address = cityRenderer.hitTest(x, y, mapBounds, game);
+        if (address < 0) return;
+        int owner = address / BattlefieldCityLayout.CITIES_PER_PLAYER;
+        int city = address % BattlefieldCityLayout.CITIES_PER_PLAYER;
+        sourceActionInstruction.onCityAttempt(owner, game.getHuman().hasCeasefireWith(owner));
+        if (game.selectBattlefieldCity(owner, city)) audio.play(OriginalAudio.Cue.UNIT_SELECT);
     }
 
     private boolean canInspectCityPopulation() {
@@ -5730,7 +5700,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (area == GESTURE_NAV) {
             activateNavigationRow(x, y);
         } else if (mapFrame.contains(x, y)) {
-            activateIsland(x, y);
+            activateBattlefieldCity(x, y);
         } else if (confirmButton.contains(x, y)) {
             if (confirmTurnAnimation.press(game.getQueuedActionCount(), turnPlaybackSequence.isBlockingInput())) {
                 audio.play(OriginalAudio.Cue.CONFIRM_CLOSE);
