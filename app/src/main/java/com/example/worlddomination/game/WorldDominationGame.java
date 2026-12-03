@@ -203,6 +203,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final Color BUTTON_SELECTED = new Color(0.12f, 0.34f, 0.45f, 1f);
     private static final Color RESEARCH_TOTAL_TEXT = new Color(0f, 36f / 255f, 60f / 255f, 1f);
     private static final Color RESEARCH_UNAVAILABLE_TEXT = new Color(0.95f, 0.36f, 0.25f, 1f);
+    private static final Color SOURCE_RESEARCH_PRICE_RED = new Color(0xcc0000ff);
     private static final Color DISABLED_TEXT = new Color(0.55f, 0.65f, 0.69f, 1f);
     private static final Color GREEN = new Color(0.17f, 0.95f, 0.30f, 1f);
     private static final Color SOURCE_CITY_WARNING_COLOR = new Color(0xff3f06ff);
@@ -3833,7 +3834,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private boolean drawOriginalTechnologyModal(boolean showActions) {
         for (int i = 0; i < researchFrameIndexes.length; i++) {
-            String technology = researchChoiceByCard[i];
+            String technology = researchChoiceByCard[TechnologyScreenLayout.cardForFlashClip(i)];
             if (technology == null) {
                 researchFrameIndexes[i] = -1;
                 continue;
@@ -3862,15 +3863,23 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawOriginalTechnologyText() {
-        for (int slot = 0; slot < technologyCards.length; slot++) {
+        int remaining = game.getTurnMoneyMillions() - game.getSelectedResearchCostMillions();
+        int lastQuotedCost = -1;
+        for (int clip = 0; clip < technologyCards.length; clip++) {
+            int slot = TechnologyScreenLayout.cardForFlashClip(clip);
             String technology = researchChoiceByCard[slot];
-            if (technology == null) {
+            String costText = " -- ";
+            if (technology != null) {
+                lastQuotedCost = game.getTechnologyCost(technology);
+                costText = "$ " + sourceMillions(lastQuotedCost);
+            } else if (TechnologyScreenLayout.sourceGroupAtCard(slot) == 2) {
+                // The completed Warhead clip removes its text1 field at depth 70.
                 continue;
             }
-            int cost = game.getTechnologyCost(technology);
-            boolean available = game.isResearchAvailable(technology);
-            String costText = "$ " + sourceMillions(cost);
-            Color costColor = available ? Color.BLACK : RESEARCH_UNAVAILABLE_TEXT;
+            // loadResearchFunc prices the quote against the whole draft. Python
+            // replaces a completed card's quote with dashes but retains its tint.
+            Color costColor = lastQuotedCost >= 0 && lastQuotedCost > remaining
+                    ? SOURCE_RESEARCH_PRICE_RED : Color.BLACK;
             if (TechnologyScreenLayout.sourceGroupAtCard(slot) == 7) {
                 drawSourceTextCentered(costText, TechnologyScreenLayout.cardCostCenter(slot),
                         TechnologyScreenLayout.cardCostBaselineTop(slot), 10f, costColor);

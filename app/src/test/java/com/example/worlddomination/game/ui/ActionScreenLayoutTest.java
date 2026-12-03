@@ -11,6 +11,22 @@ import static org.junit.Assert.assertTrue;
 
 public final class ActionScreenLayoutTest {
     @Test
+    public void researchClipsUseTheirAuthoredGroupsAndStagePositions() {
+        // Stage origins and desireGroup read from the original running tech1..tech7.
+        int[] groups = {1, 6, 7, 2, 3, 4, 5};
+        float[] stageX = {214.05f, 215.05f, 345.05f, 445.05f, 445.05f, 214.05f, 214.05f};
+        float[] stageY = {175.05f, 228.05f, 174.05f, 172.05f, 216.05f, 277.05f, 330.05f};
+        Rectangle modal = new Rectangle(0, 0, 365, 275);
+        for (int clip = 0; clip < groups.length; clip++) {
+            int card = TechnologyScreenLayout.cardForFlashClip(clip);
+            assertEquals(groups[clip], TechnologyScreenLayout.sourceGroupAtCard(card));
+            Rectangle box = TechnologyScreenLayout.setCardBounds(card, modal, new Rectangle());
+            assertEquals(stageX[clip], 205 + box.x, 0.001f);
+            assertEquals(stageY[clip], 135 + modal.height - box.y - box.height, 0.001f);
+        }
+    }
+
+    @Test
     public void everyNavigationActionAndSkipOpenTheirCenterDetails() {
         GameState.Action[] navigation = GameState.Action.navigationValues();
         assertEquals(9, navigation.length);
@@ -69,6 +85,7 @@ public final class ActionScreenLayoutTest {
     public void researchTextFieldsMatchTheirFlashTimelinePositions() {
         assertEquals(52.25f, TechnologyScreenLayout.cardCostX(0), 0.001f);
         assertEquals(47.25f, TechnologyScreenLayout.cardCostBaselineTop(0), 0.001f);
+        assertEquals(148.75f, TechnologyScreenLayout.cardCostBaselineTop(2), 0.001f);
         assertEquals(146.65f, TechnologyScreenLayout.cardCostX(4), 0.001f);
         assertEquals(115.75f, TechnologyScreenLayout.cardCostBaselineTop(4), 0.001f);
         assertEquals(144.55f, TechnologyScreenLayout.selectedNamesTextTop(), 0.001f);

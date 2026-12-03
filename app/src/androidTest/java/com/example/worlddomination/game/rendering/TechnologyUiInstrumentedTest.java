@@ -174,6 +174,11 @@ public final class TechnologyUiInstrumentedTest {
         assertTrue("Seeded source warhead is available", warhead >= 0);
         tap(app, cards[warhead]);
         render(app);
+        // The original seed-zero stage colors only Warhead (25 meg) green.
+        assertTrue("Selected warhead row", containsResearchInk(app, modal, 456, 198, 490, 210, 0x00ff00));
+        assertFalse("Unselected Seals row", containsResearchInk(app, modal, 226, 304, 262, 316, 0x00ff00));
+        assertTrue("Affordable, locked carrier still has a black price",
+                containsResearchInk(app, modal, 356, 248, 414, 255, 0x000000));
         assertInk(app, modal, 334.45f, 277, 431, 290, true, 336, 279, 405, 289);
         assertInk(app, modal, 334.45f, 290, 431, 303, true, 337, 291, 363, 301);
         assertInk(app, modal, 500, 278, 558, 291, true, 508, 280, 557, 287);
@@ -191,6 +196,8 @@ public final class TechnologyUiInstrumentedTest {
         // Costs remain one row per selected technology, independently of name wrapping.
         assertInk(app, modal, 500, 338, 558, 351, true, 508, 340, 557, 347);
         capture(app, "source-technology-six-selected.png");
+        assertTrue("Selected rocket quote turns source red when the draft exhausts funds",
+                containsResearchInk(app, modal, 264, 177, 325, 188, 0xcc0000));
         for (int i = 0; i < choices.length; i++) {
             if (choices[i] != null && game.isResearchTechnologySelected(choices[i])) tap(app, cards[i]);
         }
@@ -203,6 +210,37 @@ public final class TechnologyUiInstrumentedTest {
         return ((Viewport) field("viewport").get(app)).project(new Vector2(
                 modal.x + (x - 205f) * modal.width / 365f,
                 modal.y + modal.height - (y - 135f) * modal.height / 275f));
+    }
+
+    private static boolean containsResearchInk(WorldDominationGame app, Rectangle modal,
+                                               int left, int top, int right, int bottom, int rgb)
+            throws Exception {
+        Vector2 a = sourcePoint(app, modal, left, top);
+        Vector2 b = sourcePoint(app, modal, right, bottom);
+        int x = (int) Math.ceil(a.x), y = (int) Math.ceil(b.y);
+        Pixmap pixels = ScreenUtils.getFrameBufferPixmap(x, y,
+                Math.max(1, (int) b.x - x), Math.max(1, (int) a.y - y));
+        // At 640x320 the price glyphs have fractional coverage throughout.
+        // Check the ink composited over its authored orange header or navy card.
+        int background = rgb == 0x00ff00 ? 0x00243c : 0xff7800;
+        int bgRed = background >>> 16, bgGreen = background >>> 8 & 255, bgBlue = background & 255;
+        try {
+            for (int py = 0; py < pixels.getHeight(); py++) {
+                for (int px = 0; px < pixels.getWidth(); px++) {
+                    int pixel = pixels.getPixel(px, py);
+                    float coverage = ((pixel >>> 16 & 255) - bgGreen)
+                            / (float) ((rgb >>> 8 & 255) - bgGreen);
+                    float expectedRed = bgRed + coverage * ((rgb >>> 16) - bgRed);
+                    float expectedBlue = bgBlue + coverage * ((rgb & 255) - bgBlue);
+                    if (coverage >= .3f && coverage <= 1.02f
+                            && Math.abs((pixel >>> 24) - expectedRed) < 12
+                            && Math.abs((pixel >>> 8 & 255) - expectedBlue) < 12) return true;
+                }
+            }
+            return false;
+        } finally {
+            pixels.dispose();
+        }
     }
 
     private static boolean sourceFooterAreaIsBlank(WorldDominationGame app, Rectangle modal,
