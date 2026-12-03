@@ -5,8 +5,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.JsonReader;
@@ -15,6 +20,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.audio.OriginalAudio.Cue;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
@@ -608,6 +614,70 @@ public final class ActionSlotsInstrumentedTest {
         SourceRivalRelationship relationship = (SourceRivalRelationship) field("rivalRelationship").get(app);
         assertEquals("An empty meter has no relationship rollover",
                 SourceRivalRelationship.BLANK_TEXT_FRAME, relationship.getTextFrame());
+        assertRivalMeterBatching(app, game, cards);
+    }
+
+    private static void assertRivalMeterBatching(WorldDominationGame app, GameState game, Rectangle[] cards)
+            throws Exception {
+        OriginalFlashAnimationAssets assets = (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
+        TextureRegion backing = assets.getShape(OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
+        assertNotNull(backing);
+        SpriteBatch batch = (SpriteBatch) field("batch").get(app);
+        Matrix4 projection = new Matrix4(batch.getProjectionMatrix());
+        Matrix4 transform = new Matrix4(batch.getTransformMatrix());
+        float packedColor = batch.getPackedColor();
+        FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 512, 96, false);
+        try {
+            Rectangle header = (Rectangle) field("centerHeader").get(app);
+            batch.setProjectionMatrix(new Matrix4().setToOrtho2D(header.x, header.y, header.width, header.height));
+            batch.setTransformMatrix(new Matrix4());
+            batch.setColor(.6f, .7f, .8f, .9f);
+            byte[] grouped = rasterizeRivalMeters(app, buffer, batch, gameApp -> invoke(gameApp, "drawPortraitMeters"));
+            assertEquals("Grouped draw submits the backing page and the fill page once each", 2, batch.renderCalls);
+
+            SourceRivalStatusRenderer interleaved = new SourceRivalStatusRenderer();
+            TextureRegion crop = new TextureRegion();
+            GameState.PlayerState opponent = game.getPlayerState(1);
+            byte[] alternating = rasterizeRivalMeters(app, buffer, batch, gameApp -> {
+                for (int slot = 0; slot < cards.length; slot++) {
+                    Rectangle meter = sourceMeterBounds(cards[slot]);
+                    crop.setRegion(backing, 95 + 93 * slot, 45, 8, 72);
+                    float previous = batch.getPackedColor();
+                    batch.setColor(1f, 1f, 1f, 1f);
+                    batch.draw(crop, meter.x, meter.y, meter.width, meter.height);
+                    batch.setPackedColor(previous);
+                    interleaved.draw(batch, assets, cards[slot], slot + 1,
+                            slot == 0 ? opponent.getPlayerColor() : 0,
+                            slot == 0 ? opponent.getRegardTowardExact(0) : 100d, 0f);
+                }
+            });
+            assertEquals("Alternating backings and fills submits both pages per well", 8, batch.renderCalls);
+            assertArrayEquals("Grouping disjoint wells preserves their rendered pixels", alternating, grouped);
+        } finally {
+            batch.setProjectionMatrix(projection);
+            batch.setTransformMatrix(transform);
+            batch.setPackedColor(packedColor);
+            buffer.dispose();
+            ((Viewport) field("viewport").get(app)).apply();
+        }
+    }
+
+    private static byte[] rasterizeRivalMeters(WorldDominationGame app, FrameBuffer buffer, SpriteBatch batch,
+                                                SourceBattleCleanupInstrumentedTest.GameCheck draw) throws Exception {
+        float packedColor = batch.getPackedColor();
+        buffer.begin();
+        try {
+            Gdx.gl.glClearColor(.12f, .18f, .22f, 1f);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+            batch.begin();
+            draw.run(app);
+            batch.end();
+            assertEquals("Drawing the meter restores the incoming batch tint", packedColor, batch.getPackedColor(), 0f);
+            return ScreenUtils.getFrameBufferPixels(0, 0, buffer.getWidth(), buffer.getHeight(), false);
+        } finally {
+            if (batch.isDrawing()) batch.end();
+            buffer.end();
+        }
     }
 
     private static void assertRivalStatus(WorldDominationGame app, GameState state,

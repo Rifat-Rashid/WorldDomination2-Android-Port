@@ -2714,6 +2714,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void drawPortraitMeters() {
         if (flashAnimationAssets == null) return;
+        rivalStatusRenderer.drawBackings(batch, flashAnimationAssets, portraitCards);
         boolean allowPulse = canInspectRivalRelationship();
         for (int i = 0; i < portraitCards.length; i++) {
             int playerId = portraitPlayerIds[i];

@@ -26,6 +26,21 @@ public final class SourceRivalStatusRenderer {
     private final TextureRegion pulseCrop = new TextureRegion();
     private final Rectangle meter = new Rectangle();
 
+    public void drawBackings(SpriteBatch batch, OriginalFlashAnimationAssets assets, Rectangle[] cards) {
+        TextureRegion backing = assets.getShape(OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
+        if (backing == null) return;
+        float packedColor = batch.getPackedColor();
+        batch.setColor(Color.WHITE);
+        // These four non-overlapping crops share an atlas page.
+        for (int slot = 0; slot < cards.length; slot++) {
+            RivalPortraitLayout.regardMeterBounds(cards[slot], meter);
+            // Phone stage crop (278 + 93 * slot, 16) within the HUD bitmap at (183, -29).
+            meterCrop.setRegion(backing, 95 + 93 * slot, 45, 8, 72);
+            batch.draw(meterCrop, meter.x, meter.y, meter.width, meter.height);
+        }
+        batch.setPackedColor(packedColor);
+    }
+
     public void draw(SpriteBatch batch, OriginalFlashAnimationAssets assets, Rectangle card,
                      int playerId, int countryColor, double regard, float pulseOpacity) {
         int slot = playerId - 1;
@@ -40,17 +55,9 @@ public final class SourceRivalStatusRenderer {
                     (card.width - 14f) * visible / 68f, 2f);
         }
 
-        RivalPortraitLayout.regardMeterBounds(card, meter);
-        TextureRegion backing = assets.getShape(OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
-        if (backing != null) {
-            // Phone stage crop (278 + 93 * slot, 16) within the HUD bitmap at (183, -29).
-            meterCrop.setRegion(backing, 95 + 93 * slot, 45, 8, 72);
-            batch.setColor(Color.WHITE);
-            batch.draw(meterCrop, meter.x, meter.y, meter.width, meter.height);
-        }
-
         TextureRegion mask = assets.getRivalRegardMask();
         if (mask != null) {
+            RivalPortraitLayout.regardMeterBounds(card, meter);
             // The existing meter maps an 8 by 72 stage crop into its well.
             float scaleX = meter.width / 8f;
             float scaleY = meter.height / 72f;
