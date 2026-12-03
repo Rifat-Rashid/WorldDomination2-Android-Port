@@ -3,7 +3,6 @@ package com.example.worlddomination.game.ai;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.TechnologyCatalog;
-import com.example.worlddomination.game.simulation.WeaponCatalog;
 import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.WeaponId.Family;
 
@@ -615,13 +614,13 @@ public final class OpponentAI {
 
         double personalityResearchBonus = 0;
         if (player.isSpecialPerson() && production > 0) {
-            if (!player.hasTechnology("ship") || !player.hasTechnology("warhead3")) {
+            if (!player.hasTechnology(WeaponId.SHIP) || !player.hasTechnology(WeaponId.WARHEAD3)) {
                 personalityResearchBonus += production;
                 production = -10;
             }
         }
         if (player.isSuicidePerson() && production > 0
-                && !player.hasTechnology("soldier4")) {
+                && !player.hasTechnology(WeaponId.SOLDIER4)) {
             personalityResearchBonus += production;
         }
 
@@ -637,8 +636,8 @@ public final class OpponentAI {
             resources += research;
             research = 10;
         }
-        if (player.isSpecialPerson() && player.hasTechnology("ship")
-                && player.hasTechnology("warhead3") && research > 0) {
+        if (player.isSpecialPerson() && player.hasTechnology(WeaponId.SHIP)
+                && player.hasTechnology(WeaponId.WARHEAD3) && research > 0) {
             production += research;
             research = -100;
         }
@@ -749,7 +748,7 @@ public final class OpponentAI {
         int satisfied = 0;
         for (GameState.WeaponState weapon : player.getWeapons().values()) {
             if (weapon.definition.productionGroup == 8
-                    || !player.hasTechnology(weapon.definition.technology)) {
+                    || !player.hasTechnology(weapon.definition.id)) {
                 continue;
             }
             researched++;
@@ -765,7 +764,7 @@ public final class OpponentAI {
         for (WeaponId id : payloads) {
             GameState.WeaponState weapon = player.getWeapons().get(id);
             if (weapon != null && (weapon.definition.level == 1
-                    || player.hasTechnology(weapon.definition.technology))) {
+                    || player.hasTechnology(weapon.definition.id))) {
                 best = Math.max(best, weapon.definition.maxKillsMillions);
             }
         }
@@ -1878,7 +1877,7 @@ public final class OpponentAI {
         for (int index = technologyDefinitions.size() - 1; index >= 0; index--) {
             TechnologyCatalog.Definition technology = technologyDefinitions.get(index);
             if ((technology.group == 7 && !player.allowsSpecialTechnologies())
-                    || player.hasTechnology(technology.name)
+                    || player.hasTechnology(technology.weaponId)
                     || player.moneyMillions <= technology.costMillions
                     || (technology.prerequisite != null
                     && !player.hasTechnology(technology.prerequisite))) {
@@ -1911,8 +1910,7 @@ public final class OpponentAI {
 
     private static int desiredStockForTechnology(GameState.PlayerState player,
                                                  TechnologyCatalog.Definition technology) {
-        WeaponCatalog.Definition equipment = WeaponCatalog.byTechnology(technology.name);
-        return equipment == null ? 0 : player.getDesiredStock(equipment.id);
+        return player.getDesiredStock(technology.weaponId);
     }
 
     static GameState.PlayerState mostHostileTarget(GameState state,
