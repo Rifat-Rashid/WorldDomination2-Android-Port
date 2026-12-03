@@ -13,11 +13,11 @@ import static org.junit.Assert.*;
 /** Synthetic production visits exercising source Presenter.py:777-785. */
 public final class SourceEasySpyProductionTest {
     @Test public void easyAiScoresButDoesNotBuySpy3OrSpy4() throws Exception {
-        for (String high : new String[]{"spy3", "spy4"}) {
+        for (WeaponId high : new WeaponId[]{WeaponId.SPY3, WeaponId.SPY4}) {
             Scenario s = new Scenario(0, false, high);
             assertEquals(0L, s.resolve());
             assertEquals(0, s.high.inStock);
-            assertEquals(Map.of("spy1", s.budget() / 5), s.purchases);
+            assertEquals(Map.of(WeaponId.SPY1, s.budget() / 5), s.purchases);
             assertEquals(s.budget() / 5, s.low.inStock);
             assertEquals(100 - s.budget(), s.player.moneyMillions);
             assertEquals(0, s.player.score);
@@ -30,11 +30,11 @@ public final class SourceEasySpyProductionTest {
     }
 
     @Test public void mediumAiPurchasesBothLevelsNormally() throws Exception {
-        for (String high : new String[]{"spy3", "spy4"}) {
+        for (WeaponId high : new WeaponId[]{WeaponId.SPY3, WeaponId.SPY4}) {
             Scenario s = new Scenario(1, false, high);
             assertEquals(0L, s.resolve());
             assertEquals(1, s.high.inStock);
-            assertEquals(Map.of("spy1", 1, high, 1), s.purchases);
+            assertEquals(Map.of(WeaponId.SPY1, 1, high, 1), s.purchases);
             assertEquals(1, s.low.inStock);
             assertEquals(100 - s.budget(), s.player.moneyMillions);
             assertEquals(2001L * (s.high.definition.level + 1), s.player.score);
@@ -43,11 +43,11 @@ public final class SourceEasySpyProductionTest {
     }
 
     @Test public void easyHumanPurchasesHighLevelSpyNormally() throws Exception {
-        for (String high : new String[]{"spy3", "spy4"}) {
+        for (WeaponId high : new WeaponId[]{WeaponId.SPY3, WeaponId.SPY4}) {
             Scenario s = new Scenario(0, true, high);
             assertEquals(0L, s.resolve());
             assertEquals(1, s.high.inStock);
-            assertEquals(Map.of("spy1", 1, high, 1), s.purchases);
+            assertEquals(Map.of(WeaponId.SPY1, 1, high, 1), s.purchases);
             assertEquals(1, s.low.inStock);
             assertEquals(100 - s.budget(), s.player.moneyMillions);
             assertEquals(0, s.player.score);
@@ -57,17 +57,17 @@ public final class SourceEasySpyProductionTest {
 
     private static final class Scenario {
         final PickHighThenLow random = new PickHighThenLow();
-        final Map<String, Integer> purchases = new HashMap<>();
+        final Map<WeaponId, Integer> purchases = new HashMap<>();
         final GameState game;
         final GameState.PlayerState player;
         final GameState.WeaponState low, high;
-        Scenario(int difficulty, boolean human, String highName) {
+        Scenario(int difficulty, boolean human, WeaponId highName) {
             game = new GameState(difficulty, random);
             player = game.getPlayerState(human ? 0 : 1);
             for (GameState.WeaponState weapon : player.getWeapons().values()) {
-                if ("spy".equals(weapon.definition.type)) { weapon.active = false; weapon.inStock = 0; }
+                if (weapon.definition.id.isSpy()) { weapon.active = false; weapon.inStock = 0; }
             }
-            low = player.getWeapons().get("spy1");
+            low = player.getWeapons().get(WeaponId.SPY1);
             high = player.getWeapons().get(highName);
             low.active = true; high.active = true;
             player.moneyMillions = 100;

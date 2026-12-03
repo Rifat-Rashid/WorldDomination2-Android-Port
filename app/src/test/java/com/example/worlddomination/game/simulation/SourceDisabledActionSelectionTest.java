@@ -84,7 +84,7 @@ public final class SourceDisabledActionSelectionTest {
         switch (action) {
             case ATTACK:
                 assertTrue(game.configureAttack(control.getInt("target"), control.getInt("city"),
-                        control.getString("weapon")));
+                        WeaponId.fromSourceId(control.getString("weapon"))));
                 break;
             case PROPAGANDA:
                 assertTrue(game.configurePropaganda(control.getInt("target"), control.getInt("city")));

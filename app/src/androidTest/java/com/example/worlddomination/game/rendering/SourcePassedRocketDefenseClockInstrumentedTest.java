@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -39,7 +40,7 @@ public final class SourcePassedRocketDefenseClockInstrumentedTest {
             Method fixed = WorldDominationGame.class.getDeclaredMethod("fixedUpdate",float.class);
             fixed.setAccessible(true);
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedCarrier("rocket1"));
+            assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
             assertTrue(game.acceptSelectedAction());
             game.selectAction(GameState.Action.RESOURCES);
             assertTrue(game.acceptSelectedAction());
@@ -47,7 +48,7 @@ public final class SourcePassedRocketDefenseClockInstrumentedTest {
             for (int i=0; i<1200 && cities.isBattleActive(); i++) fixed.invoke(app,1f/24f);
             assertFalse("legal preparation playback completes",cities.isBattleActive());
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedLaunch(1,2,"bioload1"));
+            assertTrue(game.configurePreparedLaunch(1,2,WeaponId.BIOLOAD1));
             assertTrue(game.acceptSelectedAction());
             game.selectAction(GameState.Action.RESOURCES);
             assertTrue(game.acceptSelectedAction());
@@ -55,10 +56,10 @@ public final class SourcePassedRocketDefenseClockInstrumentedTest {
             assertEquals(22,game.getTurn());
             GameState.CombatEvent strike=null;
             for(GameState.CombatEvent event:game.getLastTurnCombatEvents())
-                if(event.attackerPlayerId==0 && "rocket1".equals(event.weaponName)) strike=event;
+                if(event.attackerPlayerId==0 && event.weaponName == WeaponId.ROCKET1) strike=event;
             assertNotNull("legal rocket event",strike);
             assertEquals(GameState.CombatEventType.STRIKE_IMPACT,strike.type);
-            assertEquals("antiRocket",strike.counterWeaponName);
+            assertEquals(WeaponId.ANTI_ROCKET,strike.counterWeaponName);
             @SuppressWarnings("unchecked") List<FlashRocketAnimation> rockets =
                     (List<FlashRocketAnimation>) field(WorldDominationGame.class,"rocketBattleAnimations").get(app);
             FlashRocketAnimation rocket = null;

@@ -7,6 +7,7 @@ import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -123,33 +124,33 @@ public final class CarrierSortieInstrumentedTest {
         for (GameState.WeaponState weapon : opponent.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        stock(opponent, "warhead1", 2);
-        stock(opponent, "bioload1", 1);
-        stock(opponent, "ship", 0);
+        stock(opponent, WeaponId.WARHEAD1, 2);
+        stock(opponent, WeaponId.BIOLOAD1, 1);
+        stock(opponent, WeaponId.SHIP, 0);
         setPreparedCarrier(opponent);
 
         GameState.PlayerState human = state.getHuman();
-        stock(human, "ship", 1);
-        stock(human, "warhead1", 2);
+        stock(human, WeaponId.SHIP, 1);
+        stock(human, WeaponId.WARHEAD1, 2);
         setPreparedCarrier(human);
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedShipStrike(1, 0, "warhead1"));
-        assertTrue(state.configurePreparedShipStrike(1, 1, "warhead1"));
+        assertTrue(state.configurePreparedShipStrike(1, 0, WeaponId.WARHEAD1));
+        assertTrue(state.configurePreparedShipStrike(1, 1, WeaponId.WARHEAD1));
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
         return state;
     }
 
-    private static void stock(GameState.PlayerState player, String name, int count) {
+    private static void stock(GameState.PlayerState player, WeaponId name, int count) {
         GameState.WeaponState weapon = player.getWeapons().get(name);
-        assertNotNull(name, weapon);
+        assertNotNull(name.sourceId(), weapon);
         weapon.active = true;
         weapon.inStock = count;
     }
 
     private static void setPreparedCarrier(GameState.PlayerState player) throws Exception {
-        field(GameState.PlayerState.class, "preparedCarrierName").set(player, "ship");
+        field(GameState.PlayerState.class, "preparedCarrierName").set(player, WeaponId.SHIP);
     }
 
     private static Field field(Class<?> owner, String name) throws Exception {

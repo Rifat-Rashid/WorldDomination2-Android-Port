@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import org.junit.Test;
@@ -43,7 +44,7 @@ public final class ActionRevealSlotParityTest {
         for (JsonValue order : source.get("orders")) {
             String action = order.getString("action");
             if ("attack".equals(action) || "preAttack".equals(action)) {
-                GameState.WeaponState weapon = game.getHuman().getWeapons().get(order.getString("weapon"));
+                GameState.WeaponState weapon = game.getHuman().getWeapons().get(WeaponId.fromSourceId(order.getString("weapon")));
                 assertNotNull(name, weapon);
                 weapon.active = true;
                 weapon.inStock = 2;
@@ -70,11 +71,11 @@ public final class ActionRevealSlotParityTest {
                 case "religion": game.selectAction(GameState.Action.MASS_MEDIA); break;
                 case "attack":
                     game.selectAction(GameState.Action.ATTACK);
-                    assertTrue(name, game.configureAttack(order.getInt("target"), order.getInt("city"), order.getString("weapon")));
+                    assertTrue(name, game.configureAttack(order.getInt("target"), order.getInt("city"), WeaponId.fromSourceId(order.getString("weapon"))));
                     break;
                 case "preAttack":
                     game.selectAction(GameState.Action.PREPARED_ATTACK);
-                    assertTrue(name, game.configurePreparedCarrier(order.getString("weapon")));
+                    assertTrue(name, game.configurePreparedCarrier(WeaponId.fromSourceId(order.getString("weapon"))));
                     break;
                 default: fail("Unknown source order " + action);
             }

@@ -17,6 +17,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -37,12 +38,12 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
             BattlefieldCityRenderer cities=(BattlefieldCityRenderer)field(WorldDominationGame.class,"cityRenderer").get(app);
             cities.reset(game);((SourceBattleRecordClock)field(WorldDominationGame.class,"battleRecordClock").get(app)).reset();
             Method step=WorldDominationGame.class.getDeclaredMethod("fixedUpdate",float.class);step.setAccessible(true);
-            game.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(game.configurePreparedCarrier("rocket1"));
+            game.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
             assertTrue(game.acceptSelectedAction());game.selectAction(GameState.Action.RESOURCES);assertTrue(game.acceptSelectedAction());
             call(app,"confirmTurnAndPreparePlayback");
             for(int i=0;i<1200&&cities.isBattleActive();i++)step.invoke(app,1f/24f);
             assertFalse(cities.isBattleActive());
-            game.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(game.configurePreparedLaunch(1,2,"bioload1"));
+            game.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(game.configurePreparedLaunch(1,2,WeaponId.BIOLOAD1));
             assertTrue(game.acceptSelectedAction());game.selectAction(GameState.Action.RESOURCES);assertTrue(game.acceptSelectedAction());
             call(app,"confirmTurnAndPreparePlayback");
             @SuppressWarnings("unchecked") List<SourceRocketDisplayDepths> depths=(List<SourceRocketDisplayDepths>)
@@ -80,12 +81,12 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
     }
 
     @Test public void successfulBioloadUsesRegisteredTargetArtwork() throws Exception {
-        verifyPayload("bioload1",7,1528,-29f,-38f);
+        verifyPayload(WeaponId.BIOLOAD1,7,1528,-29f,-38f);
     }
     @Test public void successfulWarheadUsesRegisteredTargetArtwork() throws Exception {
-        verifyPayload("warhead1",5,1760,-30f,-42f);
+        verifyPayload(WeaponId.WARHEAD1,5,1760,-30f,-42f);
     }
-    private static void verifyPayload(String payload,int sourceFrame,int shape,float originX,float originY)
+    private static void verifyPayload(WeaponId payload,int sourceFrame,int shape,float originX,float originY)
             throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             Method initial=SourceSiloRocketClockInstrumentedTest.class.getDeclaredMethod("initial",boolean.class);
@@ -94,7 +95,7 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
                 while(game.getPendingHumanDiplomacyProposal()!=null)
                     assertTrue(game.respondToDiplomacyProposal(false));
                 game.selectAction(GameState.Action.PRODUCTION);
-                assertTrue(game.configureProduction(payload.startsWith("warhead")?"warhead":"bioload",100));
+                assertTrue(game.configureProduction(payload.isWarhead()?"warhead":"bioload",100));
                 assertTrue(game.acceptSelectedAction());game.selectAction(GameState.Action.RESOURCES);
                 assertTrue(game.acceptSelectedAction());game.confirmTurn();
             }
@@ -104,7 +105,7 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
             cities.reset(game);((SourceBattleRecordClock)field(WorldDominationGame.class,"battleRecordClock").get(app)).reset();
             Method step=WorldDominationGame.class.getDeclaredMethod("fixedUpdate",float.class);step.setAccessible(true);
             while(game.getPendingHumanDiplomacyProposal()!=null)assertTrue(game.respondToDiplomacyProposal(false));
-            game.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(game.configurePreparedCarrier("rocket1"));
+            game.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
             assertTrue(game.acceptSelectedAction());game.selectAction(GameState.Action.RESOURCES);assertTrue(game.acceptSelectedAction());
             call(app,"confirmTurnAndPreparePlayback");
             for(int i=0;i<1200&&cities.isBattleActive();i++)step.invoke(app,1f/24f);
@@ -118,7 +119,8 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
             SourceRocketDisplayDepths.Binding binding=null;
             for(SourceRocketDisplayDepths d:depths)if(d.binding().animation.targetPlayerId()==1)binding=d.binding();
             assertNotNull(binding);
-            assertEquals("explosion_"+payload.substring(0,payload.length()-1)+"_1",binding.animation.getImpactLinkage());
+            assertEquals(payload.isWarhead() ? "explosion_warhead_1" : "explosion_bioload_1",
+                    binding.animation.getImpactLinkage());
             assertEquals(OriginalAudio.Cue.EXPLOSION_SMALL3,binding.animation.getImpactCue());
             double canonical=game.createPresentationRandomCopy().nextDouble();
             for(int tick=0;tick<800&&binding.getExplosionCount()==0;tick++)step.invoke(app,1f/24f);
@@ -136,7 +138,7 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
     }
 
     private static void payloadPixels(WorldDominationGame app,SourceRocketDisplayDepths.Binding binding,
-            ReferenceRandom random,GameState game,double canonical,String payload,int sourceFrame,
+            ReferenceRandom random,GameState game,double canonical,WeaponId payload,int sourceFrame,
             int shape,float ox,float oy)throws Exception {
         OriginalFlashAnimationAssets assets=(OriginalFlashAnimationAssets)field(WorldDominationGame.class,"flashAnimationAssets").get(app);
         FlashBattleUnitRenderer renderer=(FlashBattleUnitRenderer)field(WorldDominationGame.class,"battleUnitRenderer").get(app);
@@ -165,7 +167,7 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
                     });
                     byte[] expected=render(buffer,batch,w,h,()->payloadLeaf(batch,assets,binding,w,h,shape,tx,ty,ox,oy));
                     byte[] wrong=render(buffer,batch,w,h,()->payloadLeaf(batch,assets,binding,w,h,shape,tx,ty,0f,0f));
-                    String prefix="source-rocket-city-impact-"+payload+"-"+w+"x"+h+"-";
+                    String prefix="source-rocket-city-impact-"+payload.sourceId()+"-"+w+"x"+h+"-";
                     evidence(prefix+"actual.png",actual,w,h);evidence(prefix+"expected.png",expected,w,h);
                     evidence(prefix+"missing-registration.png",wrong,w,h);
                     int painted=0,diff=0;for(int i=0;i<actual.length;i+=4){boolean changed=false;

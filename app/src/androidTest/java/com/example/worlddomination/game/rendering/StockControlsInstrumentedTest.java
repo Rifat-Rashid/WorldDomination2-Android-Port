@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import java.util.List;
 import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -14,6 +15,8 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
+import com.example.worlddomination.game.ui.EquipmentCatalog;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import com.example.worlddomination.game.ui.SourceStockControlState;
@@ -57,18 +60,18 @@ public final class StockControlsInstrumentedTest {
                             GameState.class.getDeclaredConstructor(int.class, long.class, boolean.class);
                     fixtureConstructor.setAccessible(true);
                     GameState game = fixtureConstructor.newInstance(1, 52L, false);
-                    game.getHuman().getWeapons().get("rocket1").active = true;
-                    game.getHuman().getWeapons().get("rocket1").inStock = 2;
-                    game.getHuman().getWeapons().get("warhead1").active = true;
-                    game.getHuman().getWeapons().get("warhead1").inStock = 2;
+                    game.getHuman().getWeapons().get(WeaponId.ROCKET1).active = true;
+                    game.getHuman().getWeapons().get(WeaponId.ROCKET1).inStock = 2;
+                    game.getHuman().getWeapons().get(WeaponId.WARHEAD1).active = true;
+                    game.getHuman().getWeapons().get(WeaponId.WARHEAD1).inStock = 2;
                     game.selectAction(GameState.Action.PREPARED_ATTACK);
-                    assertTrue(game.configurePreparedCarrier("rocket1"));
+                    assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
                     assertTrue(game.acceptSelectedAction());
                     game.selectAction(GameState.Action.RESOURCES);
                     assertTrue(game.acceptSelectedAction());
                     game.confirmTurn();
-                    assertEquals("rocket1", game.getPreparedCarrierName(0));
-                    assertEquals(1, game.getWeaponStock(0, "rocket1"));
+                    assertEquals(WeaponId.ROCKET1, game.getPreparedCarrierName(0));
+                    assertEquals(1, game.getWeaponStock(0, WeaponId.ROCKET1));
                     field("game").set(app, game);
                     SourceActionMenuState menu = (SourceActionMenuState) field("sourceActionMenu").get(app);
                     long[] before = renderedPreparedStock(app, game, menu, 2);
@@ -83,7 +86,7 @@ public final class StockControlsInstrumentedTest {
                     activate.setAccessible(true);
                     activate.invoke(app, 0); // Actual occupied tube UI handler, including selection cleanup.
                     assertNull(game.getQueuedAction(0));
-                    assertEquals("rocket1", game.getPreparedCarrierName(0));
+                    assertEquals(WeaponId.ROCKET1, game.getPreparedCarrierName(0));
                     long[] removed = renderedPreparedStock(app, game, menu, 2);
                     capture("stock-prepared-launch-removed.png");
                     assertArrayEquals("Tube removal must restore the original count pixels", before, removed);
@@ -103,7 +106,7 @@ public final class StockControlsInstrumentedTest {
     private static void acceptReadyRocket(GameState game, SourceActionMenuState menu) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         menu.begin(game);
-        assertTrue(menu.chooseEquipment(game, "warhead1"));
+        assertTrue(menu.chooseEquipment(game, WeaponId.WARHEAD1));
         assertTrue(menu.chooseCity(game, 2, 0));
         assertTrue(menu.accept(game));
         assertNull(game.getSelectedAction()); // Only compare committed counts, not selection previews.
@@ -112,19 +115,18 @@ public final class StockControlsInstrumentedTest {
     private static long[] renderedPreparedStock(WorldDominationGame app, GameState game,
             SourceActionMenuState menu, int payloadCount) throws Exception {
         assertNull(game.getSelectedAction());
-        assertEquals(1, game.getWeaponStock(0, "rocket1"));
-        assertEquals(2, game.getWeaponStock(0, "warhead1"));
-        assertEquals(1, game.getAvailableWeaponStock(0, "rocket1"));
-        assertEquals(payloadCount, game.getAvailableWeaponStock(0, "warhead1"));
+        assertEquals(1, game.getWeaponStock(0, WeaponId.ROCKET1));
+        assertEquals(2, game.getWeaponStock(0, WeaponId.WARHEAD1));
+        assertEquals(1, game.getAvailableWeaponStock(0, WeaponId.ROCKET1));
+        assertEquals(payloadCount, game.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
         render(app);
         Rectangle viewport = (Rectangle) field("equipmentViewport").get(app);
         Rectangle[] rows = (Rectangle[]) field("equipmentRows").get(app);
-        String[] names = (String[]) field("EQUIPMENT_WEAPON_NAMES").get(null);
         ScrollPaneState scroll = (ScrollPaneState) field("equipmentScroll").get(app);
-        String[] weapons = {"rocket1", "warhead1"};
+        WeaponId[] weapons = {WeaponId.ROCKET1, WeaponId.WARHEAD1};
         long[] pixels = new long[weapons.length];
         for (int weapon = 0; weapon < weapons.length; weapon++) {
-            int index = Arrays.asList(names).indexOf(weapons[weapon]);
+            int index = EquipmentCatalog.rowIndex(weapons[weapon]);
             assertTrue(index >= 0);
             Rectangle row = rows[index];
             scroll.moveBy(viewport.y + viewport.height / 2f - (row.y + row.height / 2f));
@@ -153,17 +155,15 @@ public final class StockControlsInstrumentedTest {
                     Method init = app.getClass().getDeclaredMethod("initializeGameplayAssets");
                     init.setAccessible(true); init.invoke(app);
                     GameState game = new GameState(1, 17L);
-                    game.getHuman().getWeapons().get("soldier1").active = true;
-                    game.getHuman().getWeapons().get("soldier1").inStock = 3;
+                    game.getHuman().getWeapons().get(WeaponId.SOLDIER1).active = true;
+                    game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock = 3;
                     field("game").set(app, game);
                     SourceActionMenuState menu = (SourceActionMenuState) field("sourceActionMenu").get(app);
                     ScrollPaneState scroll = (ScrollPaneState) field("equipmentScroll").get(app);
                     render(app);
                     Rectangle viewport = (Rectangle) field("equipmentViewport").get(app);
                     Rectangle[] rows = (Rectangle[]) field("equipmentRows").get(app);
-                    String[] names = (String[]) field("EQUIPMENT_WEAPON_NAMES").get(null);
-                    int index = -1;
-                    for (int i = 0; i < names.length; i++) if ("soldier1".equals(names[i])) index = i;
+                    int index = EquipmentCatalog.rowIndex(WeaponId.SOLDIER1);
                     assertTrue(index >= 0);
                     scroll.moveBy(viewport.y + viewport.height / 2f
                             - (rows[index].y + rows[index].height / 2f));
@@ -175,9 +175,9 @@ public final class StockControlsInstrumentedTest {
                     boolean scissor = Gdx.gl.glIsEnabled(GL20.GL_SCISSOR_TEST);
                     for (int step = 0; step < 3; step++) {
                         if (step == 1) { game.selectAction(GameState.Action.ATTACK); menu.begin(game); }
-                        if (step == 2) assertTrue(menu.chooseEquipment(game, "soldier1"));
-                        states[step] = SourceStockControlState.state(game, menu, "soldier1");
-                        counts[step] = SourceStockControlState.displayedCount(game, menu, "soldier1");
+                        if (step == 2) assertTrue(menu.chooseEquipment(game, WeaponId.SOLDIER1));
+                        states[step] = SourceStockControlState.state(game, menu, WeaponId.SOLDIER1);
+                        counts[step] = SourceStockControlState.displayedCount(game, menu, WeaponId.SOLDIER1);
                         render(app);
                         capture("stock-control-state-" + states[step] + ".png");
                         float height = Math.min(19f, row.height - 5f);
@@ -215,15 +215,15 @@ public final class StockControlsInstrumentedTest {
                     initialize.setAccessible(true);
                     initialize.invoke(app);
                     GameState game = new GameState(1, 17L);
-                    game.getHuman().getWeapons().get("soldier1").active = true;
-                    game.getHuman().getWeapons().get("soldier1").inStock = 3;
+                    game.getHuman().getWeapons().get(WeaponId.SOLDIER1).active = true;
+                    game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock = 3;
                     field("game").set(app, game);
                     SourceActionMenuState menu = (SourceActionMenuState) field("sourceActionMenu").get(app);
                     ScrollPaneState scroll = (ScrollPaneState) field("equipmentScroll").get(app);
                     render(app);
                     Rectangle viewport = (Rectangle) field("equipmentViewport").get(app);
                     Rectangle[] rows = (Rectangle[]) field("equipmentRows").get(app);
-                    String[] names = (String[]) field("EQUIPMENT_WEAPON_NAMES").get(null);
+                    List<EquipmentCatalog.Row> catalogRows = EquipmentCatalog.rows();
                     OriginalUiAssets assets = (OriginalUiAssets) field("uiAssets").get(app);
                     SpriteBatch batch = (SpriteBatch) field("batch").get(app);
                     Matrix4 projection = ((com.badlogic.gdx.graphics.OrthographicCamera)
@@ -247,26 +247,26 @@ public final class StockControlsInstrumentedTest {
                                 game.selectAction(GameState.Action.ATTACK);
                                 menu.begin(game);
                             } else if (selection == 2) {
-                                assertTrue(menu.chooseEquipment(game, "soldier1"));
+                                assertTrue(menu.chooseEquipment(game, WeaponId.SOLDIER1));
                             }
                             for (float offset : offsets) {
                                 scroll.moveBy(offset - scroll.getOffset());
                                 render(app); // Establish original row geometry and viewport.
-                                int visible = assertDisjointAndCount(rows, viewport, names);
-                                for (int rowIndex = 0; rowIndex < names.length; rowIndex++) {
+                                int visible = assertDisjointAndCount(rows, viewport, catalogRows);
+                                for (int rowIndex = 0; rowIndex < catalogRows.size(); rowIndex++) {
                                     Rectangle row = rows[rowIndex];
-                                    if (names[rowIndex] != null && row.y + row.height >= viewport.y
+                                    if (catalogRows.get(rowIndex).weapon != null && row.y + row.height >= viewport.y
                                             && row.y <= viewport.y + viewport.height) {
                                         visibleStates.add(SourceStockControlState.state(
-                                                game, menu, names[rowIndex]));
+                                                game, menu, catalogRows.get(rowIndex).weapon));
                                     }
                                 }
                                 maxVisible = Math.max(maxVisible, visible);
                                 if (visible == 0) continue;
                                 Result original = paint(framebuffer, app, batch, projection,
-                                        rows, viewport, names, assets, game, menu, null, false);
+                                        rows, viewport, catalogRows, assets, game, menu, null, false);
                                 Result grouped = paint(framebuffer, app, batch, projection,
-                                        rows, viewport, names, assets, game, menu, candidate, false);
+                                        rows, viewport, catalogRows, assets, game, menu, candidate, false);
                                 assertArrayEquals("selection=" + selection + " offset=" + offset,
                                         original.rgba, grouped.rgba);
                                 assertEquals(Float.floatToRawIntBits(original.packedColor),
@@ -285,7 +285,7 @@ public final class StockControlsInstrumentedTest {
                                 }
                                 if (comparisons == 0) {
                                     Result shifted = paint(framebuffer, app, batch, projection,
-                                            rows, viewport, names, assets, game, menu, null, true);
+                                            rows, viewport, catalogRows, assets, game, menu, null, true);
                                     assertFalse("Shifted switch negative control",
                                             Arrays.equals(original.rgba, shifted.rgba));
                                 }
@@ -310,7 +310,7 @@ public final class StockControlsInstrumentedTest {
     }
 
     private static Result paint(FrameBuffer fbo, WorldDominationGame app, SpriteBatch batch,
-            Matrix4 projection, Rectangle[] rows, Rectangle viewport, String[] names,
+            Matrix4 projection, Rectangle[] rows, Rectangle viewport, List<EquipmentCatalog.Row> catalogRows,
             OriginalUiAssets assets, GameState game, SourceActionMenuState menu,
             Method candidate, boolean shifted) throws Exception {
         boolean oldScissor = Gdx.gl.glIsEnabled(GL20.GL_SCISSOR_TEST);
@@ -338,7 +338,7 @@ public final class StockControlsInstrumentedTest {
             int callsBefore = batch.totalRenderCalls;
             batch.begin();
             if (candidate != null) candidate.invoke(app);
-            else drawOriginalRowOrder(batch, rows, viewport, names, assets, game, menu, shifted);
+            else drawOriginalRowOrder(batch, rows, viewport, catalogRows, assets, game, menu, shifted);
             batch.end();
             int calls = batch.totalRenderCalls - callsBefore;
             byte[] rgba = ScreenUtils.getFrameBufferPixels(0, 0, width, height, false);
@@ -359,10 +359,10 @@ public final class StockControlsInstrumentedTest {
 
     // Intentionally retained from the pre-refactor WorldDominationGame loop.
     private static void drawOriginalRowOrder(SpriteBatch batch, Rectangle[] rows,
-            Rectangle viewport, String[] names, OriginalUiAssets assets, GameState game,
+            Rectangle viewport, List<EquipmentCatalog.Row> catalogRows, OriginalUiAssets assets, GameState game,
             SourceActionMenuState menu, boolean shiftSwitch) {
-        for (int rowIndex = 0; rowIndex < names.length; rowIndex++) {
-            if (names[rowIndex] == null) continue;
+        for (int rowIndex = 0; rowIndex < catalogRows.size(); rowIndex++) {
+            if (catalogRows.get(rowIndex).weapon == null) continue;
             Rectangle row = rows[rowIndex];
             if (row.y + row.height < viewport.y || row.y > viewport.y + viewport.height) continue;
             float controlHeight = Math.min(19f, row.height - 5f);
@@ -370,7 +370,7 @@ public final class StockControlsInstrumentedTest {
             float counterWidth = controlHeight * 32f / 26f;
             float switchWidth = controlHeight * 30f / 26f;
             float counterX = row.x + row.width - counterWidth - switchWidth - 5f;
-            int state = SourceStockControlState.state(game, menu, names[rowIndex]);
+            int state = SourceStockControlState.state(game, menu, catalogRows.get(rowIndex).weapon);
             batch.draw(assets.stockSwitches[SourceStockControlState.switchIndex(state)],
                     counterX + counterWidth + 2f + (shiftSwitch ? 1f : 0f),
                     controlY, switchWidth, controlHeight);
@@ -379,11 +379,11 @@ public final class StockControlsInstrumentedTest {
     }
 
     private static int assertDisjointAndCount(Rectangle[] rows, Rectangle viewport,
-            String[] names) {
-        Rectangle[] controls = new Rectangle[names.length * 2];
+            List<EquipmentCatalog.Row> catalogRows) {
+        Rectangle[] controls = new Rectangle[catalogRows.size() * 2];
         int count = 0;
-        for (int i = 0; i < names.length; i++) {
-            if (names[i] == null) continue;
+        for (int i = 0; i < catalogRows.size(); i++) {
+            if (catalogRows.get(i).weapon == null) continue;
             Rectangle row = rows[i];
             if (row.y + row.height < viewport.y || row.y > viewport.y + viewport.height) continue;
             float h = Math.min(19f, row.height - 5f);

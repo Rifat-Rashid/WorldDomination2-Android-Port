@@ -6,7 +6,9 @@ import org.junit.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Random;
 import java.util.zip.CRC32;
 
@@ -55,7 +57,7 @@ public final class GameSaveCodecTest {
         assertEquals(86, restored.getHuman().moneyMillions);
         assertEquals(76, restored.getTurnMoneyMillions());
         assertEquals(17181L, restored.getHuman().score);
-        assertEquals(5, restored.getWeaponStock("rocket1"));
+        assertEquals(5, restored.getWeaponStock(WeaponId.ROCKET1));
         assertEquals(2, restored.getQueuedActionCount());
         assertEquals(RESOURCES, restored.getQueuedAction(0));
         assertEquals(RESEARCH, restored.getQueuedAction(1));
@@ -69,6 +71,47 @@ public final class GameSaveCodecTest {
         assertEquals(0, restored.getQueuedActionCount());
         assertTrue(restored.getMessages().contains("Technologies invented: SEALS"));
         assertEquals(0x1.8b50ed3b44d5p-5, restored.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
+    @Test
+    public void emptyEquipmentSelectionsKeepTheirVersionTwoCheckpointBytes() throws Exception {
+        GameState game = new GameState(1, 42L);
+        assertNull(game.getSelectedDefenseWeapon());
+        assertLegacyBytes(game, "ac758837012fbe64d8a4f608ffab228f2c7d86bd642870c319ec043e580bddc9");
+        for (GameState.WeaponState weapon : game.getHuman().getWeapons().values()) {
+            weapon.inStock = 0;
+        }
+        game.selectAction(RESOURCES);
+        game.cancelSelection();
+        assertNull(game.getSelectedAttackWeapon());
+        assertNull(game.getSelectedDefenseWeapon());
+        assertLegacyBytes(game, "f2e7776421cfb1a6ceb8593119751e2a114f1c41407e2f376c452bae14c6133a");
+
+        queue(game, RESOURCES);
+        // This checkpoint has empty weapon IDs in both selectors and the queued order.
+        GameState restored = assertLegacyBytes(game,
+                "92f03fdd280a62fdbcefe07dfffae71fd003a8903897caa74f98e318a094233c");
+        assertNull(restored.getSelectedAttackWeapon());
+        assertNull(restored.getSelectedDefenseWeapon());
+        assertNull(restored.getQueuedWeaponName(0));
+        assertEquals(RESOURCES, restored.getQueuedAction(0));
+        queue(restored, MASS_MEDIA);
+        restored.confirmTurn();
+        assertEquals(1, restored.getTurn());
+    }
+
+    private static GameState assertLegacyBytes(GameState game, String sourceHash) throws Exception {
+        byte[] encoded = GameSaveCodec.encode(game);
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(encoded);
+        StringBuilder hash = new StringBuilder();
+        for (byte value : digest) {
+            hash.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+        }
+        // Pin the exact bytes captured from the version-two writer on dd78ac0a.
+        assertEquals(sourceHash, hash.toString());
+        GameState restored = GameSaveCodec.decode(encoded);
+        assertArrayEquals(encoded, GameSaveCodec.encode(restored));
+        return restored;
     }
 
     @Test
@@ -94,7 +137,7 @@ public final class GameSaveCodecTest {
 
         uninterrupted.confirmTurn();
         restored.confirmTurn();
-        assertEquals(5, restored.getWeaponStock("rocket1"));
+        assertEquals(5, restored.getWeaponStock(WeaponId.ROCKET1));
         assertEquals(86, restored.getHuman().moneyMillions);
         assertEquals(17181L, restored.getHuman().score);
         assertEquals(0.24013040782635398, restored.createPresentationRandomCopy().nextDouble(), 0.0);
@@ -157,23 +200,23 @@ public final class GameSaveCodecTest {
     public void restoredPreparedShipKeepsPayloadOrderAndCanonicalCityFlags() throws IOException {
         GameState uninterrupted = new GameState(1, 207L, false);
         GameState.PlayerState human = uninterrupted.getHuman();
-        human.getWeapons().get("ship").active = true;
-        human.getWeapons().get("ship").inStock = 1;
-        human.getWeapons().get("warhead1").inStock = 2;
-        human.getWeapons().get("bioload1").inStock = 1;
-        GameState.WeaponState stolen = human.getWeapons().get("rocket1");
+        human.getWeapons().get(WeaponId.SHIP).active = true;
+        human.getWeapons().get(WeaponId.SHIP).inStock = 1;
+        human.getWeapons().get(WeaponId.WARHEAD1).inStock = 2;
+        human.getWeapons().get(WeaponId.BIOLOAD1).inStock = 1;
+        GameState.WeaponState stolen = human.getWeapons().get(WeaponId.ROCKET1);
         stolen.inStock = -1;
         stolen.investmentMillions = 3;
 
         uninterrupted.selectAction(PREPARED_ATTACK);
-        assertTrue(uninterrupted.configurePreparedCarrier("ship"));
+        assertTrue(uninterrupted.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(uninterrupted.acceptSelectedAction());
         queue(uninterrupted, RESOURCES);
         uninterrupted.confirmTurn();
         uninterrupted.selectAction(PREPARED_ATTACK);
-        assertTrue(uninterrupted.configurePreparedShipStrike(1, 0, "warhead1"));
-        assertTrue(uninterrupted.configurePreparedShipStrike(1, 1, "warhead1"));
-        assertTrue(uninterrupted.configurePreparedShipStrike(1, 2, "bioload1"));
+        assertTrue(uninterrupted.configurePreparedShipStrike(1, 0, WeaponId.WARHEAD1));
+        assertTrue(uninterrupted.configurePreparedShipStrike(1, 1, WeaponId.WARHEAD1));
+        assertTrue(uninterrupted.configurePreparedShipStrike(1, 2, WeaponId.BIOLOAD1));
         assertTrue(uninterrupted.acceptSelectedAction());
         queue(uninterrupted, RESOURCES);
 
@@ -189,15 +232,15 @@ public final class GameSaveCodecTest {
         assertTrue(restored.getHiddenCommands().isActive(SourceHiddenCommands.Flag.ORCA));
         assertEquals(ruined.getDeathFrame(), restored.getPlayerState(2).getCity(0).getDeathFrame());
         assertTrue(restored.getPlayerState(2).getCity(0).bioloadInBattle);
-        assertEquals(-1, restored.getWeaponStock("rocket1"));
-        assertEquals(3, restored.getHuman().getWeapons().get("rocket1").investmentMillions);
-        assertEquals("ship", restored.getPreparedCarrierName(0));
+        assertEquals(-1, restored.getWeaponStock(WeaponId.ROCKET1));
+        assertEquals(3, restored.getHuman().getWeapons().get(WeaponId.ROCKET1).investmentMillions);
+        assertEquals(WeaponId.SHIP, restored.getPreparedCarrierName(0));
         assertEquals(3, restored.getQueuedShipStrikeCount(0));
         assertEquals(2, restored.getQueuedShipStrikeCity(0, 2));
         uninterrupted.confirmTurn();
         restored.confirmTurn();
-        assertEquals(0, restored.getWeaponStock("warhead1"));
-        assertEquals(0, restored.getWeaponStock("bioload1"));
+        assertEquals(0, restored.getWeaponStock(WeaponId.WARHEAD1));
+        assertEquals(0, restored.getWeaponStock(WeaponId.BIOLOAD1));
         assertArrayEquals(GameSaveCodec.encode(uninterrupted), GameSaveCodec.encode(restored));
     }
 

@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.ui;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 import java.util.List;
 
@@ -17,13 +18,11 @@ public final class PreparedShipStrikeSelection {
     }
 
     public static Result tryAddTargetCity(GameState game, int targetPlayerId, int cityIndex,
-                                          String payloadName) {
+                                          WeaponId payloadName) {
         if (game == null || game.getSelectedAction() != GameState.Action.PREPARED_ATTACK) {
             return Result.NOT_READY;
         }
-        String carrierName = game.getPreparedCarrierName(0);
-        GameState.WeaponState carrier = game.getHuman().getWeapons().get(carrierName);
-        if (carrier == null || !"ship".equals(carrier.definition.type)) {
+        if (game.getPreparedCarrierName(0) != WeaponId.SHIP) {
             return Result.NOT_READY;
         }
 

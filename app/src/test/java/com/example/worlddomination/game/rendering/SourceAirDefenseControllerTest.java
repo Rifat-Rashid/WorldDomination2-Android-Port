@@ -2,6 +2,7 @@ package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.audio.AntiDefenseAudioPlayback;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
 import org.junit.Test;
@@ -161,7 +162,7 @@ public final class SourceAirDefenseControllerTest {
     private static FlashStandalonePlaneAnimation plane(int randomSeed) {
         FlashBattleRoutes.StandalonePlaneStrike route =
                 FlashBattleRoutes.createStandalonePlaneStrike(0, DEFENDER, 0, 1,
-                        "plane1", true);
+                        WeaponId.PLANE1, true);
         return new FlashStandalonePlaneAnimation(route, 1, 0, null, null,
                 new ReferenceRandom(randomSeed));
     }

@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
 import org.junit.Test;
@@ -175,7 +176,7 @@ public final class SourceBattleReentryInstrumentedTest {
         resources(game);
         game.confirmTurn();
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "soldier2"));
+        assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER2));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         return game;

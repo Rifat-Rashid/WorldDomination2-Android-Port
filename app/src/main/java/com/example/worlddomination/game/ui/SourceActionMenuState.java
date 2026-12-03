@@ -1,7 +1,7 @@
 package com.example.worlddomination.game.ui;
 
 import com.example.worlddomination.game.simulation.GameState;
-import com.example.worlddomination.game.simulation.WeaponCatalog;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 /** Source centerScreen4444 transitions, independent of graphics and Android. */
 public final class SourceActionMenuState {
@@ -12,9 +12,9 @@ public final class SourceActionMenuState {
     private boolean pendingError;
     private boolean economyWarning;
     private boolean spyReadinessWarning;
-    private String equipment;
+    private WeaponId equipment;
     private int shipStrikeCount;
-    private String payload;
+    private WeaponId payload;
     private String error;
     private String key;
     private int revision;
@@ -33,7 +33,8 @@ public final class SourceActionMenuState {
     private void resetDraft() {
         action = null;
         weaponChosen = cityChosen = leaderChosen = optionChosen = cancelling = false;
-        equipment = payload = error = key = null;
+        equipment = payload = null;
+        error = key = null;
         pendingError = false;
         economyWarning = false;
         shipStrikeCount = 0;
@@ -70,7 +71,7 @@ public final class SourceActionMenuState {
         economyWarning = false; error = null; key = null; revision++;
     }
 
-    public String getSelectedEquipment() { return equipment; }
+    public WeaponId getSelectedEquipment() { return equipment; }
 
     public String getKey() { return key; }
     public int getRevision() { return revision; }
@@ -84,27 +85,26 @@ public final class SourceActionMenuState {
     public boolean isCancelling() { return cancelling; }
 
     /** Presenter_interface selects the appropriate action when idle stock is tapped. */
-    public static GameState.Action actionForEquipment(GameState game, String name) {
+    public static GameState.Action actionForEquipment(GameState game, WeaponId name) {
         GameState.WeaponState weapon = game.getHuman().getWeapons().get(name);
         if (weapon == null || !weapon.active || weapon.inStock <= 0
                 || game.getSelectedAction() != null || game.getQueuedActionCount() >= 2) return null;
-        String type = weapon.definition.type;
-        if ("soldier".equals(type) || "spy".equals(type)) return GameState.Action.ATTACK;
-        if ("anti".equals(type)) return GameState.Action.DEFENSE;
+        if (name.isSoldier() || name.isSpy()) return GameState.Action.ATTACK;
+        if (name.isCounter()) return GameState.Action.DEFENSE;
         return game.isPreparedAttackEquipmentChoice(name) ? GameState.Action.PREPARED_ATTACK : null;
     }
 
     /** The source records the warning even when this menu cannot select the spy. */
-    public void recordSpyReadinessWarning(GameState game, String name) {
+    public void recordSpyReadinessWarning(GameState game, WeaponId name) {
         GameState.WeaponState stock = game.getHuman().getWeapons().get(name);
-        if (stock != null && "spy".equals(stock.definition.type) && stock.inStock > 0
+        if (stock != null && name.isSpy() && stock.inStock > 0
                 && game.getSpyReadiness() < stock.definition.level * 25) {
             spyReadinessWarning = true;
         }
     }
 
-    public boolean chooseEquipment(GameState game, String name) {
-        if (WeaponCatalog.byName(name) == null) return false;
+    public boolean chooseEquipment(GameState game, WeaponId name) {
+        if (name == null) return false;
         recordSpyReadinessWarning(game, name);
         if (game.getSelectedAction() != action || !supports(action) || cancelling) return false;
         cityChosen = false;
@@ -116,7 +116,7 @@ public final class SourceActionMenuState {
         } else if (action == GameState.Action.DEFENSE) {
             selected = game.configureDefense(name);
         } else if (action == GameState.Action.PREPARED_ATTACK) {
-            String carrier = game.getPreparedCarrierName(0);
+            WeaponId carrier = game.getPreparedCarrierName(0);
             if (carrier == null) selected = game.configurePreparedCarrier(name);
             else if (canChoosePayload(game, carrier, name)) {
                 payload = name;
@@ -124,7 +124,7 @@ public final class SourceActionMenuState {
             }
         }
         if (selected) {
-            boolean toggledOff = name.equals(equipment);
+            boolean toggledOff = name == equipment;
             equipment = toggledOff ? null : name;
             weaponChosen = !toggledOff;
             if (toggledOff) payload = null;
@@ -135,25 +135,25 @@ public final class SourceActionMenuState {
     }
 
     /** Source HUD stockAmount subtracts both queued and current-selection inUse. */
-    public int availableStock(GameState game, String name) {
+    public int availableStock(GameState game, WeaponId name) {
         int remaining = game.getAvailableWeaponStock(0, name);
         if (game.getSelectedAction() != action) return remaining;
         for (GameState.ShipStrike strike : game.getSelectedShipStrikes())
-            if (name.equals(strike.payloadName)) remaining--;
+            if (name == strike.payloadName) remaining--;
         boolean selectingShipPayload = action == GameState.Action.PREPARED_ATTACK
-                && "ship".equals(game.getPreparedCarrierName(0));
-        if (!selectingShipPayload && name.equals(equipment)) remaining--;
+                && game.getPreparedCarrierName(0) == WeaponId.SHIP;
+        if (!selectingShipPayload && name == equipment) remaining--;
         return Math.max(0, remaining);
     }
 
-    private static boolean canChoosePayload(GameState game, String carrier, String name) {
+    private static boolean canChoosePayload(GameState game, WeaponId carrier, WeaponId name) {
         if (!game.getAvailablePreparedPayloads(0, carrier).contains(name)) return false;
         int remaining = game.getAvailableWeaponStock(0, name);
-        if ("ship".equals(carrier)) {
+        if (carrier == WeaponId.SHIP) {
             // Presenter_interface stops selecting new payloads on the full ship frame.
             if (game.getSelectedShipStrikeCount() >= SHIP_STRIKE_LIMIT) return false;
             for (GameState.ShipStrike strike : game.getSelectedShipStrikes())
-                if (name.equals(strike.payloadName)) remaining--;
+                if (name == strike.payloadName) remaining--;
         }
         return remaining > 0;
     }
@@ -167,7 +167,7 @@ public final class SourceActionMenuState {
         } else if (action == GameState.Action.PROPAGANDA) {
             selected = game.configurePropaganda(player, city);
         } else if (action == GameState.Action.PREPARED_ATTACK && payload != null) {
-            if ("ship".equals(game.getPreparedCarrierName(0))) {
+            if (game.getPreparedCarrierName(0) == WeaponId.SHIP) {
                 selected = PreparedShipStrikeSelection.tryAddTargetCity(game, player, city, payload)
                         == PreparedShipStrikeSelection.Result.ADDED;
                 if (selected) { payload = null; equipment = null; }
@@ -249,7 +249,7 @@ public final class SourceActionMenuState {
     public boolean cancel(GameState game) {
         if (!cancelling && action == GameState.Action.PREPARED_ATTACK
                 && game.getPreparedCarrierName(0) != null
-                && !"ship".equals(game.getPreparedCarrierName(0))) {
+                && game.getPreparedCarrierName(0) != WeaponId.SHIP) {
             cancelling = true;
             refresh(game);
             return false;
@@ -281,24 +281,24 @@ public final class SourceActionMenuState {
         else if (action == GameState.Action.DIPLOMACY) key = "diplomacy";
         else if (action == GameState.Action.PROPAGANDA) key = cityChosen ? "propaganda2" : "propaganda1";
         else if (action == GameState.Action.DEFENSE) key = weaponChosen
-                ? "defense-" + game.getSelectedDefenseWeapon() : "defenseSelect";
+                ? "defense-" + game.getSelectedDefenseWeapon().sourceId() : "defenseSelect";
         else if (action == GameState.Action.ATTACK) {
             key = !weaponChosen ? "attackSelect" : !cityChosen ? "attack1"
                     : game.isSelectedAttackSpy() ? "attack-spy-" + game.getHuman().getReligionCode()
-                    + "-" + game.getSelectedSpyBuilding() : "attack2-" + game.getSelectedAttackWeapon();
+                    + "-" + game.getSelectedSpyBuilding() : "attack2-" + game.getSelectedAttackWeapon().sourceId();
         } else if (action == GameState.Action.PREPARED_ATTACK) {
-            String carrier = game.getPreparedCarrierName(0);
+            WeaponId carrier = game.getPreparedCarrierName(0);
             if (carrier == null) {
-                key = weaponChosen ? "preAttack-" + game.getSelectedPreparedCarrier() : "preAttackSelect";
-                if (weaponChosen && "space".equals(game.getSelectedPreparedCarrier()))
+                key = weaponChosen ? "preAttack-" + game.getSelectedPreparedCarrier().sourceId() : "preAttackSelect";
+                if (weaponChosen && game.getSelectedPreparedCarrier() == WeaponId.SPACE)
                     key += "-" + Math.max(1, Math.min(25, game.getHuman().religion));
             }
-            else if ("ship".equals(carrier)) key = shipStrikeCount == SHIP_STRIKE_LIMIT ? "ship2"
+            else if (carrier == WeaponId.SHIP) key = shipStrikeCount == SHIP_STRIKE_LIMIT ? "ship2"
                     : payload == null ? "ship1-" + shipStrikeCount : "preAttack4-ship";
             else if (payload == null) key = "preAttack2";
             else if (!cityChosen) key = "preAttack4";
-            else key = "specialLoad".equals(payload) ? "preAttack_space"
-                    : "preAttack3-" + (payload.startsWith("warhead") ? "warhead" : "bioload");
+            else key = payload == WeaponId.SPECIAL_LOAD ? "preAttack_space"
+                    : "preAttack3-" + (payload.isWarhead() ? "warhead" : "bioload");
         } else key = null;
         revision++;
     }

@@ -1,7 +1,7 @@
 package com.example.worlddomination.game.ui;
 
 import com.example.worlddomination.game.simulation.GameState;
-import com.example.worlddomination.game.simulation.WeaponCatalog;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 /** Python action_entry.sync_cities icon order for source-valid UI orders. */
 public final class BattlefieldCityOrderMarkers {
@@ -31,10 +31,8 @@ public final class BattlefieldCityOrderMarkers {
         if (targetFor(game, GameState.Action.ATTACK, playerId, cityIndex) != null) {
             if (iconIndex-- == 0) return Icon.SOLDIER;
         }
-        String carrier = targetFor(game, GameState.Action.PREPARED_ATTACK, playerId, cityIndex);
-        if (carrier != null) {
-            if (iconIndex-- == 0) return carrierIcon(carrier);
-        }
+        Icon prepared = targetFor(game, GameState.Action.PREPARED_ATTACK, playerId, cityIndex);
+        if (prepared != null && iconIndex-- == 0) return prepared;
         if (targetFor(game, GameState.Action.PROPAGANDA,
                 playerId, cityIndex) != null) {
             if (iconIndex-- == 0) return Icon.PROPAGANDA;
@@ -48,7 +46,7 @@ public final class BattlefieldCityOrderMarkers {
     }
 
     /** Source UI permits one queued order of each action; the latest slot wins if driven directly. */
-    private static String targetFor(GameState game, GameState.Action action,
+    private static Icon targetFor(GameState game, GameState.Action action,
                                     int playerId, int cityIndex) {
         boolean activeSelected = game.getSelectedAction() == action
                 && game.hasSelectedActionCityTarget();
@@ -56,12 +54,12 @@ public final class BattlefieldCityOrderMarkers {
             if (game.getSelectedTargetPlayer() != playerId
                     || game.getSelectedTargetCity() != cityIndex) return null;
             if (action == GameState.Action.ATTACK
-                    && game.getSelectedAttackWeapon() != null) return "soldier";
+                    && game.getSelectedAttackWeapon() != null) return Icon.SOLDIER;
             if (action == GameState.Action.PREPARED_ATTACK
                     && game.getSelectedPreparedPayload() != null
-                    && !"ship".equals(game.getSelectedPreparedCarrier()))
-                return game.getSelectedPreparedCarrier();
-            if (action == GameState.Action.PROPAGANDA) return "propaganda";
+                    && game.getSelectedPreparedCarrier() != WeaponId.SHIP)
+                return carrierIcon(game.getSelectedPreparedCarrier());
+            if (action == GameState.Action.PROPAGANDA) return Icon.PROPAGANDA;
         }
         int latest = -1;
         for (int slot = 0; slot < 2; slot++) {
@@ -71,10 +69,10 @@ public final class BattlefieldCityOrderMarkers {
                 || game.getQueuedTargetCity(latest) != cityIndex) return null;
         if (action == GameState.Action.PREPARED_ATTACK) {
             if (game.isQueuedCarrierPreparation(latest)
-                    || "ship".equals(game.getQueuedWeaponName(latest))) return null;
-            return game.getQueuedWeaponName(latest);
+                    || game.getQueuedWeaponName(latest) == WeaponId.SHIP) return null;
+            return carrierIcon(game.getQueuedWeaponName(latest));
         }
-        return action == GameState.Action.ATTACK ? "soldier" : "propaganda";
+        return action == GameState.Action.ATTACK ? Icon.SOLDIER : Icon.PROPAGANDA;
     }
 
     private static int shipCount(GameState game, int playerId, int cityIndex) {
@@ -92,11 +90,10 @@ public final class BattlefieldCityOrderMarkers {
         return count;
     }
 
-    private static Icon carrierIcon(String carrierName) {
-        WeaponCatalog.Definition carrier = WeaponCatalog.byName(carrierName);
-        if (carrier == null) return Icon.SPECIAL;
-        if ("rocket".equals(carrier.type)) return Icon.ROCKET;
-        if ("plane".equals(carrier.type)) return Icon.PLANE;
+    private static Icon carrierIcon(WeaponId carrier) {
+        if (carrier == null) return null;
+        if (carrier.isRocket()) return Icon.ROCKET;
+        if (carrier.isPlane()) return Icon.PLANE;
         return Icon.SPECIAL;
     }
 }

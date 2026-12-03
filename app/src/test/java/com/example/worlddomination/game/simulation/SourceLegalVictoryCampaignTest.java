@@ -49,7 +49,7 @@ public final class SourceLegalVictoryCampaignTest {
                         break;
                     case "ATTACK":
                         game.selectAction(GameState.Action.ATTACK);
-                        assertTrue("attack turn " + number, game.configureAttack(Integer.parseInt(request[2]), Integer.parseInt(request[3]), request[1]));
+                        assertTrue("attack turn " + number, game.configureAttack(Integer.parseInt(request[2]), Integer.parseInt(request[3]), WeaponId.fromSourceId(request[1])));
                         break;
                     case "RESOURCES": game.selectAction(GameState.Action.RESOURCES); break;
                     default: fail("unexpected control " + control.getString("requested"));
@@ -118,7 +118,7 @@ public final class SourceLegalVictoryCampaignTest {
                     break;
                 case "attack_selected_before_accept":
                     game.selectAction(GameState.Action.ATTACK);
-                    assertTrue(label, game.configureAttack(1, 4, "soldier3"));
+                    assertTrue(label, game.configureAttack(1, 4, WeaponId.SOLDIER3));
                     break;
                 case "resources_accepted_slot2":
                     game.selectAction(GameState.Action.RESOURCES);
@@ -159,17 +159,17 @@ public final class SourceLegalVictoryCampaignTest {
             assertEquals(where + "tube " + slot, action == null ? null : GameState.Action.valueOf(action.toUpperCase(java.util.Locale.ROOT)), game.getQueuedAction(slot));
             if (action != null) count++;
             if ("attack".equals(action)) {
-                assertEquals(where + "weapon", order.getString("attackWeapon"), game.getQueuedWeaponName(slot));
+                assertEquals(where + "weapon", WeaponId.fromSourceId(order.getString("attackWeapon")), game.getQueuedWeaponName(slot));
                 assertEquals(where + "target player", 1, game.getQueuedTargetPlayer(slot));
                 assertEquals(where + "target city", order.getInt("targetCity") - 5, game.getQueuedTargetCity(slot));
             }
         }
         assertEquals(where + "order count", count, game.getQueuedActionCount());
         for (JsonValue stock : point.get("inStock")) {
-            assertEquals(where + stock.name + " stock", stock.asInt(), game.getWeaponStock(stock.name));
+            assertEquals(where + stock.name + " stock", stock.asInt(), game.getWeaponStock(WeaponId.fromSourceId(stock.name)));
             // Source inUse includes the unaccepted selection; this native getter counts queued orders only.
             if (selected == null) assertEquals(where + stock.name + " available",
-                    stock.asInt() - point.get("inUse").getInt(stock.name), game.getAvailableWeaponStock(0, stock.name));
+                    stock.asInt() - point.get("inUse").getInt(stock.name), game.getAvailableWeaponStock(0, WeaponId.fromSourceId(stock.name)));
         }
     }
 
@@ -222,11 +222,11 @@ public final class SourceLegalVictoryCampaignTest {
             for (JsonValue stock : expected.get("stocks")) stocks.put(stock.name, stock.asInt());
             Map<String, Integer> nativeStocks = new TreeMap<>();
             actual.getWeapons().forEach((name, weapon) -> {
-                if (!"anti".equals(weapon.definition.type)) nativeStocks.put(name, weapon.inStock);
+                if (!weapon.definition.id.isCounter()) nativeStocks.put(name.sourceId(), weapon.inStock);
             });
             assertEquals(prefix + "non-anti stocks", stocks, nativeStocks);
             for (JsonValue anti : expected.get("antiStocks"))
-                assertEquals(prefix + anti.name, anti.asInt(), actual.getWeaponStockByName(anti.name));
+                assertEquals(prefix + anti.name, anti.asInt(), actual.getWeaponStockByName(WeaponId.fromSourceId(anti.name)));
             List<String> technologies = new ArrayList<>();
             for (JsonValue tech : expected.get("inventedTech")) technologies.add(tech.asString());
             List<String> nativeTechnologies = new ArrayList<>(actual.getInventedTechnologies());

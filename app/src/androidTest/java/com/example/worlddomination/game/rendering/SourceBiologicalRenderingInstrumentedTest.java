@@ -18,6 +18,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalCityAssets;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 
@@ -81,7 +82,7 @@ public final class SourceBiologicalRenderingInstrumentedTest {
         ShaderProgram savedShader = batch.getShader();
         float savedColor = batch.getPackedColor();
         SourceActionMenuState menu = (SourceActionMenuState) field("sourceActionMenu").get(app);
-        String selectedEquipment = menu.getSelectedEquipment();
+        WeaponId selectedEquipment = menu.getSelectedEquipment();
         FrameBuffer buffer = null;
         try {
             assertFalse("snapshot starts outside batch", batch.isDrawing());
@@ -109,7 +110,7 @@ public final class SourceBiologicalRenderingInstrumentedTest {
 
     private static void verifyTick(FrameBuffer buffer, SpriteBatch batch, Rectangle bounds,
                                    GameState game, BattlefieldCityRenderer cities,
-                                   String selectedEquipment, OriginalFlashAnimationAssets assets,
+                                   WeaponId selectedEquipment, OriginalFlashAnimationAssets assets,
                                    OriginalCityAssets cityAssets, TextureRegion cloudLeaf,
                                    FlashAnimationTimeline dust, int tick) throws Exception {
         Cloud[] clouds = tick == 577 || tick == 578 || tick == 584
@@ -197,7 +198,7 @@ public final class SourceBiologicalRenderingInstrumentedTest {
     @SuppressWarnings("unchecked")
     private static void drawWithoutEffects(BattlefieldCityRenderer cities, SpriteBatch batch,
                                            Rectangle bounds, GameState game,
-                                           String selectedEquipment) throws Exception {
+                                           WeaponId selectedEquipment) throws Exception {
         Field cloudField = BattlefieldCityRenderer.class.getDeclaredField("bioloadCloudRenderer");
         cloudField.setAccessible(true);
         Object renderer = cloudField.get(cities);

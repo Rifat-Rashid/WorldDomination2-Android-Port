@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 
 import java.io.BufferedReader;
@@ -24,7 +25,7 @@ public final class SourceAircraftPlaybackTest {
     private static void compare(String file) throws IOException {
         FlashBattleRoutes.StandalonePlaneStrike route =
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1,
-                        "plane1", false);
+                        WeaponId.PLANE1, false);
         assertEquals(327d, route.liftOff.x, .001d);
         assertEquals(246d, route.liftOff.y, .001d);
         assertEquals(173d, route.orbitEntry.x, .001d);

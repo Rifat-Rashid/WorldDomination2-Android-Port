@@ -27,9 +27,9 @@ public final class BattlefieldCitySelectionTest {
         field.setAccessible(true);
         ((int[]) field.get(game.getHuman()))[1] = 2;
         game.selectAction(GameState.Action.ATTACK);
-        assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 1, 0, "soldier1"));
-        assertEquals(Tint.GREEN, BattlefieldCitySelection.tint(game, 1, 0, "spy1"));
-        assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 0, 0, "spy1"));
+        assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 1, 0, WeaponId.SOLDIER1));
+        assertEquals(Tint.GREEN, BattlefieldCitySelection.tint(game, 1, 0, WeaponId.SPY1));
+        assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 0, 0, WeaponId.SPY1));
         game.selectAction(GameState.Action.PROPAGANDA);
         assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 1, 0, null));
     }
@@ -46,23 +46,23 @@ public final class BattlefieldCitySelectionTest {
 
     @Test public void shipPayloadSelectionsRestrictTheOtherIslands() {
         GameState game = new GameState(1, 10L, false);
-        game.getHuman().getWeapons().get("ship").active = true;
-        game.getHuman().getWeapons().get("ship").inStock = 1;
-        game.getHuman().getWeapons().get("warhead1").active = true;
-        game.getHuman().getWeapons().get("warhead1").inStock = 3;
+        game.getHuman().getWeapons().get(WeaponId.SHIP).active = true;
+        game.getHuman().getWeapons().get(WeaponId.SHIP).inStock = 1;
+        game.getHuman().getWeapons().get(WeaponId.WARHEAD1).active = true;
+        game.getHuman().getWeapons().get(WeaponId.WARHEAD1).inStock = 3;
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertEquals(-1, game.getSelectedShipTargetPlayerId());
-        assertTrue(game.configurePreparedCarrier("ship"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(game.acceptSelectedAction());
         game.selectAction(GameState.Action.SKIP);
         assertTrue(game.acceptSelectedAction());
         game.confirmTurn();
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedShipStrike(2, 0, "warhead1"));
+        assertTrue(game.configurePreparedShipStrike(2, 0, WeaponId.WARHEAD1));
         assertEquals(2, game.getSelectedShipTargetPlayerId());
-        assertEquals(Tint.DEFAULT, BattlefieldCitySelection.tint(game, 2, 0, "warhead1"));
-        assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 1, 0, "warhead1"));
-        assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 3, 0, "warhead1"));
+        assertEquals(Tint.DEFAULT, BattlefieldCitySelection.tint(game, 2, 0, WeaponId.WARHEAD1));
+        assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 1, 0, WeaponId.WARHEAD1));
+        assertEquals(Tint.RED, BattlefieldCitySelection.tint(game, 3, 0, WeaponId.WARHEAD1));
     }
 
     @Test public void cancellationEconomyMenusAndUnusedSlotsHaveNoTint() {

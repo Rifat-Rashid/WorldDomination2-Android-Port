@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
@@ -88,7 +89,7 @@ public final class SourceFiniteBomberPlaybackTest {
         assertEquals(name+" source RNG after first pair",real(source,"rngNext"),random.copy().nextDouble(),0d);
     }
     private static FlashBattleRoutes.StandalonePlaneStrike route(boolean intercepted) {
-        return FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,"plane2",intercepted);
+        return FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,WeaponId.PLANE2,intercepted);
     }
     private static ReferenceRandom restore(String name) throws Exception {
         JsonValue data=new JsonReader().parse(new String(resource(name,"rng.json"),StandardCharsets.UTF_8));

@@ -16,6 +16,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 
 import org.junit.Test;
@@ -281,10 +282,10 @@ public final class SourceSuicideDepthRenderingInstrumentedTest {
             } else resources(game);
             game.confirmTurn();
         }
-        assertTrue(game.getHuman().getWeapons().get("soldier4").active);
-        assertTrue(game.getHuman().getWeapons().get("soldier4").inStock > 0);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.SOLDIER4).active);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.SOLDIER4).inStock > 0);
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 2, "soldier4"));
+        assertTrue(game.configureAttack(1, 2, WeaponId.SOLDIER4));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         return game;

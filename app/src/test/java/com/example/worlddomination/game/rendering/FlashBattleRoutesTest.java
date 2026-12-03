@@ -5,6 +5,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 
 import org.junit.Test;
@@ -15,7 +16,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.lang.reflect.Constructor;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
@@ -97,14 +97,13 @@ public final class FlashBattleRoutesTest {
     }
 
     @Test
-    public void separateShipRecordsResetLiteralLaunchOffsetsIncludingInterceptions()
-            throws Exception {
+    public void separateShipRecordsResetLiteralLaunchOffsetsIncludingInterceptions() {
         GameState.CombatEvent firstPayload = shipEvent(0, 1, 0,
-                "warhead1", 0, false);
+                WeaponId.WARHEAD1, 0, false);
         GameState.CombatEvent secondPayload = shipEvent(0, 1, 1,
-                "bioload1", 1, false);
+                WeaponId.BIOLOAD1, 1, false);
         GameState.CombatEvent nextShipsFirstPayload = shipEvent(2, 4, 3,
-                "warhead2", 0, true);
+                WeaponId.WARHEAD2, 0, true);
 
         FlashBattleRoutes.CarrierPlaneStrike first =
                 FlashBattleRoutes.createCarrierPlaneStrike(firstPayload);
@@ -125,20 +124,13 @@ public final class FlashBattleRoutesTest {
     }
 
     private static GameState.CombatEvent shipEvent(int attacker, int defender, int city,
-                                                   String payload, int planeIndex,
-                                                   boolean intercepted) throws Exception {
-        Constructor<GameState.CombatEvent> constructor =
-                GameState.CombatEvent.class.getDeclaredConstructor(
-                        GameState.CombatEventType.class, int.class, int.class, int.class,
-                        String.class, String.class, int.class, String.class,
-                        int.class, int.class, int.class);
-        constructor.setAccessible(true);
-        return constructor.newInstance(intercepted
-                        ? GameState.CombatEventType.STRIKE_INTERCEPTED
-                        : GameState.CombatEventType.STRIKE_IMPACT,
-                attacker, defender, city, "ship", payload, intercepted ? 0 : 5,
-                intercepted ? "antiAir" : null, -1, intercepted ? 1 : -1,
-                planeIndex);
+                                                  WeaponId payload, int planeIndex,
+                                                  boolean intercepted) {
+        GameState.CombatEvent.Builder event = intercepted
+                ? GameState.CombatEvent.interceptedStrike(attacker, defender, city, WeaponId.SHIP, payload)
+                        .counter(WeaponId.ANTI_AIR, 1)
+                : GameState.CombatEvent.strikeImpact(attacker, defender, city, WeaponId.SHIP, payload, 5);
+        return event.shipPayloadIndex(planeIndex).build();
     }
 
     @Test
@@ -155,10 +147,10 @@ public final class FlashBattleRoutesTest {
             for (int city = 0; city < BattlefieldCityLayout.CITIES_PER_PLAYER; city++) {
                 FlashBattleRoutes.StandalonePlaneStrike fighter =
                         FlashBattleRoutes.createStandalonePlaneStrike(attacker, target,
-                                city, 1, "plane1", false);
+                                city, 1, WeaponId.PLANE1, false);
                 FlashBattleRoutes.StandalonePlaneStrike bomber =
                         FlashBattleRoutes.createStandalonePlaneStrike(attacker, target,
-                                city, 2, "plane2", false);
+                                city, 2, WeaponId.PLANE2, false);
                 FlashBattleRoutes.Point airfield = FlashBattleRoutes.actionBuildingPosition(
                         attacker, 1);
                 assertEquals(airfield.x + 10f, fighter.start.x, 0f);
@@ -192,20 +184,20 @@ public final class FlashBattleRoutesTest {
     public void standalonePlaneInterceptionTargetsCityAndRejectsInvalidLaunchData() {
         FlashBattleRoutes.StandalonePlaneStrike intercepted =
                 FlashBattleRoutes.createStandalonePlaneStrike(1, 4, 2, 2,
-                        "plane2", true);
+                        WeaponId.PLANE2, true);
         assertTrue(intercepted.intercepted);
         assertEquals(intercepted.target.x, intercepted.bombWaypoint.x, 0f);
         assertEquals(intercepted.target.y, intercepted.bombWaypoint.y, 0f);
         assertTrue(intercepted.linkage.equals("plane002"));
         org.junit.Assert.assertThrows(IllegalArgumentException.class,
                 () -> FlashBattleRoutes.createStandalonePlaneStrike(-1, 1, 0,
-                        1, "plane1", false));
+                        1, WeaponId.PLANE1, false));
         org.junit.Assert.assertThrows(IllegalArgumentException.class,
                 () -> FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 0,
-                        3, "plane1", false));
+                        3, WeaponId.PLANE1, false));
         org.junit.Assert.assertThrows(IllegalArgumentException.class,
                 () -> FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 0,
-                        1, "ship", false));
+                        1, WeaponId.SHIP, false));
     }
 
     @Test
@@ -507,16 +499,16 @@ public final class FlashBattleRoutesTest {
     public void recognizesSubmarineImpactAndInterceptionEventsOnly() {
         assertTrue(FlashBattleRoutes.supportsSubmarineRocketStrike(
                 com.example.worlddomination.game.simulation.GameState.CombatEventType.STRIKE_IMPACT,
-                "sub"));
+                WeaponId.SUB));
         assertTrue(FlashBattleRoutes.supportsSubmarineRocketStrike(
                 com.example.worlddomination.game.simulation.GameState.CombatEventType.STRIKE_INTERCEPTED,
-                "sub"));
+                WeaponId.SUB));
         assertFalse(FlashBattleRoutes.supportsSubmarineRocketStrike(
                 com.example.worlddomination.game.simulation.GameState.CombatEventType.DIRECT_ATTACK,
-                "sub"));
+                WeaponId.SUB));
         assertFalse(FlashBattleRoutes.supportsSubmarineRocketStrike(
                 com.example.worlddomination.game.simulation.GameState.CombatEventType.STRIKE_IMPACT,
-                "rocket1"));
+                WeaponId.ROCKET1));
     }
 
     @Test

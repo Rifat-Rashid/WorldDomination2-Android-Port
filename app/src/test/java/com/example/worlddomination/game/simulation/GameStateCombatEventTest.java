@@ -18,9 +18,9 @@ import static org.junit.Assert.assertTrue;
 public final class GameStateCombatEventTest {
     @Test
     public void antiDefenseActionsUseTheirDistinctSourceBuildingFrames() {
-        assertEquals("antiAir_fire", GameState.sourceDefenseBuildingFrame("antiAir"));
+        assertEquals("antiAir_fire", GameState.sourceDefenseBuildingFrame(WeaponId.ANTI_AIR));
         assertEquals("antiRocket_fire",
-                GameState.sourceDefenseBuildingFrame("antiRocket"));
+                GameState.sourceDefenseBuildingFrame(WeaponId.ANTI_ROCKET));
     }
 
     @Test
@@ -31,9 +31,9 @@ public final class GameStateCombatEventTest {
             target.getCity(city).populationMillions = city == 0 ? 1 : 0;
         }
         target.populationMillions = 1;
-        activateWeapon(state, "soldier4", 1);
+        activateWeapon(state, WeaponId.SOLDIER4, 1);
 
-        queueAttack(state, 1, 0, "soldier4");
+        queueAttack(state, 1, 0, WeaponId.SOLDIER4);
         queueResources(state);
         state.confirmTurn();
 
@@ -64,8 +64,8 @@ public final class GameStateCombatEventTest {
             target.getCity(city).populationMillions = city == 0 ? 1 : 0;
         }
         target.populationMillions = 1;
-        activateWeapon(state, "soldier4", 1);
-        queueAttack(state, 1, 0, "soldier4");
+        activateWeapon(state, WeaponId.SOLDIER4, 1);
+        queueAttack(state, 1, 0, WeaponId.SOLDIER4);
         queueResources(state);
         state.beginOpponentPlanning();
         TurnPlan.Order skip = TurnPlan.Order.simple(GameState.Action.SKIP);
@@ -91,12 +91,12 @@ public final class GameStateCombatEventTest {
     @Test
     public void resolvedSoldierAttackEmitsOneDirectAttackEvent() {
         GameState state = new GameState(1, 120L, false);
-        GameState.WeaponState soldier = state.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState soldier = state.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         soldier.active = true;
         soldier.inStock = 1;
 
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "soldier1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SOLDIER1));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
@@ -107,7 +107,7 @@ public final class GameStateCombatEventTest {
         assertEquals(0, events.get(0).attackerPlayerId);
         assertEquals(1, events.get(0).defenderPlayerId);
         assertEquals(0, events.get(0).cityIndex);
-        assertEquals("soldier1", events.get(0).weaponName);
+        assertEquals(WeaponId.SOLDIER1, events.get(0).weaponName);
         assertEquals(1, events.get(0).actionBuildingSlot);
         assertTrue(events.get(0).casualtiesMillions > 0);
         assertEquals("base", state.getLastTurnActionBuildings().get(0).frameName);
@@ -119,14 +119,14 @@ public final class GameStateCombatEventTest {
     @Test
     public void resolvedSpyMissionEmitsTheChosenOriginalBuildingAndSourceSlot() {
         GameState state = new GameState(1, 122L, false);
-        GameState.WeaponState spy = state.getHuman().getWeapons().get("spy1");
+        GameState.WeaponState spy = state.getHuman().getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
 
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "spy1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SPY1));
         state.cycleSpyBuilding(1);
         assertEquals("tech", state.getSelectedSpyBuilding());
         assertTrue(state.acceptSelectedAction());
@@ -154,14 +154,14 @@ public final class GameStateCombatEventTest {
     @Test
     public void spyActionBuildingUsesSourceSpyCenterFrameWhenItsBuildingIsDuplicated() {
         GameState state = new GameState(1, 123L, false);
-        GameState.WeaponState spy = state.getHuman().getWeapons().get("spy1");
+        GameState.WeaponState spy = state.getHuman().getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
 
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "spy1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SPY1));
         state.cycleSpyBuilding(1);
         state.cycleSpyBuilding(1);
         state.cycleSpyBuilding(1);
@@ -180,18 +180,18 @@ public final class GameStateCombatEventTest {
     @Test
     public void spyAndPreparedCarrierUseTheirSourceBuildingQueueSlots() {
         GameState state = new GameState(1, 124L, false);
-        GameState.WeaponState rocket = state.getHuman().getWeapons().get("rocket1");
-        GameState.WeaponState spy = state.getHuman().getWeapons().get("spy1");
+        GameState.WeaponState rocket = state.getHuman().getWeapons().get(WeaponId.ROCKET1);
+        GameState.WeaponState spy = state.getHuman().getWeapons().get(WeaponId.SPY1);
         rocket.active = true;
         rocket.inStock = 1;
         spy.active = true;
         spy.inStock = 1;
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("rocket1"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.ROCKET1));
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "spy1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SPY1));
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
 
@@ -208,22 +208,22 @@ public final class GameStateCombatEventTest {
     @Test
     public void resolvedPreparedRocketAttackEmitsPayloadImpactEvent() {
         GameState state = new GameState(1, 121L, false);
-        GameState.WeaponState rocket = state.getHuman().getWeapons().get("rocket1");
-        GameState.WeaponState warhead = state.getHuman().getWeapons().get("warhead1");
+        GameState.WeaponState rocket = state.getHuman().getWeapons().get(WeaponId.ROCKET1);
+        GameState.WeaponState warhead = state.getHuman().getWeapons().get(WeaponId.WARHEAD1);
         rocket.active = true;
         rocket.inStock = 1;
         warhead.active = true;
         warhead.inStock = 1;
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("rocket1"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.ROCKET1));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
         assertEquals("silo", state.getLastTurnActionBuildings().get(0).frameName);
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedLaunch(1, 0, "warhead1"));
+        assertTrue(state.configurePreparedLaunch(1, 0, WeaponId.WARHEAD1));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
@@ -234,8 +234,8 @@ public final class GameStateCombatEventTest {
         assertEquals(0, events.get(0).attackerPlayerId);
         assertEquals(1, events.get(0).defenderPlayerId);
         assertEquals(0, events.get(0).cityIndex);
-        assertEquals("rocket1", events.get(0).weaponName);
-        assertEquals("warhead1", events.get(0).payloadName);
+        assertEquals(WeaponId.ROCKET1, events.get(0).weaponName);
+        assertEquals(WeaponId.WARHEAD1, events.get(0).payloadName);
         assertEquals(1, events.get(0).actionBuildingSlot);
         assertEquals("silo", state.getLastTurnActionBuildings().get(0).frameName);
         assertTrue(com.example.worlddomination.game.rendering.FlashBattleRoutes
@@ -246,28 +246,28 @@ public final class GameStateCombatEventTest {
     @Test
     public void resolvedPreparedAircraftAttackCarriesItsAirfieldSlotForNativePlayback() {
         GameState state = new GameState(1, 1211L, false);
-        GameState.WeaponState plane = state.getHuman().getWeapons().get("plane1");
-        GameState.WeaponState warhead = state.getHuman().getWeapons().get("warhead1");
+        GameState.WeaponState plane = state.getHuman().getWeapons().get(WeaponId.PLANE1);
+        GameState.WeaponState warhead = state.getHuman().getWeapons().get(WeaponId.WARHEAD1);
         plane.active = true;
         plane.inStock = 1;
         warhead.active = true;
         warhead.inStock = 1;
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("plane1"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.PLANE1));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedLaunch(1, 3, "warhead1"));
+        assertTrue(state.configurePreparedLaunch(1, 3, WeaponId.WARHEAD1));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
 
         GameState.CombatEvent event = state.getLastTurnCombatEvents().get(0);
         assertEquals(GameState.CombatEventType.STRIKE_IMPACT, event.type);
-        assertEquals("plane1", event.weaponName);
+        assertEquals(WeaponId.PLANE1, event.weaponName);
         assertEquals(1, event.actionBuildingSlot);
         assertTrue(FlashBattleRoutes.supportsStandalonePlaneStrike(event));
         FlashBattleRoutes.StandalonePlaneStrike route =
@@ -292,7 +292,7 @@ public final class GameStateCombatEventTest {
             if (event == null) {
                 continue;
             }
-            assertEquals("antiAir", event.counterWeaponName);
+            assertEquals(WeaponId.ANTI_AIR, event.counterWeaponName);
             assertTrue("The human's anti-air building uses source slot one or two",
                     event.counterActionBuildingSlot == 1
                             || event.counterActionBuildingSlot == 2);
@@ -316,7 +316,7 @@ public final class GameStateCombatEventTest {
             if (event == null) {
                 continue;
             }
-            assertEquals("antiRocket", event.counterWeaponName);
+            assertEquals(WeaponId.ANTI_ROCKET, event.counterWeaponName);
             assertEquals(1, event.counterActionBuildingSlot);
             assertTrue(FlashBattleRoutes.supportsRocketStrike(event));
             if (event.type == GameState.CombatEventType.STRIKE_INTERCEPTED) {
@@ -341,7 +341,7 @@ public final class GameStateCombatEventTest {
         }
 
         assertTrue("The prepared rocket should resolve", event != null);
-        assertEquals("antiRocket", event.counterWeaponName);
+        assertEquals(WeaponId.ANTI_ROCKET, event.counterWeaponName);
         assertEquals("The anti-air frame occupies slot one, leaving the distinct rocket frame slot two",
                 2, event.counterActionBuildingSlot);
     }
@@ -353,24 +353,24 @@ public final class GameStateCombatEventTest {
             state.getPlayerState(playerId).alive = false;
         }
         GameState.PlayerState attacker = state.getPlayerState(1);
-        activate(attacker, "plane1");
-        activate(attacker, "warhead1");
+        activate(attacker, WeaponId.PLANE1);
+        activate(attacker, WeaponId.WARHEAD1);
         Field preparedCarrier = GameState.PlayerState.class
                 .getDeclaredField("preparedCarrierName");
         preparedCarrier.setAccessible(true);
-        preparedCarrier.set(attacker, "plane1");
+        preparedCarrier.set(attacker, WeaponId.PLANE1);
 
-        GameState.WeaponState antiAir = state.getHuman().getWeapons().get("antiAir");
+        GameState.WeaponState antiAir = state.getHuman().getWeapons().get(WeaponId.ANTI_AIR);
         antiAir.active = true;
         antiAir.inStock = 1;
         state.selectAction(GameState.Action.DEFENSE);
-        assertTrue(state.configureDefense("antiAir"));
+        assertTrue(state.configureDefense(WeaponId.ANTI_AIR));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
 
         for (GameState.CombatEvent candidate : state.getLastTurnCombatEvents()) {
-            if ("plane1".equals(candidate.weaponName)) {
+            if ((WeaponId.PLANE1 == candidate.weaponName)) {
                 return candidate;
             }
         }
@@ -385,22 +385,22 @@ public final class GameStateCombatEventTest {
             state.getPlayerState(playerId).alive = false;
         }
         GameState.PlayerState attacker = state.getPlayerState(1);
-        activate(attacker, "rocket1");
-        activate(attacker, "warhead1");
+        activate(attacker, WeaponId.ROCKET1);
+        activate(attacker, WeaponId.WARHEAD1);
         Field preparedCarrier = GameState.PlayerState.class
                 .getDeclaredField("preparedCarrierName");
         preparedCarrier.setAccessible(true);
-        preparedCarrier.set(attacker, "rocket1");
+        preparedCarrier.set(attacker, WeaponId.ROCKET1);
 
         if (occupyFirstSlot) {
-            activateWeapon(state, "antiAir", 1);
+            activateWeapon(state, WeaponId.ANTI_AIR, 1);
             state.selectAction(GameState.Action.DEFENSE);
-            assertTrue(state.configureDefense("antiAir"));
+            assertTrue(state.configureDefense(WeaponId.ANTI_AIR));
             assertTrue(state.acceptSelectedAction());
         }
-        activateWeapon(state, "antiRocket", 1);
+        activateWeapon(state, WeaponId.ANTI_ROCKET, 1);
         state.selectAction(GameState.Action.DEFENSE);
-        assertTrue(state.configureDefense("antiRocket"));
+        assertTrue(state.configureDefense(WeaponId.ANTI_ROCKET));
         assertTrue(state.acceptSelectedAction());
         if (!occupyFirstSlot) {
             queueResources(state);
@@ -408,7 +408,7 @@ public final class GameStateCombatEventTest {
         state.confirmTurn();
 
         for (GameState.CombatEvent candidate : state.getLastTurnCombatEvents()) {
-            if ("rocket1".equals(candidate.weaponName)) {
+            if ((WeaponId.ROCKET1 == candidate.weaponName)) {
                 return candidate;
             }
         }
@@ -418,21 +418,21 @@ public final class GameStateCombatEventTest {
     @Test
     public void resolvedPreparedSubmarineAttackEmitsAPlayablePayloadImpact() {
         GameState state = new GameState(1, 1221L, false);
-        GameState.WeaponState submarine = state.getHuman().getWeapons().get("sub");
-        GameState.WeaponState warhead = state.getHuman().getWeapons().get("warhead1");
+        GameState.WeaponState submarine = state.getHuman().getWeapons().get(WeaponId.SUB);
+        GameState.WeaponState warhead = state.getHuman().getWeapons().get(WeaponId.WARHEAD1);
         submarine.active = true;
         submarine.inStock = 1;
         warhead.active = true;
         warhead.inStock = 1;
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("sub"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.SUB));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedLaunch(1, 2, "warhead1"));
+        assertTrue(state.configurePreparedLaunch(1, 2, WeaponId.WARHEAD1));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
@@ -444,8 +444,8 @@ public final class GameStateCombatEventTest {
         assertEquals(0, event.attackerPlayerId);
         assertEquals(1, event.defenderPlayerId);
         assertEquals(2, event.cityIndex);
-        assertEquals("sub", event.weaponName);
-        assertEquals("warhead1", event.payloadName);
+        assertEquals(WeaponId.SUB, event.weaponName);
+        assertEquals(WeaponId.WARHEAD1, event.payloadName);
         assertTrue(FlashBattleRoutes.supportsSubmarineRocketStrike(event));
         FlashBattleRoutes.RocketStrike route = FlashBattleRoutes.createSubmarineRocketStrike(
                 event.attackerPlayerId, event.defenderPlayerId, event.cityIndex,
@@ -462,23 +462,23 @@ public final class GameStateCombatEventTest {
     @Test
     public void shipStrikeEmitsAnImpactForEachResolvedPayload() {
         GameState state = new GameState(1, 122L, false);
-        GameState.WeaponState ship = state.getHuman().getWeapons().get("ship");
-        GameState.WeaponState warhead = state.getHuman().getWeapons().get("warhead1");
+        GameState.WeaponState ship = state.getHuman().getWeapons().get(WeaponId.SHIP);
+        GameState.WeaponState warhead = state.getHuman().getWeapons().get(WeaponId.WARHEAD1);
         ship.active = true;
         ship.inStock = 1;
         warhead.active = true;
         warhead.inStock = 3;
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("ship"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedShipStrike(1, 0, "warhead1"));
-        assertTrue(state.configurePreparedShipStrike(1, 1, "warhead1"));
-        assertTrue(state.configurePreparedShipStrike(1, 2, "warhead1"));
+        assertTrue(state.configurePreparedShipStrike(1, 0, WeaponId.WARHEAD1));
+        assertTrue(state.configurePreparedShipStrike(1, 1, WeaponId.WARHEAD1));
+        assertTrue(state.configurePreparedShipStrike(1, 2, WeaponId.WARHEAD1));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
@@ -489,8 +489,8 @@ public final class GameStateCombatEventTest {
             GameState.CombatEvent event = events.get(cityIndex);
             assertEquals(GameState.CombatEventType.STRIKE_IMPACT, event.type);
             assertEquals(cityIndex, event.cityIndex);
-            assertEquals("ship", event.weaponName);
-            assertEquals("warhead1", event.payloadName);
+            assertEquals(WeaponId.SHIP, event.weaponName);
+            assertEquals(WeaponId.WARHEAD1, event.payloadName);
             assertTrue(FlashBattleRoutes.supportsCarrierPlaneStrike(event));
             FlashBattleRoutes.CarrierPlaneStrike route =
                     FlashBattleRoutes.createCarrierPlaneStrike(event.attackerPlayerId,
@@ -516,8 +516,8 @@ public final class GameStateCombatEventTest {
         assertEquals(0, combined.get(0).shipPayloadIndex);
         assertEquals(0, combined.get(1).shipPayloadIndex);
         assertEquals(1, combined.get(2).shipPayloadIndex);
-        assertEquals("bioload1", combined.get(1).payloadName);
-        assertEquals("warhead1", combined.get(2).payloadName);
+        assertEquals(WeaponId.BIOLOAD1, combined.get(1).payloadName);
+        assertEquals(WeaponId.WARHEAD1, combined.get(2).payloadName);
         // Each resolved sortie retains one source record even though it has multiple planes.
         int record = first.getLastTurnCombatEventsInSourcePresentationOrder().get(0).battleStartNum;
         assertTrue(record > 0);
@@ -528,9 +528,9 @@ public final class GameStateCombatEventTest {
 
     private static GameState resolvedHumanShipSortie(int payloadCount, long seed) {
         GameState state = new GameState(1, seed, false);
-        GameState.WeaponState ship = state.getHuman().getWeapons().get("ship");
-        GameState.WeaponState warhead = state.getHuman().getWeapons().get("warhead1");
-        GameState.WeaponState bioload = state.getHuman().getWeapons().get("bioload1");
+        GameState.WeaponState ship = state.getHuman().getWeapons().get(WeaponId.SHIP);
+        GameState.WeaponState warhead = state.getHuman().getWeapons().get(WeaponId.WARHEAD1);
+        GameState.WeaponState bioload = state.getHuman().getWeapons().get(WeaponId.BIOLOAD1);
         ship.active = true;
         ship.inStock = 1;
         warhead.active = true;
@@ -539,7 +539,7 @@ public final class GameStateCombatEventTest {
         bioload.inStock = 1;
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("ship"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         state.confirmTurn();
@@ -547,7 +547,7 @@ public final class GameStateCombatEventTest {
         state.selectAction(GameState.Action.PREPARED_ATTACK);
         for (int i = 0; i < payloadCount; i++) {
             assertTrue(state.configurePreparedShipStrike(1, i,
-                    i == 1 ? "bioload1" : "warhead1"));
+                    i == 1 ? WeaponId.BIOLOAD1 : WeaponId.WARHEAD1));
         }
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
@@ -562,7 +562,7 @@ public final class GameStateCombatEventTest {
         for (int sourceIndex = 0; sourceIndex < payloadCount; sourceIndex++) {
             GameState.CombatEvent event = events.get(sourceIndex);
             assertEquals(payloadCount - 1 - sourceIndex, event.cityIndex);
-            assertEquals(sourceIndex == payloadCount - 2 ? "bioload1" : "warhead1",
+            assertEquals(sourceIndex == payloadCount - 2 ? WeaponId.BIOLOAD1 : WeaponId.WARHEAD1,
                     event.payloadName);
             assertEquals(sourceIndex, event.shipPayloadIndex);
             assertEquals(sourceIndex,
@@ -573,12 +573,12 @@ public final class GameStateCombatEventTest {
     @Test
     public void attackThatBecomesUnavailableDoesNotEmitCombatEvent() {
         GameState state = new GameState(1, 123L, false);
-        GameState.WeaponState soldier = state.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState soldier = state.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         soldier.active = true;
         soldier.inStock = 1;
 
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "soldier1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SOLDIER1));
         assertTrue(state.acceptSelectedAction());
         queueResources(state);
         soldier.active = false;
@@ -590,28 +590,28 @@ public final class GameStateCombatEventTest {
     @Test
     public void directAttacksUseSourceUniqueBuildingOrderForApacheLaunchSlot() {
         GameState state = new GameState(1, 124L, false);
-        activateWeapon(state, "soldier1", 1);
-        activateWeapon(state, "soldier2", 1);
+        activateWeapon(state, WeaponId.SOLDIER1, 1);
+        activateWeapon(state, WeaponId.SOLDIER2, 1);
 
-        queueAttack(state, 1, 0, "soldier1");
-        queueAttack(state, 1, 1, "soldier2");
+        queueAttack(state, 1, 0, WeaponId.SOLDIER1);
+        queueAttack(state, 1, 1, WeaponId.SOLDIER2);
         state.confirmTurn();
 
         List<GameState.CombatEvent> events = state.getLastTurnCombatEvents();
         assertEquals(2, events.size());
-        assertEquals("soldier1", events.get(0).weaponName);
+        assertEquals(WeaponId.SOLDIER1, events.get(0).weaponName);
         assertEquals(1, events.get(0).actionBuildingSlot);
-        assertEquals("soldier2", events.get(1).weaponName);
+        assertEquals(WeaponId.SOLDIER2, events.get(1).weaponName);
         assertEquals(2, events.get(1).actionBuildingSlot);
     }
 
     @Test
     public void repeatedApacheAttacksReuseTheDeduplicatedHelipadSlot() {
         GameState state = new GameState(1, 125L, false);
-        activateWeapon(state, "soldier2", 2);
+        activateWeapon(state, WeaponId.SOLDIER2, 2);
 
-        queueAttack(state, 1, 0, "soldier2");
-        queueAttack(state, 1, 1, "soldier2");
+        queueAttack(state, 1, 0, WeaponId.SOLDIER2);
+        queueAttack(state, 1, 1, WeaponId.SOLDIER2);
         state.confirmTurn();
 
         List<GameState.CombatEvent> events = state.getLastTurnCombatEvents();
@@ -623,8 +623,8 @@ public final class GameStateCombatEventTest {
     @Test
     public void marineDirectAttackUsesTheOriginalSealGunCue() {
         GameState state = new GameState(1, 126L, false);
-        activateWeapon(state, "soldier2", 1);
-        queueAttack(state, 1, 0, "soldier2");
+        activateWeapon(state, WeaponId.SOLDIER2, 1);
+        queueAttack(state, 1, 0, WeaponId.SOLDIER2);
         queueResources(state);
         state.confirmTurn();
 
@@ -635,13 +635,13 @@ public final class GameStateCombatEventTest {
     @Test
     public void tankDirectAttackUsesItsSourceSlotAndChinookSound() {
         GameState state = new GameState(1, 128L, false);
-        activateWeapon(state, "soldier3", 1);
-        queueAttack(state, 1, 0, "soldier3");
+        activateWeapon(state, WeaponId.SOLDIER3, 1);
+        queueAttack(state, 1, 0, WeaponId.SOLDIER3);
         queueResources(state);
         state.confirmTurn();
 
         GameState.CombatEvent event = state.getLastTurnCombatEvents().get(0);
-        assertEquals("soldier3", event.weaponName);
+        assertEquals(WeaponId.SOLDIER3, event.weaponName);
         assertEquals(1, event.actionBuildingSlot);
         assertEquals(OriginalAudio.Cue.TANK_CHOPPER,
                 OriginalAudio.cueForCombatEvent(event));
@@ -650,8 +650,8 @@ public final class GameStateCombatEventTest {
     @Test
     public void suicideBomberAttackUsesTheHatchSlotAndOriginalScreamCue() {
         GameState state = new GameState(1, 127L, false);
-        activateWeapon(state, "soldier4", 1);
-        queueAttack(state, 1, 0, "soldier4");
+        activateWeapon(state, WeaponId.SOLDIER4, 1);
+        queueAttack(state, 1, 0, WeaponId.SOLDIER4);
         queueResources(state);
         state.confirmTurn();
 
@@ -661,14 +661,14 @@ public final class GameStateCombatEventTest {
                 OriginalAudio.cueForCombatEvent(event));
     }
 
-    private static void activateWeapon(GameState state, String name, int stock) {
+    private static void activateWeapon(GameState state, WeaponId name, int stock) {
         GameState.WeaponState weapon = state.getHuman().getWeapons().get(name);
         weapon.active = true;
         weapon.inStock = stock;
     }
 
     private static void queueAttack(GameState state, int targetPlayerId,
-                                    int cityIndex, String weaponName) {
+                                    int cityIndex, WeaponId weaponName) {
         state.selectAction(GameState.Action.ATTACK);
         assertTrue(state.configureAttack(targetPlayerId, cityIndex, weaponName));
         assertTrue(state.acceptSelectedAction());
@@ -679,7 +679,7 @@ public final class GameStateCombatEventTest {
         assertTrue(state.acceptSelectedAction());
     }
 
-    private static void activate(GameState.PlayerState player, String weaponName) {
+    private static void activate(GameState.PlayerState player, WeaponId weaponName) {
         GameState.WeaponState weapon = player.getWeapons().get(weaponName);
         weapon.active = true;
         weapon.inStock = 1;

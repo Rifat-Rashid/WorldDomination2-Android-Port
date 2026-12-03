@@ -9,6 +9,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.persistence.GameSaveStore;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.ui.EndgameScreenLayout;
 import com.example.worlddomination.game.ui.MatchOutcomeSequence;
@@ -75,7 +76,7 @@ public final class SourceEndgameScoreClockInstrumentedTest {
                         case "ATTACK":
                             game.selectAction(GameState.Action.ATTACK);
                             assertTrue(game.configureAttack(Integer.parseInt(request[2]),
-                                    Integer.parseInt(request[3]), request[1]));
+                                    Integer.parseInt(request[3]), WeaponId.fromSourceId(request[1])));
                             break;
                         case "RESOURCES": game.selectAction(GameState.Action.RESOURCES); break;
                         default: fail("Unexpected source action " + control.getString("requested"));

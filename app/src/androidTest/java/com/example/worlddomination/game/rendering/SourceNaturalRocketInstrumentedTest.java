@@ -12,6 +12,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.ProductionScreenLayout;
@@ -46,8 +47,8 @@ public final class SourceNaturalRocketInstrumentedTest {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState game = startMatch(app, source);
             JsonValue launch = source.get("launch");
-            String carrier = launch.getString("carrier");
-            String payload = launch.getString("payload");
+            WeaponId carrier = WeaponId.fromSourceId(launch.getString("carrier"));
+            WeaponId payload = WeaponId.fromSourceId(launch.getString("payload"));
             int player = launch.getInt("player");
             int city = launch.getInt("city");
             JsonValue checkpoints = source.get("checkpoints");
@@ -55,16 +56,16 @@ public final class SourceNaturalRocketInstrumentedTest {
             tick.setAccessible(true);
             assertCheckpoint(game, checkpoints.get(0), carrier, payload, player, city);
             assertFalse(game.getHuman().hasTechnology("rocket3"));
-            assertFalse(game.getHuman().hasTechnology(carrier));
+            assertFalse(game.getHuman().hasTechnology(carrier.sourceId()));
 
             research(app, game, "rocket3");
             confirmAndPlay(app, game, tick, 1, null);
             assertTrue(game.getHuman().hasTechnology("rocket3"));
             assertCheckpoint(game, checkpoints.get(1), carrier, payload, player, city);
 
-            research(app, game, carrier);
+            research(app, game, carrier.sourceId());
             confirmAndPlay(app, game, tick, 2, null);
-            assertTrue(game.getHuman().hasTechnology(carrier));
+            assertTrue(game.getHuman().hasTechnology(carrier.sourceId()));
             assertCheckpoint(game, checkpoints.get(2), carrier, payload, player, city);
 
             begin(app, GameState.Action.PRODUCTION);
@@ -75,7 +76,7 @@ public final class SourceNaturalRocketInstrumentedTest {
             confirmAndPlay(app, game, tick, 3, null);
             assertCheckpoint(game, checkpoints.get(3), carrier, payload, player, city);
 
-            equipment(app, carrier);
+            equipment(app, carrier.sourceId());
             assertEquals(carrier, game.getSelectedPreparedCarrier());
             sourceTap(app, 307f, 258f);
             assertEquals(GameState.Action.PREPARED_ATTACK, game.getQueuedAction(0));
@@ -87,7 +88,7 @@ public final class SourceNaturalRocketInstrumentedTest {
             Rectangle map = (Rectangle) value(app, "mapBounds");
             int liveBattlefield = sampleCenter(app, map);
             begin(app, GameState.Action.PREPARED_ATTACK);
-            equipment(app, payload);
+            equipment(app, payload.sourceId());
             SourceActionMenuState menu = (SourceActionMenuState) value(app, "sourceActionMenu");
             assertEquals(payload, menu.getSelectedEquipment());
             assertEquals("preAttack4", menu.getKey());
@@ -258,14 +259,14 @@ public final class SourceNaturalRocketInstrumentedTest {
         return null;
     }
 
-    private static void assertCheckpoint(GameState game, JsonValue expected, String carrier,
-                                         String payload, int player, int city) {
+    private static void assertCheckpoint(GameState game, JsonValue expected, WeaponId carrier,
+                                         WeaponId payload, int player, int city) {
         String position = "Turn " + game.getTurn();
         assertEquals(position, expected.getInt("money"), game.getHuman().moneyMillions);
         assertEquals(position, expected.getInt("rocketStock"), game.getWeaponStock(carrier));
         assertEquals(position, expected.getInt("payloadStock"), game.getWeaponStock(payload));
         JsonValue prepared = expected.get("prepared");
-        assertEquals(position, prepared.isNull() ? null : prepared.asString(), game.getPreparedCarrierName(0));
+        assertEquals(position, prepared.isNull() ? null : WeaponId.fromSourceId(prepared.asString()), game.getPreparedCarrierName(0));
         assertEquals(position, expected.getInt("targetPopulation"),
                 game.getPlayerState(player).getCity(city).populationMillions);
         assertEquals(position, expected.getDouble("rng"), game.createPresentationRandomCopy().nextDouble(), 0d);

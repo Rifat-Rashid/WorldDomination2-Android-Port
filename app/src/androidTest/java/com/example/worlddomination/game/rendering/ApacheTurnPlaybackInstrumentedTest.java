@@ -6,6 +6,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -39,7 +40,7 @@ public final class ApacheTurnPlaybackInstrumentedTest {
             GameState.CombatEvent attack = null;
             for (GameState.CombatEvent event
                     : game.getLastTurnCombatEventsInSourcePresentationOrder()) {
-                if (event.attackerPlayerId == 0 && "soldier2".equals(event.weaponName)) {
+                if (event.attackerPlayerId == 0 && event.weaponName == WeaponId.SOLDIER2) {
                     attack = event;
                 }
             }
@@ -109,7 +110,7 @@ public final class ApacheTurnPlaybackInstrumentedTest {
                     game.getLastTurnCombatEvents().stream().anyMatch(event ->
                             event.type == GameState.CombatEventType.DIRECT_ATTACK
                             && event.attackerPlayerId == 0 && event.defenderPlayerId == 1
-                            && event.cityIndex == 2 && "soldier2".equals(event.weaponName)
+                            && event.cityIndex == 2 && event.weaponName == WeaponId.SOLDIER2
                             && event.casualtiesMillions == 8));
 
             CityState canonical = game.getPlayerState(1).getCity(2);
@@ -204,7 +205,7 @@ public final class ApacheTurnPlaybackInstrumentedTest {
         resources(game);
         game.confirmTurn();
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, city, "soldier2"));
+        assertTrue(game.configureAttack(1, city, WeaponId.SOLDIER2));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         assertEquals(2, game.getQueuedActionCount());

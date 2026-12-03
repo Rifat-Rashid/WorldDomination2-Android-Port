@@ -155,12 +155,12 @@ public final class GameStateBattleRandomTest {
                 assertTrue(game.configurePropaganda(1, 1));
                 assertTrue(game.acceptSelectedAction());
                 game.selectAction(GameState.Action.ATTACK);
-                assertTrue(game.configureAttack(1, 0, "soldier1"));
+                assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER1));
                 assertTrue(game.acceptSelectedAction());
                 return;
             case SPY_RESOURCES:
                 game.selectAction(GameState.Action.ATTACK);
-                assertTrue(game.configureAttack(1, 0, "spy1"));
+                assertTrue(game.configureAttack(1, 0, WeaponId.SPY1));
                 assertTrue(game.acceptSelectedAction());
                 game.selectAction(GameState.Action.RESOURCES);
                 assertTrue(game.acceptSelectedAction());

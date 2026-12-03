@@ -2,6 +2,7 @@ package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
 import org.junit.Test;
@@ -165,14 +166,14 @@ public final class SourceBattleActionFramesTest {
         queueResources(game);
         game.confirmTurn();
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "soldier2"));
+        assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER2));
         assertTrue(game.acceptSelectedAction());
         queueResources(game);
         game.confirmTurn();
         GameState.CombatEvent attack = null;
         for (GameState.CombatEvent event
                 : game.getLastTurnCombatEventsInSourcePresentationOrder()) {
-            if (event.attackerPlayerId == 0 && "soldier2".equals(event.weaponName)) attack = event;
+            if (event.attackerPlayerId == 0 && event.weaponName == WeaponId.SOLDIER2) attack = event;
         }
         assertTrue(attack != null);
         ReferenceRandom random = game.createBattlePresentationRandomCopy();

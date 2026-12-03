@@ -3,6 +3,7 @@ package com.example.worlddomination.game.ai;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -18,7 +19,7 @@ public final class SourceShipCashAlertCompanionTest {
         List<OpponentAI.Decision> decisions = s.plan(GameState.Action.RESOURCES, GameState.Action.ATTACK);
         assertEquals(2, decisions.size());
         assertEquals(GameState.Action.ATTACK, decisions.get(0).action);
-        assertEquals("spy3", decisions.get(0).weaponName);
+        assertEquals(WeaponId.SPY3, decisions.get(0).weaponName);
         assertEquals(0, decisions.get(0).targetPlayerId);
         assertEquals(4, decisions.get(0).targetCityIndex);
         assertEquals("tech", decisions.get(0).spyBuilding);
@@ -86,13 +87,13 @@ public final class SourceShipCashAlertCompanionTest {
             game.confirmTurn();
         }
         GameState.PlayerState actor = game.getPlayerState(1);
-        assertEquals("ship", actor.getPreparedCarrierName());
+        assertEquals(WeaponId.SHIP, actor.getPreparedCarrierName());
         assertEquals(79, actor.turnMoneyMillions);
         game.getHuman().moneyMillions = 1000;
-        for (int level = 1; level <= 4; level++) {
-            GameState.WeaponState spy = actor.getWeapons().get("spy" + level);
-            spy.active = level == 3;
-            spy.inStock = level == 3 ? 2 : 0;
+        for (WeaponId id : new WeaponId[]{WeaponId.SPY1, WeaponId.SPY2, WeaponId.SPY3, WeaponId.SPY4}) {
+            GameState.WeaponState spy = actor.getWeapons().get(id);
+            spy.active = id == WeaponId.SPY3;
+            spy.inStock = spy.active ? 2 : 0;
         }
         actor.spyReadiness = 0;
         ReferenceRandom random = game.createPresentationRandomCopy();
@@ -110,25 +111,25 @@ public final class SourceShipCashAlertCompanionTest {
         assertEquals(expectedNext, random.copy().nextDouble(), 0d);
         assertEquals(2, decisions.size());
         assertEquals(GameState.Action.ATTACK, decisions.get(0).action);
-        assertEquals("spy3", decisions.get(0).weaponName);
+        assertEquals(WeaponId.SPY3, decisions.get(0).weaponName);
         assertEquals(0, decisions.get(0).targetPlayerId);
         assertEquals(2, decisions.get(0).targetCityIndex);
         assertEquals("tech", decisions.get(0).spyBuilding);
         assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(1).action);
-        assertEquals("ship", decisions.get(1).weaponName);
+        assertEquals(WeaponId.SHIP, decisions.get(1).weaponName);
         assertEquals(2, decisions.get(1).targetPlayerId);
     }
 
     private static void assertShip(OpponentAI.Decision decision) {
         assertEquals(GameState.Action.PREPARED_ATTACK, decision.action);
-        assertEquals("ship", decision.weaponName);
+        assertEquals(WeaponId.SHIP, decision.weaponName);
         assertFalse(decision.prepareCarrier);
         assertEquals(3, decision.shipStrikes.size());
         int[] sourceCityIndices = {1, 3, 3};
         for (int i = 0; i < sourceCityIndices.length; i++) {
             assertEquals(2, decision.shipStrikes.get(i).targetPlayerId);
             assertEquals(sourceCityIndices[i], decision.shipStrikes.get(i).cityIndex);
-            assertEquals("warhead3", decision.shipStrikes.get(i).payloadName);
+            assertEquals(WeaponId.WARHEAD3, decision.shipStrikes.get(i).payloadName);
         }
     }
     private static final class Scenario {
@@ -148,16 +149,16 @@ public final class SourceShipCashAlertCompanionTest {
             enemy.setAccessible(true);
             enemy.setInt(actor, 2);
             actor.spyReadiness = 0;
-            actor.getWeapons().get("spy1").active = true;
-            actor.getWeapons().get("spy1").inStock = spyActive ? 1 : 0;
-            actor.getWeapons().get("spy3").active = spyActive;
-            actor.getWeapons().get("spy3").inStock = 2;
-            actor.getWeapons().get("warhead3").active = true;
-            actor.getWeapons().get("warhead3").inStock = 3;
-            actor.getWeapons().get("ship").active = true;
+            actor.getWeapons().get(WeaponId.SPY1).active = true;
+            actor.getWeapons().get(WeaponId.SPY1).inStock = spyActive ? 1 : 0;
+            actor.getWeapons().get(WeaponId.SPY3).active = spyActive;
+            actor.getWeapons().get(WeaponId.SPY3).inStock = 2;
+            actor.getWeapons().get(WeaponId.WARHEAD3).active = true;
+            actor.getWeapons().get(WeaponId.WARHEAD3).inStock = 3;
+            actor.getWeapons().get(WeaponId.SHIP).active = true;
             Field field = GameState.PlayerState.class.getDeclaredField("preparedCarrierName");
             field.setAccessible(true);
-            field.set(actor, "ship");
+            field.set(actor, WeaponId.SHIP);
         }
         List<OpponentAI.Decision> plan(GameState.Action first, GameState.Action second) {
             return OpponentAI.planScoredActions(game, actor, random, Arrays.asList(

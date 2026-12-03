@@ -29,6 +29,7 @@ import java.util.regex.Pattern;
 
 import static com.example.worlddomination.game.ai.DecisionRequest.fields;
 import static com.example.worlddomination.game.ai.DecisionRequest.json;
+import static com.example.worlddomination.game.ai.DecisionRequest.sourceWeapon;
 
 /** Development-only, replay-verified access to the Android rules engine. */
 public final class Play {
@@ -564,7 +565,7 @@ public final class Play {
                         score += actor.religion < 70 ? (development ? 13 : 8) : 0;
                         break;
                     case DEFENSE:
-                        if (order.weaponName.equals(game.getCounterWeaponForPreparedThreat(0))) score += 26;
+                        if (order.weaponName == game.getCounterWeaponForPreparedThreat(0)) score += 26;
                         break;
                     default:
                         break;
@@ -579,7 +580,8 @@ public final class Play {
                 if (combat.attackerPlayerId != focal && combat.defenderPlayerId != focal) continue;
                 events.add(fields("event", combat.type, "from", combat.attackerPlayerId,
                         "to", combat.defenderPlayerId, "city", combat.cityIndex,
-                        "weapon", combat.weaponName, "payload", combat.payloadName,
+                        "weapon", sourceWeapon(combat.weaponName),
+                        "payload", sourceWeapon(combat.payloadName),
                         "casualties", combat.casualtiesMillions));
             }
             PlayerState actor = game.getPlayerState(focal);

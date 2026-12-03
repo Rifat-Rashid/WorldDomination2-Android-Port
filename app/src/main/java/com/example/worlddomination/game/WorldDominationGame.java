@@ -6,6 +6,7 @@ import com.example.worlddomination.game.ai.LocalOpponentRuntime;
 import com.example.worlddomination.game.ai.OpponentTurnPlanner;
 import com.example.worlddomination.game.persistence.GameSaveStore;
 import com.example.worlddomination.game.rendering.SettingsSaveScreenRenderer;
+import com.example.worlddomination.game.ui.EquipmentCatalog;
 import com.example.worlddomination.game.ui.GameSettingsMenu;
 import java.io.IOException;
 import com.badlogic.gdx.Gdx;
@@ -126,6 +127,7 @@ import com.example.worlddomination.game.rendering.SourceRivalContaminationBadge;
 import com.example.worlddomination.game.assets.OriginalEndgameAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.SourceHiddenCommands;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
@@ -195,34 +197,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final int GESTURE_PLAYBACK_MUTE = 6;
 
     private static final GameState.Action[] ACTIONS = GameState.Action.navigationValues();
-    private static final String[] EQUIPMENT_ROWS = {
-            "ROCKETS", "10 meg", "25 meg", "50 meg", "95 meg",
-            "AIRCRAFT", "Fighter", "Bomber",
-            "SPECIAL CARRIERS", "Submarine", "Aircraft Carrier", "Space Rocket", "Satellite",
-            "WARHEADS", "10 meg", "25 meg", "50 meg", "95 meg",
-            "BIOLOADS", "10 meg", "25 meg", "50 meg", "95 meg",
-            "INFANTRY", "Soldiers", "Seals", "Tanks", "Specials",
-            "INTELLIGENCE", "Spy 1", "Spy 2", "Spy 3", "Spy 4",
-            "DEFENSE", "Anti-aircraft", "Anti-rocket"
-    };
-    private static final String[] EQUIPMENT_WEAPON_NAMES = {
-            null, "rocket1", "rocket2", "rocket3", "rocket4",
-            null, "plane1", "plane2", null, "sub", "ship", "space", "specialLoad",
-            null, "warhead1", "warhead2", "warhead3", "warhead4",
-            null, "bioload1", "bioload2", "bioload3", "bioload4",
-            null, "soldier1", "soldier2", "soldier3", "soldier4",
-            null, "spy1", "spy2", "spy3", "spy4",
-            null, "antiAir", "antiRocket"
-    };
-    private static final String[] EQUIPMENT_GROUP_TITLES = {
-            "Rockets", "Aircraft", "Special Carriers", "Warheads",
-            "Bioloads", "Infantry", "Intelligence", "Defense"
-    };
-    private static final String[] PRODUCTION_SPECIAL_WEAPONS = {
-            "sub", "ship", "space", "specialLoad"
-    };
-    private static final int[] EQUIPMENT_GROUP_STARTS = {0, 5, 8, 13, 18, 23, 28, 33};
-    private static final int[] EQUIPMENT_GROUP_COUNTS = {4, 2, 4, 4, 4, 4, 4, 2};
     private static final Color PANEL = new Color(0.025f, 0.075f, 0.105f, 0.97f);
     private static final Color PANEL_EDGE = new Color(0.40f, 0.56f, 0.63f, 1f);
     private static final Color BUTTON = new Color(0.10f, 0.20f, 0.26f, 1f);
@@ -400,9 +374,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle attackWeaponNext = new Rectangle();
     private final Rectangle preparedStrikeAdd = new Rectangle();
     private final Rectangle[] navRows = new Rectangle[ACTIONS.length];
-    private final Rectangle[] equipmentRows = new Rectangle[EQUIPMENT_ROWS.length];
+    private final Rectangle[] equipmentRows = new Rectangle[EquipmentCatalog.rows().size()];
     private final Rectangle pressedPanelBounds = new Rectangle();
-    private final Rectangle[] equipmentCards = new Rectangle[EQUIPMENT_GROUP_STARTS.length];
+    private final Rectangle[] equipmentCards = new Rectangle[EquipmentCatalog.groups().size()];
     private final Rectangle productionAccept = new Rectangle();
     private final Rectangle productionCancel = new Rectangle();
     private final Rectangle[] productionSliderHitTargets =
@@ -419,7 +393,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle[] productionSpecialStatFills = {
             new Rectangle(), new Rectangle(), new Rectangle(), new Rectangle()
     };
-    private final float[] productionSpecialProgress = new float[4];
+    private final float[] productionSpecialProgress = new float[EquipmentCatalog.SPECIAL_CARRIERS.items.size()];
     private final String[] productionSummaryCategories =
             new String[ProductionScreenLayout.sliderCount()];
     private final String[] productionSummaryAmounts =
@@ -554,7 +528,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private int productionSummaryCount;
     private boolean productionFooterVisible;
     private String productionSummaryTotal = "total estimated amount: 0.000.000";
-    private String selectedEquipment = "";
+    private WeaponId selectedEquipment;
     private String setupMessage = "SELECT ONE TO FOUR OPPONENTS TO BEGIN";
     private boolean showSetupMessage;
     private String setupLeaderName = "";
@@ -596,12 +570,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static float equipmentContentHeight() {
         // Include the inset used by drawing so the last frame can scroll fully into view.
         float height = EQUIPMENT_TOP_PADDING;
-        for (int i = 0; i < EQUIPMENT_GROUP_STARTS.length; i++) {
-            int count = EQUIPMENT_GROUP_COUNTS[i];
-            int columns = i == 2 ? 1 : 2;
+        for (int i = 0; i < EquipmentCatalog.groups().size(); i++) {
+            EquipmentCatalog.Group group = EquipmentCatalog.groups().get(i);
+            int count = group.items.size();
+            int columns = group.columns;
             int rows = (count + columns - 1) / columns;
             height += 23f + rows * EQUIPMENT_ROW_HEIGHT + 8f;
-            if (i + 1 < EQUIPMENT_GROUP_STARTS.length) {
+            if (i + 1 < EquipmentCatalog.groups().size()) {
                 height += 3f;
             }
         }
@@ -1825,11 +1800,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                                                  FlashAntiDefenseTrackingAnimation.Target target,
                                                  FlashAntiDefenseTrackingAnimation.TargetLock targetLock) {
         FlashAntiDefenseTrackingAnimation.DefenseType defenseType;
-        if ("antiAir".equals(event.counterWeaponName)
+        if (event.counterWeaponName == WeaponId.ANTI_AIR
                 && (target instanceof FlashCarrierPlaneAnimation
                 || target instanceof FlashStandalonePlaneAnimation)) {
             defenseType = FlashAntiDefenseTrackingAnimation.DefenseType.AIR;
-        } else if ("antiRocket".equals(event.counterWeaponName)
+        } else if (event.counterWeaponName == WeaponId.ANTI_ROCKET
                 && target instanceof FlashRocketAnimation
                 && !((FlashRocketAnimation) target).getRoute().submarineLaunch) {
             defenseType = FlashAntiDefenseTrackingAnimation.DefenseType.ROCKET;
@@ -1852,7 +1827,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     /** One source turret belongs to the defender's actual anti-air building. */
     private SourceAirDefenseController airDefenseFor(GameState.CombatEvent event,
             FlashAntiDefenseTrackingAnimation.TargetLock sharedTargetLock) {
-        if (!"antiAir".equals(event.counterWeaponName)) return null;
+        if (event.counterWeaponName != WeaponId.ANTI_AIR) return null;
         for (SourceAirDefenseController controller : sourceAirDefenseControllers) {
             if (controller.getDefenderPlayerId() != event.defenderPlayerId) continue;
             if (controller.getActionBuildingSlot() != event.counterActionBuildingSlot)
@@ -1889,7 +1864,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private SourceRocketDefenseController rocketDefenseFor(GameState.CombatEvent event,
             FlashAntiDefenseTrackingAnimation.TargetLock sharedTargetLock) {
-        if (!"antiRocket".equals(event.counterWeaponName)) return null;
+        if (event.counterWeaponName != WeaponId.ANTI_ROCKET) return null;
         for (SourceRocketDefenseController controller : sourceRocketDefenseControllers) {
             if (controller.getDefenderPlayerId() != event.defenderPlayerId) continue;
             if (controller.getActionBuildingSlot() != event.counterActionBuildingSlot)
@@ -2863,9 +2838,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawPreparedAttackControls() {
-        String preparedCarrier = game.getPreparedCarrierName(0);
+        WeaponId preparedCarrier = game.getPreparedCarrierName(0);
         if (preparedCarrier == null) {
-            java.util.List<String> carriers = game.getAvailablePreparedCarriers(0);
+            java.util.List<WeaponId> carriers = game.getAvailablePreparedCarriers(0);
             drawCentered("PREPARE A CARRIER FOR A LATER LAUNCH",
                     modal.x + modal.width / 2f, modal.y + modal.height * 0.73f, 8f);
             if (carriers.isEmpty()) {
@@ -2873,12 +2848,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         modal.x + modal.width / 2f, modal.y + modal.height * 0.45f, 7f);
             } else {
                 preparedCarrierIndex = Math.floorMod(preparedCarrierIndex, carriers.size());
-                String carrier = carriers.get(preparedCarrierIndex);
+                WeaponId carrier = carriers.get(preparedCarrierIndex);
                 drawCentered("<", attackWeaponPrevious.x + attackWeaponPrevious.width / 2f,
                         attackWeaponPrevious.y + attackWeaponPrevious.height / 2f + 3f, 8f);
                 drawCentered(">", attackWeaponNext.x + attackWeaponNext.width / 2f,
                         attackWeaponNext.y + attackWeaponNext.height / 2f + 3f, 8f);
-                drawCentered(carrier.toUpperCase(java.util.Locale.US) + " | STOCK: "
+                drawCentered(carrier.stockLabel() + " | STOCK: "
                                 + game.getWeaponStock(0, carrier),
                         modal.x + modal.width / 2f,
                         attackWeaponPrevious.y + attackWeaponPrevious.height / 2f + 3f, 7f);
@@ -2912,8 +2887,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         GameState.PlayerState target = preparedTargetPlayer > 0
                 ? game.getPlayerState(preparedTargetPlayer) : null;
         CityState city = target == null ? null : target.getCity(preparedCityIndex);
-        java.util.List<String> payloads = getPreparedPayloadChoices();
-        drawCentered("CARRIER: " + preparedCarrier.toUpperCase(java.util.Locale.US),
+        java.util.List<WeaponId> payloads = getPreparedPayloadChoices();
+        drawCentered("CARRIER: " + preparedCarrier.stockLabel(),
                 modal.x + modal.width / 2f, modal.y + modal.height * 0.80f, 8f);
         drawCentered(target == null ? "NO VALID TARGET" : "NATION " + target.id
                         + "   POPULATION " + target.populationMillions + "M",
@@ -2930,8 +2905,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     attackWeaponPrevious.y + attackWeaponPrevious.height / 2f + 3f, 7f);
         } else {
             preparedPayloadIndex = Math.floorMod(preparedPayloadIndex, payloads.size());
-            String payload = payloads.get(preparedPayloadIndex);
-            drawCentered(payload.toUpperCase(java.util.Locale.US) + " | STOCK: "
+            WeaponId payload = payloads.get(preparedPayloadIndex);
+            drawCentered(payload.stockLabel() + " | STOCK: "
                             + game.getWeaponStock(0, payload),
                     modal.x + modal.width / 2f,
                     attackWeaponPrevious.y + attackWeaponPrevious.height / 2f + 3f, 7f);
@@ -2955,7 +2930,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void drawDefenseControls() {
-        java.util.List<String> weapons = game.getAvailableDefenseWeapons(0);
+        java.util.List<WeaponId> weapons = game.getAvailableDefenseWeapons(0);
         if (weapons.isEmpty()) {
             drawCentered("NO ACTIVE DEFENSE WEAPON IS IN STOCK",
                     modal.x + modal.width / 2f, modal.y + modal.height * 0.55f, 8f);
@@ -2964,7 +2939,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return;
         }
         defenseWeaponIndex = Math.floorMod(defenseWeaponIndex, weapons.size());
-        String weapon = weapons.get(defenseWeaponIndex);
+        WeaponId weapon = weapons.get(defenseWeaponIndex);
         drawCentered("SELECT DEFENSE | THIS TURN",
                 modal.x + modal.width / 2f, modal.y + modal.height * 0.70f, 8f);
         drawCentered("<", attackWeaponPrevious.x + attackWeaponPrevious.width / 2f,
@@ -2982,20 +2957,17 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private boolean isPreparedShipCarrier() {
-        String carrier = game.getPreparedCarrierName(0);
-        GameState.WeaponState weapon = carrier == null ? null
-                : game.getHuman().getWeapons().get(carrier);
-        return weapon != null && "ship".equals(weapon.definition.type);
+        return game.getPreparedCarrierName(0) == WeaponId.SHIP;
     }
 
-    private static String getDefenseDisplayName(String weapon) {
-        if ("antiAir".equals(weapon)) {
+    private static String getDefenseDisplayName(WeaponId weapon) {
+        if (weapon == WeaponId.ANTI_AIR) {
             return "ANTI-AIRCRAFT";
         }
-        if ("antiRocket".equals(weapon)) {
+        if (weapon == WeaponId.ANTI_ROCKET) {
             return "ANTI-ROCKET";
         }
-        return weapon.toUpperCase(java.util.Locale.US);
+        return weapon.stockLabel();
     }
 
     private void drawTargetAndCityControlLabels() {
@@ -3013,14 +2985,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private void drawStockControlArtwork() {
         for (int texture = 0; texture <= uiAssets.stockSwitches.length; texture++) {
             boolean counter = texture == uiAssets.stockSwitches.length;
-            for (int rowIndex = 0; rowIndex < EQUIPMENT_ROWS.length; rowIndex++) {
+            for (int rowIndex = 0; rowIndex < EquipmentCatalog.rows().size(); rowIndex++) {
                 if (isEquipmentHeading(rowIndex)) continue;
                 Rectangle row = equipmentRows[rowIndex];
                 if (row.y + row.height < equipmentViewport.y
                         || row.y > equipmentViewport.y + equipmentViewport.height) continue;
                 if (!counter && SourceStockControlState.switchIndex(
                         SourceStockControlState.state(game, sourceActionMenu,
-                                equipmentWeaponName(rowIndex))) != texture) continue;
+                                equipmentWeapon(rowIndex))) != texture) continue;
                 float controlHeight = Math.min(19f, row.height - 5f);
                 float controlY = row.y + (row.height - controlHeight) / 2f;
                 float counterWidth = controlHeight * 32f / 26f;
@@ -3040,10 +3012,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         setScissor(equipmentViewport);
         float top = equipmentViewport.y + equipmentViewport.height
                 + equipmentScroll.getOffset() - EQUIPMENT_TOP_PADDING;
-        for (int group = 0; group < EQUIPMENT_GROUP_STARTS.length; group++) {
-            int start = EQUIPMENT_GROUP_STARTS[group];
-            int count = EQUIPMENT_GROUP_COUNTS[group];
-            int columns = group == 2 ? 1 : 2;
+        for (int group = 0; group < EquipmentCatalog.groups().size(); group++) {
+            EquipmentCatalog.Group equipmentGroup = EquipmentCatalog.groups().get(group);
+            int start = equipmentGroup.headingIndex;
+            int count = equipmentGroup.items.size();
+            int columns = equipmentGroup.columns;
             int rowCount = (count + columns - 1) / columns;
             float cardHeight = 23f + rowCount * EQUIPMENT_ROW_HEIGHT + 8f;
             float cardY = top - cardHeight;
@@ -3093,8 +3066,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         batch.begin();
         float originalTextScale = font.getScaleX();
         font.getData().setScale(0.80f);
-        for (int group = 0; group < EQUIPMENT_GROUP_STARTS.length; group++) {
-            int start = EQUIPMENT_GROUP_STARTS[group];
+        for (int group = 0; group < EquipmentCatalog.groups().size(); group++) {
+            int start = EquipmentCatalog.groups().get(group).headingIndex;
             Rectangle card = equipmentCards[group];
             if (card.y + card.height < equipmentViewport.y
                     || card.y > equipmentViewport.y + equipmentViewport.height) {
@@ -3102,10 +3075,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             Rectangle heading = equipmentRows[start];
             font.setColor(TITLE_TEXT);
-            drawCentered(EQUIPMENT_GROUP_TITLES[group],
+            drawCentered(EquipmentCatalog.rows().get(start).label,
                     heading.x + heading.width / 2f, heading.y + 8f, 10f);
         }
-        for (int rowIndex = 0; rowIndex < EQUIPMENT_ROWS.length; rowIndex++) {
+        for (int rowIndex = 0; rowIndex < EquipmentCatalog.rows().size(); rowIndex++) {
             if (isEquipmentHeading(rowIndex)) {
                 continue;
             }
@@ -3115,7 +3088,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 continue;
             }
             int stockState = SourceStockControlState.state(game, sourceActionMenu,
-                    equipmentWeaponName(rowIndex));
+                    equipmentWeapon(rowIndex));
             font.setColor(SourceStockControlState.usesGrayLabel(stockState)
                     ? DISABLED_TEXT : TITLE_TEXT);
             float controlHeight = Math.min(19f, row.height - 5f);
@@ -3124,16 +3097,16 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             float countX = row.x + row.width - countWidth - switchWidth - 5f;
             float labelScale = font.getScaleX();
             float labelWidth = Math.max(1f, countX - row.x - 6f);
-            glyphLayout.setText(font, EQUIPMENT_ROWS[rowIndex]);
+            glyphLayout.setText(font, EquipmentCatalog.rows().get(rowIndex).label);
             if (glyphLayout.width > labelWidth) {
                 font.getData().setScale(labelScale * labelWidth / glyphLayout.width);
             }
-            font.draw(batch, EQUIPMENT_ROWS[rowIndex], row.x + 2f,
+            font.draw(batch, EquipmentCatalog.rows().get(rowIndex).label, row.x + 2f,
                     row.y + row.height / 2f + font.getCapHeight() / 2f);
             font.getData().setScale(labelScale);
             font.setColor(Color.WHITE);
             int stock = SourceStockControlState.displayedCount(game, sourceActionMenu,
-                    equipmentWeaponName(rowIndex));
+                    equipmentWeapon(rowIndex));
             drawCentered(stock >= 0 ? Integer.toString(stock) : "-",
                     countX + countWidth / 2f, row.y + row.height / 2f + 3f, 9f);
         }
@@ -3169,13 +3142,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private boolean isEquipmentAvailable(int rowIndex) {
-        String weaponName = equipmentWeaponName(rowIndex);
-        return weaponName != null && game.isWeaponActive(0, weaponName);
+        WeaponId weapon = equipmentWeapon(rowIndex);
+        return weapon != null && game.isWeaponActive(0, weapon);
     }
 
     private boolean isEquipmentBioloaded(int rowIndex) {
-        String weaponName = equipmentWeaponName(rowIndex);
-        return weaponName != null && game.isWeaponBioloaded(0, weaponName);
+        WeaponId weapon = equipmentWeapon(rowIndex);
+        return weapon != null && game.isWeaponBioloaded(0, weapon);
     }
 
     private void drawEquipmentHazards() {
@@ -3191,12 +3164,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         controlHazard.end(batch);
     }
 
-    private static String equipmentWeaponName(int rowIndex) {
-        return rowIndex < 0 || rowIndex >= EQUIPMENT_WEAPON_NAMES.length
-                ? null : EQUIPMENT_WEAPON_NAMES[rowIndex];
+    private static WeaponId equipmentWeapon(int rowIndex) {
+        return EquipmentCatalog.rows().get(rowIndex).weapon;
     }
-
-
 
     private void drawTextAndControls() {
         updateMessageHistoryLayout();
@@ -3710,9 +3680,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                         attackCityPrevious.y + attackCityPrevious.height / 2f + 3f, 7f);
             }
             if (action == GameState.Action.ATTACK) {
-                int stock = game.getWeaponStock(game.getSelectedAttackWeapon());
-                String weaponLabel = game.getSelectedAttackWeapon()
-                        .toUpperCase(java.util.Locale.US) + "   STOCK " + stock;
+                WeaponId weapon = game.getSelectedAttackWeapon();
+                int stock = game.getWeaponStock(weapon);
+                String weaponLabel = (weapon == null ? "" : weapon.stockLabel())
+                        + "   STOCK " + stock;
                 if (game.isSelectedAttackSpy()) {
                     weaponLabel += "   READINESS " + game.getSpyReadiness() + "%";
                 }
@@ -4155,7 +4126,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void drawProductionSpecialStatFills() {
         shapes.setColor(0f, 0.54f, 0.89f, 1f);
-        for (int i = 0; i < PRODUCTION_SPECIAL_WEAPONS.length; i++) {
+        for (int i = 0; i < productionSpecialProgress.length; i++) {
             if (productionSpecialProgress[i] <= 0f) {
                 continue;
             }
@@ -4188,9 +4159,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             productionSummaryTotal = "total estimated amount: 0.000.000";
             return;
         }
-        java.util.Map<String, GameState.WeaponState> weapons = game.getHuman().getWeapons();
-        for (int i = 0; i < PRODUCTION_SPECIAL_WEAPONS.length; i++) {
-            GameState.WeaponState weapon = weapons.get(PRODUCTION_SPECIAL_WEAPONS[i]);
+        java.util.Map<WeaponId, GameState.WeaponState> weapons = game.getHuman().getWeapons();
+        for (int i = 0; i < productionSpecialProgress.length; i++) {
+            GameState.WeaponState weapon = weapons.get(EquipmentCatalog.SPECIAL_CARRIERS.items.get(i).weapon);
             productionSpecialProgress[i] = weapon == null || weapon.definition.costMillions <= 0
                     ? 0f : weapon.investmentMillions / (float) weapon.definition.costMillions;
         }
@@ -4798,19 +4769,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private static boolean isEquipmentHeading(int row) {
-        switch (row) {
-            case 0:
-            case 5:
-            case 8:
-            case 13:
-            case 18:
-            case 23:
-            case 28:
-            case 33:
-                return true;
-            default:
-                return false;
-        }
+        return EquipmentCatalog.rows().get(row).isHeading();
     }
 
     private void setScissor(Rectangle rectangle) {
@@ -4952,7 +4911,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (helpState.isOpen()) closeHelp();
             game.selectAction(diplomacy);
             sourceActionMenu.begin(game);
-            selectedEquipment = "";
+            selectedEquipment = null;
             modalOpen = true;
             audio.play(OriginalAudio.Cue.ACTION_SWITCH);
             audio.play(OriginalAudio.Cue.ACTION_OPEN);
@@ -5016,7 +4975,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 if (action == GameState.Action.RESOURCES && actionDetailsVisible) {
                     audio.play(OriginalAudio.Cue.ACTION_SWITCH_OFF);
                     game.cancelSelection();
-                    selectedEquipment = "";
+                    selectedEquipment = null;
                     modalOpen = false;
                 } else {
                     modalOpen = !isSelectingActionCity();
@@ -5025,7 +4984,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 audio.play(OriginalAudio.Cue.ACTION_SWITCH);
                 game.selectAction(action);
                 sourceActionMenu.begin(game);
-                selectedEquipment = "";
+                selectedEquipment = null;
                 if (action == GameState.Action.RESEARCH) {
                     researchPage = 0;
                 } else if (action == GameState.Action.PRODUCTION) {
@@ -5066,7 +5025,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 || game.getQueuedActionCount() >= actionSlots.length) return;
         for (int i = 0; i < equipmentRows.length; i++) {
             if (!isEquipmentHeading(i) && equipmentRows[i].contains(x, y)) {
-                String weapon = EQUIPMENT_WEAPON_NAMES[i];
+                WeaponId weapon = equipmentWeapon(i);
                 if (helpState.isOpen()) {
                     // Help records a warning without routing the idle stock shortcut.
                     sourceActionMenu.recordSpyReadinessWarning(game, weapon);
@@ -5099,8 +5058,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                             sourceActionMenu.getKey());
                     if (chosen) {
-                        String selected = sourceActionMenu.getSelectedEquipment();
-                        selectedEquipment = selected == null ? "" : selected;
+                        WeaponId selected = sourceActionMenu.getSelectedEquipment();
+                        selectedEquipment = selected;
                         if (selected != null) audio.play(OriginalAudio.Cue.STOCK_SELECT);
                     }
                     for (int cue = 0; cue < repeatedStockCues; cue++) {
@@ -5113,16 +5072,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void syncSelectedAttackEquipment() {
-        String weapon = game.getSelectedAttackWeapon();
-        if (weapon == null) {
-            return;
-        }
-        for (int i = 0; i < EQUIPMENT_WEAPON_NAMES.length; i++) {
-            if (weapon.equals(EQUIPMENT_WEAPON_NAMES[i])) {
-                selectedEquipment = weapon;
-                return;
-            }
-        }
+        WeaponId weapon = game.getSelectedAttackWeapon();
+        if (EquipmentCatalog.rowIndex(weapon) >= 0) selectedEquipment = weapon;
     }
 
     /** Source portrait onRollOver writes leaderText; onRollOut clears it. */
@@ -5314,9 +5265,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void initializePreparedAttackSelection() {
-        String preparedCarrier = game.getPreparedCarrierName(0);
+        WeaponId preparedCarrier = game.getPreparedCarrierName(0);
         if (preparedCarrier == null) {
-            java.util.List<String> carriers = game.getAvailablePreparedCarriers(0);
+            java.util.List<WeaponId> carriers = game.getAvailablePreparedCarriers(0);
             preparedCarrierIndex = 0;
             if (!carriers.isEmpty()) {
                 game.configurePreparedCarrier(carriers.get(0));
@@ -5332,17 +5283,17 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void initializeDefenseSelection() {
-        java.util.List<String> weapons = game.getAvailableDefenseWeapons(0);
+        java.util.List<WeaponId> weapons = game.getAvailableDefenseWeapons(0);
         defenseWeaponIndex = 0;
         if (!weapons.isEmpty()) {
             game.configureDefense(weapons.get(0));
         }
     }
 
-    private java.util.List<String> getPreparedPayloadChoices() {
-        String carrier = game.getPreparedCarrierName(0);
+    private java.util.List<WeaponId> getPreparedPayloadChoices() {
+        WeaponId carrier = game.getPreparedCarrierName(0);
         if (carrier == null) {
-            java.util.List<String> carriers = game.getAvailablePreparedCarriers(0);
+            java.util.List<WeaponId> carriers = game.getAvailablePreparedCarriers(0);
             if (carriers.isEmpty()) {
                 return java.util.Collections.emptyList();
             }
@@ -5353,21 +5304,21 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (carrierWeapon == null) {
             return java.util.Collections.emptyList();
         }
-        java.util.List<String> payloads = game.getAvailablePreparedPayloads(0, carrier);
-        if (!"ship".equals(carrierWeapon.definition.type)) {
+        java.util.List<WeaponId> payloads = game.getAvailablePreparedPayloads(0, carrier);
+        if (carrier != WeaponId.SHIP) {
             return payloads;
         }
         java.util.List<GameState.ShipStrike> strikes = game.getSelectedShipStrikes();
-        java.util.List<String> selectable = new java.util.ArrayList<>();
-        for (String payload : payloads) {
+        java.util.List<WeaponId> selectable = new java.util.ArrayList<>();
+        for (WeaponId payload : payloads) {
             int selected = 0;
             for (GameState.ShipStrike strike : strikes) {
-                if (strike.payloadName.equals(payload)) {
+                if (strike.payloadName == payload) {
                     selected++;
                 }
             }
             boolean replacingOldest = strikes.size() == 3
-                    && strikes.get(0).payloadName.equals(payload);
+                    && strikes.get(0).payloadName == payload;
             if (game.getWeaponStock(0, payload) - selected + (replacingOldest ? 1 : 0) > 0) {
                 selectable.add(payload);
             }
@@ -5411,7 +5362,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (isPreparedShipCarrier()) {
             return;
         }
-        java.util.List<String> payloads = getPreparedPayloadChoices();
+        java.util.List<WeaponId> payloads = getPreparedPayloadChoices();
         if (preparedTargetPlayer <= 0 || preparedCityIndex < 0 || payloads.isEmpty()) {
             return;
         }
@@ -5502,8 +5453,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     modalOpen = true;
                     sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                             sourceActionMenu.getKey());
-                    String selected = sourceActionMenu.getSelectedEquipment();
-                    selectedEquipment = selected == null ? "" : selected;
+                    selectedEquipment = sourceActionMenu.getSelectedEquipment();
                 }
                 sourceActionInstruction.onCityAttempt(owner,
                         game.getHuman().hasCeasefireWith(owner));
@@ -5516,7 +5466,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 : SourceActionMenuState.supports(game.getSelectedAction())
                 ? sourceActionMenu.accept(game) : game.acceptSelectedAction();
         if (accepted) {
-            selectedEquipment = "";
+            selectedEquipment = null;
             if (pending) afterPendingDiplomacyAnswer();
             modalOpen = false;
             audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
@@ -5543,7 +5493,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             closed = true;
         }
         modalOpen = !closed;
-        if (closed) selectedEquipment = "";
+        if (closed) selectedEquipment = null;
     }
 
     private void afterPendingDiplomacyAnswer() {
@@ -5724,7 +5674,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (game.getQueuedAction(slot) != null) {
             game.removeQueuedAction(slot);
             game.cancelSelection();
-            selectedEquipment = "";
+            selectedEquipment = null;
             modalOpen = false;
             audio.play(OriginalAudio.Cue.ACTION_OPEN);
         } else if (game.getSelectedAction() == null) {
@@ -5733,7 +5683,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             sourceActionMenu.begin(game);
             sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                     sourceActionMenu.getKey());
-            selectedEquipment = "";
+            selectedEquipment = null;
             modalOpen = ActionScreenLayout.opensCenterDialog(GameState.Action.SKIP);
             audio.play(OriginalAudio.Cue.ACTION_OPEN);
         }
@@ -5818,7 +5768,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         for (GameState.BattlePresentationRecord record : battlePresentationRecords) {
             hasPendingBuilding |= record.pendingBuilding;
             if (record.prepareCarrier && record.action == GameState.Action.PREPARED_ATTACK
-                    && "sub".equals(record.weaponName)) {
+                    && record.weaponName == WeaponId.SUB) {
                 SourceSubmarineSite hull = battlefieldDisplay.bindSubmarinePreparation(
                         record.playerId, game.getPlayerState(record.playerId).getPlayerColor());
                 preparationByRecord.put(record.startNum, hull);
@@ -6204,7 +6154,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         if (SourceActionMenuState.supports(game.getSelectedAction())) {
             modalOpen = !sourceActionMenu.cancel(game);
-            if (!modalOpen) selectedEquipment = "";
+            if (!modalOpen) selectedEquipment = null;
             return true;
         }
         if (game.getSelectedAction() != null) {

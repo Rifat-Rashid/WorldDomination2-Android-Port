@@ -15,6 +15,7 @@ import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.audio.AircraftAudioPlayback;
 import com.example.worlddomination.game.audio.SatelliteAudioPlayback;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.SplashScreenState;
 import java.io.File;
@@ -77,7 +78,7 @@ public final class SourceBattleCleanupInstrumentedTest {
             GameState game = new GameState(setup);
             installGame(app, game);
             game.selectAction(GameState.Action.ATTACK);
-            assertTrue(game.configureAttack(1, 0, "soldier1"));
+            assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER1));
             assertTrue(game.acceptSelectedAction());
             queue(game, GameState.Action.RESOURCES);
             invoke(app, "confirmTurnAndPreparePlayback");
@@ -228,12 +229,12 @@ public final class SourceBattleCleanupInstrumentedTest {
             assertFalse(playback.isBlockingInput());
             assertTrue("Handoff clears independent effect clips", effects.isEmpty());
 
-            GameState.WeaponState ship = game.getHuman().getWeapons().get("ship");
+            GameState.WeaponState ship = game.getHuman().getWeapons().get(WeaponId.SHIP);
             assertNotNull(ship);
             ship.active = true;
             ship.inStock = 1;
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedCarrier("ship"));
+            assertTrue(game.configurePreparedCarrier(WeaponId.SHIP));
             assertTrue(game.acceptSelectedAction());
             queue(game, GameState.Action.SKIP);
             invoke(app, "confirmTurnAndPreparePlayback");
@@ -288,11 +289,11 @@ public final class SourceBattleCleanupInstrumentedTest {
             audioField.set(app, audio);
             try {
                 GameState.PlayerState human = game.getHuman();
-                stock(human, "ship", 1);
-                stock(human, "warhead1", 1);
-                field(GameState.PlayerState.class, "preparedCarrierName").set(human, "ship");
+                stock(human, WeaponId.SHIP, 1);
+                stock(human, WeaponId.WARHEAD1, 1);
+                field(GameState.PlayerState.class, "preparedCarrierName").set(human, WeaponId.SHIP);
                 game.selectAction(GameState.Action.PREPARED_ATTACK);
-                assertTrue(game.configurePreparedShipStrike(1, 0, "warhead1"));
+                assertTrue(game.configurePreparedShipStrike(1, 0, WeaponId.WARHEAD1));
                 assertTrue(game.acceptSelectedAction());
                 queue(game, GameState.Action.RESOURCES);
                 invoke(app, "confirmTurnAndPreparePlayback");
@@ -642,9 +643,9 @@ public final class SourceBattleCleanupInstrumentedTest {
         clock(app).reset();
     }
 
-    private static void stock(GameState.PlayerState player, String name, int amount) {
+    private static void stock(GameState.PlayerState player, WeaponId name, int amount) {
         GameState.WeaponState weapon = player.getWeapons().get(name);
-        assertNotNull(name, weapon);
+        assertNotNull(name.sourceId(), weapon);
         weapon.active = true;
         weapon.inStock = amount;
     }

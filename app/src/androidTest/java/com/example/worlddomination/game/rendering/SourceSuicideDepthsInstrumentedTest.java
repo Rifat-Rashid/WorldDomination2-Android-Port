@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -378,10 +379,10 @@ public final class SourceSuicideDepthsInstrumentedTest {
         assertTrue(game.acceptSelectedAction());
         game.confirmTurn();
         assertTrue("legal production yielded active soldier4 stock",
-                game.getHuman().getWeapons().get("soldier4").active
-                        && game.getHuman().getWeapons().get("soldier4").inStock > 0);
+                game.getHuman().getWeapons().get(WeaponId.SOLDIER4).active
+                        && game.getHuman().getWeapons().get(WeaponId.SOLDIER4).inStock > 0);
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 2, "soldier4"));
+        assertTrue(game.configureAttack(1, 2, WeaponId.SOLDIER4));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         assertEquals(2, game.getQueuedActionCount());

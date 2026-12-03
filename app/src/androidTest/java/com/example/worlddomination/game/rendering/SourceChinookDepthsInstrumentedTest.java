@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -451,10 +452,10 @@ public final class SourceChinookDepthsInstrumentedTest {
         assertTrue(game.acceptSelectedAction());
         game.confirmTurn();
         assertTrue("legal research and production yielded soldier3 stock",
-                game.getHuman().getWeapons().get("soldier3").active
-                        && game.getHuman().getWeapons().get("soldier3").inStock > 0);
+                game.getHuman().getWeapons().get(WeaponId.SOLDIER3).active
+                        && game.getHuman().getWeapons().get(WeaponId.SOLDIER3).inStock > 0);
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 2, "soldier3"));
+        assertTrue(game.configureAttack(1, 2, WeaponId.SOLDIER3));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         assertEquals(2, game.getQueuedActionCount());

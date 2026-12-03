@@ -175,7 +175,7 @@ public final class RolloutTeacher {
         value += 0.32 * actor.religion;
         int soldiers = 0;
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
-            if (weapon.definition.type.equals("soldier")) {
+            if (weapon.definition.id.isSoldier()) {
                 soldiers += Math.max(0, weapon.inStock) * weapon.definition.level;
             }
         }

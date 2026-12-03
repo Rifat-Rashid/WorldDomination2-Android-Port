@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
@@ -81,7 +82,7 @@ public final class SourceCompanionTargetRetryTest {
             assertEquals("No source budget reserved for either selected action", 0, actual.reservedMillions);
             if (actual.action == GameState.Action.PREPARED_ATTACK) {
                 assertTrue("Source selects a new carrier, not an already-ready launch", actual.prepareCarrier);
-                assertEquals(source.getString("carrier"), actual.weaponName);
+                assertEquals(WeaponId.fromSourceId(source.getString("carrier")), actual.weaponName);
                 assertEquals(source.getInt("targetPlayer"), actual.targetPlayerId);
                 assertEquals("Preparation has no target city yet", -1, actual.targetCityIndex);
                 assertNull(actual.payloadName);
@@ -131,16 +132,16 @@ public final class SourceCompanionTargetRetryTest {
             Set<GameState.Action> locks = (Set<GameState.Action>) field(GameState.PlayerState.class, "bioloadedActions").get(player);
             locks.clear();
             for (JsonValue lock : source.get("bioloadedActions")) locks.add(action(lock.asString()));
-            Map<String, Integer> desired = (Map<String, Integer>) field(GameState.PlayerState.class, "desiredStock").get(player);
+            Map<WeaponId, Integer> desired = (Map<WeaponId, Integer>) field(GameState.PlayerState.class, "desiredStock").get(player);
             desired.clear();
             for (JsonValue weapon : source.get("weapons")) {
-                GameState.WeaponState actual = player.getWeapons().get(weapon.getString("name"));
+                GameState.WeaponState actual = player.getWeapons().get(WeaponId.fromSourceId(weapon.getString("name")));
                 assertNotNull("Source weapon exists in native catalog", actual);
                 actual.inStock = weapon.getInt("stock");
                 actual.active = weapon.getBoolean("active");
                 actual.bioloaded = weapon.getBoolean("bioloaded");
                 actual.investmentMillions = weapon.get("investment").isNull() ? 0 : weapon.getInt("investment");
-                desired.put(actual.definition.name, weapon.get("desire").isNull() ? 0 : weapon.getInt("desire"));
+                desired.put(actual.definition.id, weapon.get("desire").isNull() ? 0 : weapon.getInt("desire"));
             }
             for (int city = 0; city < 5; city++) player.getCity(city).populationMillions = source.get("cityPopulations").getInt(city);
             double[] regards = (double[]) field(GameState.PlayerState.class, "regardToward").get(player);

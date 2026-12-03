@@ -16,6 +16,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 
 import org.junit.Test;
@@ -307,7 +308,7 @@ public final class SourceBattleDepthRenderingInstrumentedTest {
         resources(game);
         game.confirmTurn();
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "soldier2"));
+        assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER2));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         return game;

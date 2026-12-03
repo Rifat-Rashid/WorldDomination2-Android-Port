@@ -30,11 +30,11 @@ public final class SourcePreparedShipTubeCancelTest {
         // mirrors the source probe, while AI and full setup RNG are out of scope.
         GameState state = new GameState(1, setup.getInt("seed"), false);
         GameState.PlayerState human = state.getHuman();
-        GameState.WeaponState ship = human.getWeapons().get("ship");
+        GameState.WeaponState ship = human.getWeapons().get(WeaponId.SHIP);
         ship.active = true;
         ship.inStock = setup.get("diagnostic_stock").getInt("ship");
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("ship"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -44,7 +44,7 @@ public final class SourcePreparedShipTubeCancelTest {
 
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
-        GameState.WeaponState first = human.getWeapons().get("warhead1");
+        GameState.WeaponState first = human.getWeapons().get(WeaponId.WARHEAD1);
         first.active = true;
         first.inStock = setup.get("diagnostic_stock").getInt("warhead1");
         JsonValue firstSourceStrike = accepted.get("slots").get(1).get("ship_strikes").get(0);
@@ -53,7 +53,7 @@ public final class SourcePreparedShipTubeCancelTest {
         assertTrue(state.configurePreparedShipStrike(
                 firstSourceStrike.getInt("city_id") / 5,
                 firstSourceStrike.getInt("city_id") % 5,
-                sourcePayloadName(setup, firstSourceStrike.getInt("weapon_id"))));
+                sourcePayload(setup, firstSourceStrike.getInt("weapon_id"))));
         assertTrue(state.acceptSelectedAction());
         assertCheckpoint(state, setup, accepted, javaTurnStartFunds, sourceTurnStartFunds);
 
@@ -61,7 +61,7 @@ public final class SourcePreparedShipTubeCancelTest {
         state.cancelSelection(); // Occupied-tube UI follows removal with selection reset.
         assertCheckpoint(state, setup, removed, javaTurnStartFunds, sourceTurnStartFunds);
 
-        GameState.WeaponState second = human.getWeapons().get("warhead2");
+        GameState.WeaponState second = human.getWeapons().get(WeaponId.WARHEAD2);
         second.active = true;
         second.inStock = setup.get("diagnostic_stock").getInt("warhead2");
         JsonValue secondSourceStrike = replacement.get("slots").get(1).get("ship_strikes").get(0);
@@ -70,7 +70,7 @@ public final class SourcePreparedShipTubeCancelTest {
         assertTrue(state.configurePreparedShipStrike(
                 secondSourceStrike.getInt("city_id") / 5,
                 secondSourceStrike.getInt("city_id") % 5,
-                sourcePayloadName(setup, secondSourceStrike.getInt("weapon_id"))));
+                sourcePayload(setup, secondSourceStrike.getInt("weapon_id"))));
         assertTrue(state.acceptSelectedAction());
         assertCheckpoint(state, setup, replacement, javaTurnStartFunds, sourceTurnStartFunds);
     }
@@ -78,7 +78,7 @@ public final class SourcePreparedShipTubeCancelTest {
     private static void assertCheckpoint(GameState state, JsonValue setup, JsonValue source,
                                          int javaTurnStartFunds, int sourceTurnStartFunds)
             throws ReflectiveOperationException {
-        assertEquals(source.getString("prepared_weapon"),
+        assertEquals(WeaponId.fromSourceId(source.getString("prepared_weapon")),
                 state.getHuman().getPreparedCarrierName());
         assertEquals(source.getInt("funds") - sourceTurnStartFunds,
                 state.getTurnMoneyMillions() - javaTurnStartFunds);
@@ -102,13 +102,13 @@ public final class SourcePreparedShipTubeCancelTest {
                 int sourceCityId = strike.getInt("city_id");
                 assertEquals(sourceCityId / 5, state.getQueuedShipStrikePlayer(slot, i));
                 assertEquals(sourceCityId % 5, state.getQueuedShipStrikeCity(slot, i));
-                assertEquals(sourcePayloadName(setup, strike.getInt("weapon_id")),
+                assertEquals(sourcePayload(setup, strike.getInt("weapon_id")),
                         queued.get(i).payloadName);
             }
         }
 
-        for (String name : new String[] {"ship", "warhead1", "warhead2"}) {
-            JsonValue sourceStock = source.get("stock").get(name);
+        for (WeaponId name : new WeaponId[] {WeaponId.SHIP, WeaponId.WARHEAD1, WeaponId.WARHEAD2}) {
+            JsonValue sourceStock = source.get("stock").get(name.sourceId());
             int inStock = state.getWeaponStock(0, name);
             assertEquals(name + " stock", sourceStock.getInt("in_stock"), inStock);
             assertEquals(name + " reserved", sourceStock.getInt("in_use"),
@@ -120,10 +120,10 @@ public final class SourcePreparedShipTubeCancelTest {
                 BattlefieldCityOrderMarkers.iconCount(state, 2, 0));
     }
 
-    private static String sourcePayloadName(JsonValue setup, int sourceWeaponId) {
+    private static WeaponId sourcePayload(JsonValue setup, int sourceWeaponId) {
         JsonValue ids = setup.get("source_weapon_ids");
-        if (sourceWeaponId == ids.getInt("warhead1")) return "warhead1";
-        if (sourceWeaponId == ids.getInt("warhead2")) return "warhead2";
+        if (sourceWeaponId == ids.getInt("warhead1")) return WeaponId.WARHEAD1;
+        if (sourceWeaponId == ids.getInt("warhead2")) return WeaponId.WARHEAD2;
         throw new AssertionError("Unexpected source payload ID " + sourceWeaponId);
     }
 

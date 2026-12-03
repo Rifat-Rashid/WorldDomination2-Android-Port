@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.BiologicalBattleModelTest;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 import org.junit.Test;
 
@@ -59,17 +60,17 @@ public final class SourceBioUnitConstructionOrderTest {
     @Test
     public void javaPresentationEventsMatchSourcePhysicalRecordGroups() throws Exception {
         compareSingleton("plane-biological",
-                SourceAircraftTrailDisplayTest.gameReadyForPlane(true), "plane1");
+                SourceAircraftTrailDisplayTest.gameReadyForPlane(true), WeaponId.PLANE1);
         compareSingleton("plane-warhead",
-                SourceAircraftTrailDisplayTest.gameReadyForPlane(false), "plane1");
+                SourceAircraftTrailDisplayTest.gameReadyForPlane(false), WeaponId.PLANE1);
         compareShip("ship-intercept", SourceAircraftTrailDisplayTest.gameReadyForShip(1));
         compareShip("ship-success", SourceAircraftTrailDisplayTest.gameReadyForShip(2));
         compareSingleton("sub-biological",
-                BiologicalBattleModelTest.legalSeventeenTurnBioLaunchQueued(), "sub");
-        compareSingleton("rocket-biological", gameReadyForRocket(), "rocket1");
+                BiologicalBattleModelTest.legalSeventeenTurnBioLaunchQueued(), WeaponId.SUB);
+        compareSingleton("rocket-biological", gameReadyForRocket(), WeaponId.ROCKET1);
     }
 
-    private static void compareSingleton(String label, GameState game, String weapon)
+    private static void compareSingleton(String label, GameState game, WeaponId weapon)
             throws IOException {
         game.confirmTurn();
         JsonValue capture = sourceCase(label);
@@ -98,7 +99,7 @@ public final class SourceBioUnitConstructionOrderTest {
             GameState.CombatEvent event = events.get(i);
             assertEquals(label + " unit" + (i + 1), "ship_plane",
                     sourceUnit.getString("mcId"));
-            assertEquals(label + " record" + i, "ship", event.weaponName);
+            assertEquals(label + " record" + i, WeaponId.SHIP, event.weaponName);
             assertEquals(label + " source payload target" + i,
                     sourceUnit.getInt("wildCity"),
                     event.defenderPlayerId * 5 + event.cityIndex);
@@ -108,7 +109,7 @@ public final class SourceBioUnitConstructionOrderTest {
             assertEquals(label + " source launch offset" + i,
                     2 - i, event.shipPayloadIndex);
         }
-        assertEquals(label + " following AI tank record", "soldier3",
+        assertEquals(label + " following AI tank record", WeaponId.SOLDIER3,
                 events.get(3).weaponName);
         assertEquals(label + " AI tank attacker", 1, events.get(3).attackerPlayerId);
     }
@@ -116,12 +117,12 @@ public final class SourceBioUnitConstructionOrderTest {
     private static GameState gameReadyForRocket() {
         GameState game = SourceAircraftTrailDisplayTest.newGame();
         SourceAircraftTrailDisplayTest.rejectDiplomacy(game);
-        SourceAircraftTrailDisplayTest.prepare(game, "rocket1");
+        SourceAircraftTrailDisplayTest.prepare(game, WeaponId.ROCKET1);
         SourceAircraftTrailDisplayTest.resources(game);
         game.confirmTurn();
         SourceAircraftTrailDisplayTest.rejectDiplomacy(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 2, "bioload1"));
+        assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD1));
         assertTrue(game.acceptSelectedAction());
         SourceAircraftTrailDisplayTest.resources(game);
         return game;

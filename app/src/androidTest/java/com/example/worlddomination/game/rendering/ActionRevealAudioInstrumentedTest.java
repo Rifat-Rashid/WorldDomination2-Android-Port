@@ -8,6 +8,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -27,11 +28,11 @@ public final class ActionRevealAudioInstrumentedTest {
         for (boolean shipFirst : new boolean[]{true, false}) {
             SourceBattleCleanupInstrumentedTest.runInGame(app -> {
                 GameState game = new GameState(0, 101L);
-                stockOne(game, "ship");
-                stockOne(game, "soldier4");
+                stockOne(game, WeaponId.SHIP);
+                stockOne(game, WeaponId.SOLDIER4);
                 if (shipFirst) prepareShip(game);
                 game.selectAction(GameState.Action.ATTACK);
-                assertTrue(game.configureAttack(1, 0, "soldier4"));
+                assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER4));
                 assertTrue(game.acceptSelectedAction());
                 if (!shipFirst) prepareShip(game);
 
@@ -162,10 +163,10 @@ public final class ActionRevealAudioInstrumentedTest {
     }
     private static void prepareShip(GameState game) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("ship"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(game.acceptSelectedAction());
     }
-    private static void stockOne(GameState game, String name) {
+    private static void stockOne(GameState game, WeaponId name) {
         GameState.WeaponState weapon = game.getHuman().getWeapons().get(name);
         weapon.active = true;
         weapon.inStock = 1;

@@ -3,6 +3,7 @@ package com.example.worlddomination.game.rendering;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 
@@ -434,23 +435,23 @@ public final class FlashBattleRoutes {
 
     public static boolean supports(GameState.CombatEvent event) {
         return event != null && event.type == GameState.CombatEventType.DIRECT_ATTACK
-                && "soldier1".equals(event.weaponName);
+                && event.weaponName == WeaponId.SOLDIER1;
     }
 
     public static boolean supportsApacheMarine(GameState.CombatEvent event) {
         return event != null && event.type == GameState.CombatEventType.DIRECT_ATTACK
-                && "soldier2".equals(event.weaponName)
+                && event.weaponName == WeaponId.SOLDIER2
                 && event.actionBuildingSlot >= 1 && event.actionBuildingSlot <= 2;
     }
 
     public static boolean supportsSuicideBomber(GameState.CombatEvent event) {
         return event != null && event.type == GameState.CombatEventType.DIRECT_ATTACK
-                && "soldier4".equals(event.weaponName);
+                && event.weaponName == WeaponId.SOLDIER4;
     }
 
     public static boolean supportsChinookTank(GameState.CombatEvent event) {
         return event != null && event.type == GameState.CombatEventType.DIRECT_ATTACK
-                && "soldier3".equals(event.weaponName)
+                && event.weaponName == WeaponId.SOLDIER3
                 && event.actionBuildingSlot >= 1 && event.actionBuildingSlot <= 2;
     }
 
@@ -459,7 +460,7 @@ public final class FlashBattleRoutes {
         return event != null
                 && (event.type == GameState.CombatEventType.STRIKE_IMPACT
                 || event.type == GameState.CombatEventType.STRIKE_INTERCEPTED)
-                && event.weaponName != null && event.weaponName.matches("rocket[1-4]")
+                && event.weaponName != null && event.weaponName.isRocket()
                 && event.actionBuildingSlot >= 1 && event.actionBuildingSlot <= 2;
     }
 
@@ -470,10 +471,10 @@ public final class FlashBattleRoutes {
 
     /** Returns whether a resolved event should use the submarine launch animation. */
     public static boolean supportsSubmarineRocketStrike(GameState.CombatEventType type,
-                                                         String weaponName) {
+                                                         WeaponId weaponName) {
         return (type == GameState.CombatEventType.STRIKE_IMPACT
                 || type == GameState.CombatEventType.STRIKE_INTERCEPTED)
-                && "sub".equals(weaponName);
+                && weaponName == WeaponId.SUB;
     }
 
     /** Returns whether the event came from one payload launched by the source ship carrier. */
@@ -481,7 +482,7 @@ public final class FlashBattleRoutes {
         return event != null
                 && (event.type == GameState.CombatEventType.STRIKE_IMPACT
                 || event.type == GameState.CombatEventType.STRIKE_INTERCEPTED)
-                && "ship".equals(event.weaponName);
+                && event.weaponName == WeaponId.SHIP;
     }
 
     /** Returns whether a resolved event uses a standalone airfield-launched aircraft. */
@@ -489,22 +490,22 @@ public final class FlashBattleRoutes {
         return event != null
                 && (event.type == GameState.CombatEventType.STRIKE_IMPACT
                 || event.type == GameState.CombatEventType.STRIKE_INTERCEPTED)
-                && isStandalonePlaneName(event.weaponName);
+                && isStandalonePlane(event.weaponName);
     }
 
-    private static boolean isStandalonePlaneName(String weaponName) {
-        return "plane1".equals(weaponName) || "plane2".equals(weaponName);
+    private static boolean isStandalonePlane(WeaponId weaponName) {
+        return weaponName != null && weaponName.isPlane();
     }
 
     /** Recreates Battle.py's airfield launch and player-specific circular flight. */
     public static StandalonePlaneStrike createStandalonePlaneStrike(
             int attackerPlayerId, int targetPlayerId, int targetCityIndex,
-            int actionBuildingSlot, String carrierName, boolean intercepted) {
+            int actionBuildingSlot, WeaponId carrierName, boolean intercepted) {
         validatePlayer(attackerPlayerId);
         validatePlayer(targetPlayerId);
         if (targetCityIndex < 0 || targetCityIndex >= BattlefieldCityLayout.CITIES_PER_PLAYER
                 || actionBuildingSlot < 1 || actionBuildingSlot > 2
-                || !isStandalonePlaneName(carrierName)) {
+                || !isStandalonePlane(carrierName)) {
             throw new IllegalArgumentException("Invalid airfield-plane presentation data");
         }
 
@@ -523,7 +524,7 @@ public final class FlashBattleRoutes {
         Point bombWaypoint = intercepted ? target : new Point(target.x, target.y - 100f);
         return new StandalonePlaneStrike(attackerPlayerId, targetPlayerId,
                 targetCityIndex, actionBuildingSlot, intercepted,
-                "plane1".equals(carrierName) ? "plane001" : "plane002",
+                carrierName == WeaponId.PLANE1 ? "plane001" : "plane002",
                 start, liftOff, orbitEntry, centerOffset, target, bombWaypoint,
                 PLANE_ORBIT_START_ANGLES[attackerPlayerId],
                 PLANE_ORBIT_DIRECTIONS[attackerPlayerId], 100f, 0.5f, 8f,
@@ -533,8 +534,8 @@ public final class FlashBattleRoutes {
     /** Returns whether the original Flash resolver launched a satellite unit. */
     public static boolean supportsSatelliteStrike(GameState.CombatEvent event) {
         return event != null && event.type == GameState.CombatEventType.STRIKE_IMPACT
-                && "space".equals(event.weaponName)
-                && "specialLoad".equals(event.payloadName);
+                && event.weaponName == WeaponId.SPACE
+                && event.payloadName == WeaponId.SPECIAL_LOAD;
     }
 
     /** Recreates Battle.createToSpawnUnitsArr's satellite route and city laser target. */

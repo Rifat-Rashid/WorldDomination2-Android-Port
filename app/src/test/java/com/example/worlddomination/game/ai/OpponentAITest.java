@@ -4,6 +4,7 @@ import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.TechnologyCatalog;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 
 import java.lang.reflect.Field;
@@ -38,7 +39,7 @@ public final class OpponentAITest {
 
         OpponentAI.Decision decision = OpponentAI.planAction(state, actor,
                 GameState.Action.PROPAGANDA, new SequenceRandom(), 1,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
         assertEquals("equal target scores retain the first reversed source key", 4,
@@ -102,12 +103,12 @@ public final class OpponentAITest {
         actor.moneyMillions = 16;
         actor.turnMoneyMillions = 16;
         setDesiredStock(actor, 0);
-        setDesiredStock(actor, "soldier3", 1);
-        setDesiredStock(actor, "spy3", 1);
+        setDesiredStock(actor, WeaponId.SOLDIER3, 1);
+        setDesiredStock(actor, WeaponId.SPY3, 1);
 
         OpponentAI.Decision decision = OpponentAI.planAction(state, actor,
                 GameState.Action.RESEARCH, new SequenceRandom(), 2,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
         assertEquals("equal-desire research follows reversed Flash array-key order",
@@ -129,13 +130,13 @@ public final class OpponentAITest {
         setCeasefireTurns(actor, 3);
         assertNull(OpponentAI.planDiplomacy(state, actor, new SequenceRandom(80, 0)));
         assertNull(OpponentAI.planAction(state, actor, GameState.Action.PROPAGANDA,
-                new SequenceRandom(0), 1, Collections.<String, Integer>emptyMap()));
+                new SequenceRandom(0), 1, new OpponentAI.PlannedWeaponUse()));
         assertNull(OpponentAI.planAction(state, actor, GameState.Action.RESEARCH,
-                new SequenceRandom(0), 1, Collections.<String, Integer>emptyMap()));
+                new SequenceRandom(0), 1, new OpponentAI.PlannedWeaponUse()));
         assertNull(OpponentAI.planAction(state, actor, GameState.Action.ATTACK,
-                new SequenceRandom(0, 0), 1, Collections.<String, Integer>emptyMap()));
+                new SequenceRandom(0, 0), 1, new OpponentAI.PlannedWeaponUse()));
         assertNull(OpponentAI.planAction(state, actor, GameState.Action.DEFENSE,
-                new SequenceRandom(0), 1, Collections.<String, Integer>emptyMap()));
+                new SequenceRandom(0), 1, new OpponentAI.PlannedWeaponUse()));
 
         List<OpponentAI.Decision> decisions = OpponentAI.plan(state, actor,
                 new SequenceRandom(80, 0));
@@ -262,9 +263,9 @@ public final class OpponentAITest {
     private static void assertNewAttackConsumesDuplicateCompanion(boolean direct) throws Exception {
         GameState state = gameWithRegularFirstOpponent(7402L);
         GameState.PlayerState actor = state.getPlayerState(1);
-        configureSourcePreparationScenario(actor, "rocket1");
+        configureSourcePreparationScenario(actor, WeaponId.ROCKET1);
         if (direct) {
-            GameState.WeaponState soldier = actor.getWeapons().get("soldier1");
+            GameState.WeaponState soldier = actor.getWeapons().get(WeaponId.SOLDIER1);
             soldier.active = true;
             soldier.inStock = 1;
         }
@@ -310,11 +311,11 @@ public final class OpponentAITest {
                                                                boolean stageAttack) throws Exception {
         GameState state = gameWithRegularFirstOpponent(7402L);
         GameState.PlayerState actor = state.getPlayerState(1);
-        configureSourcePreparationScenario(actor, "rocket1");
-        setPreparedCarrier(actor, "rocket1");
+        configureSourcePreparationScenario(actor, WeaponId.ROCKET1);
+        setPreparedCarrier(actor, WeaponId.ROCKET1);
         if (stageAttack) {
-            actor.getWeapons().get("soldier1").active = true;
-            actor.getWeapons().get("soldier1").inStock = 1;
+            actor.getWeapons().get(WeaponId.SOLDIER1).active = true;
+            actor.getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
         }
         actor.moneyMillions = 100;
         actor.turnMoneyMillions = 100;
@@ -356,7 +357,7 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        setPreparedCarrier(actor, "rocket1");
+        setPreparedCarrier(actor, WeaponId.ROCKET1);
         SequenceRandom random = new SequenceRandom();
 
         List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state,
@@ -380,8 +381,8 @@ public final class OpponentAITest {
         actor.spyReadiness = 100;
         setFriendlyRelationsAndNoPrimaryEnemy(actor);
         setRegardToward(actor, state.getHuman().id, 0);
-        setPreparedCarrier(actor, "rocket1");
-        GameState.WeaponState spy = actor.getWeapons().get("spy2");
+        setPreparedCarrier(actor, WeaponId.ROCKET1);
+        GameState.WeaponState spy = actor.getWeapons().get(WeaponId.SPY2);
         spy.active = true;
         spy.inStock = 1;
         state.getHuman().moneyMillions = 500;
@@ -404,9 +405,9 @@ public final class OpponentAITest {
     public void successfulFirstAttackRetryAdvancesPastRejectedDiplomacy() throws Exception {
         GameState state = gameWithRegularFirstOpponent(7402L);
         GameState.PlayerState actor = state.getPlayerState(1);
-        configureSourcePreparationScenario(actor, "rocket1");
-        actor.getWeapons().get("soldier1").active = true;
-        actor.getWeapons().get("soldier1").inStock = 1;
+        configureSourcePreparationScenario(actor, WeaponId.ROCKET1);
+        actor.getWeapons().get(WeaponId.SOLDIER1).active = true;
+        actor.getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
         actor.moneyMillions = 100;
         actor.turnMoneyMillions = 100;
         setRegardToward(actor, state.getHuman().id, 50);
@@ -516,11 +517,11 @@ public final class OpponentAITest {
         actor.moneyMillions = 149;
 
         assertNotNull(OpponentAI.planAction(state, actor, GameState.Action.RESOURCES,
-                new Random(1L), 0, Collections.<String, Integer>emptyMap()));
+                new Random(1L), 0, new OpponentAI.PlannedWeaponUse()));
 
         actor.moneyMillions = 150;
         assertNull(OpponentAI.planAction(state, actor, GameState.Action.RESOURCES,
-                new Random(1L), 0, Collections.<String, Integer>emptyMap()));
+                new Random(1L), 0, new OpponentAI.PlannedWeaponUse()));
     }
 
     @Test
@@ -812,10 +813,10 @@ public final class OpponentAITest {
         GameState.PlayerState attacker = state.getPlayerState(1);
 
         OpponentAI.Decision decision = OpponentAI.planAttack(state, attacker,
-                new SequenceRandom(0, 0), Collections.<String, Integer>emptyMap());
+                new SequenceRandom(0, 0), new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
-        assertEquals("spy4", decision.weaponName);
+        assertEquals(WeaponId.SPY4, decision.weaponName);
         assertEquals(4, decision.targetPlayerId);
         assertTrue(OpponentAI.mostHostileTarget(state, attacker, false).id != 4);
     }
@@ -831,23 +832,23 @@ public final class OpponentAITest {
             }
         }
         for (GameState.WeaponState weapon : attacker.getWeapons().values()) {
-            if ("soldier".equals(weapon.definition.type)) {
+            if (weapon.definition.id.isSoldier()) {
                 weapon.inStock = 0;
             }
         }
-        GameState.WeaponState spy = attacker.getWeapons().get("spy1");
+        GameState.WeaponState spy = attacker.getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
-        state.getPlayerState(2).getWeapons().get("soldier1").inStock = 10;
-        state.getPlayerState(3).getWeapons().get("soldier1").inStock = 10;
+        state.getPlayerState(2).getWeapons().get(WeaponId.SOLDIER1).inStock = 10;
+        state.getPlayerState(3).getWeapons().get(WeaponId.SOLDIER1).inStock = 10;
         state.getHuman().moneyMillions = 0;
 
         SequenceRandom random = new SequenceRandom(0, 0, 0);
         OpponentAI.Decision decision = OpponentAI.planAttack(state, attacker, random,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
-        assertEquals("spy1", decision.weaponName);
+        assertEquals(WeaponId.SPY1, decision.weaponName);
         assertEquals("ActionScript for-in visits player three before player two",
                 3, decision.targetPlayerId);
         assertEquals("cash alert, target city, and building selection draw order",
@@ -858,17 +859,17 @@ public final class OpponentAITest {
     public void spyLevelTargetingUsesPerLevelStockEvenWhenThatLevelIsInactive() {
         GameState state = prepareSpyTargetScenario(false);
         GameState.PlayerState attacker = state.getPlayerState(1);
-        GameState.WeaponState activeSpy = attacker.getWeapons().get("spy1");
+        GameState.WeaponState activeSpy = attacker.getWeapons().get(WeaponId.SPY1);
         activeSpy.active = true;
         activeSpy.inStock = 1;
-        attacker.getWeapons().get("spy4").active = false;
-        attacker.getWeapons().get("spy4").inStock = 1;
+        attacker.getWeapons().get(WeaponId.SPY4).active = false;
+        attacker.getWeapons().get(WeaponId.SPY4).inStock = 1;
 
         OpponentAI.Decision decision = OpponentAI.planAttack(state, attacker,
-                new SequenceRandom(0, 0), Collections.<String, Integer>emptyMap());
+                new SequenceRandom(0, 0), new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
-        assertEquals("spy4", decision.weaponName);
+        assertEquals(WeaponId.SPY4, decision.weaponName);
         assertEquals(4, decision.targetPlayerId);
     }
 
@@ -877,15 +878,15 @@ public final class OpponentAITest {
         GameState state = prepareSpyTargetScenario(false);
         GameState.PlayerState attacker = state.getPlayerState(1);
         attacker.spyReadiness = 0;
-        attacker.getWeapons().get("spy2").active = true;
-        attacker.getWeapons().get("spy2").inStock = 1;
+        attacker.getWeapons().get(WeaponId.SPY2).active = true;
+        attacker.getWeapons().get(WeaponId.SPY2).inStock = 1;
         state.getHuman().moneyMillions = 10_000;
 
         OpponentAI.Decision decision = OpponentAI.planAttack(state, attacker,
-                new SequenceRandom(0, 0), Collections.<String, Integer>emptyMap());
+                new SequenceRandom(0, 0), new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
-        assertEquals("spy4", decision.weaponName);
+        assertEquals(WeaponId.SPY4, decision.weaponName);
         assertEquals(0, decision.targetPlayerId);
     }
 
@@ -895,9 +896,9 @@ public final class OpponentAITest {
         SequenceRandom spyRandom = new SequenceRandom(0, 0, 3, 0, 4);
         OpponentAI.Decision spyDecision = OpponentAI.planAttack(spyState,
                 spyState.getPlayerState(1), spyRandom,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(spyDecision);
-        assertEquals("spy4", spyDecision.weaponName);
+        assertEquals(WeaponId.SPY4, spyDecision.weaponName);
         assertEquals(4, spyDecision.targetPlayerId);
         assertEquals("factory", spyDecision.spyBuilding);
         assertEquals(5, spyRandom.getDrawCount());
@@ -905,9 +906,9 @@ public final class OpponentAITest {
         GameState soldierState = prepareSpyTargetScenario(true);
         OpponentAI.Decision soldierDecision = OpponentAI.planAttack(soldierState,
                 soldierState.getPlayerState(1), new SequenceRandom(0, 0, 2, 0),
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(soldierDecision);
-        assertEquals("soldier1", soldierDecision.weaponName);
+        assertEquals(WeaponId.SOLDIER1, soldierDecision.weaponName);
     }
 
     @Test
@@ -915,18 +916,18 @@ public final class OpponentAITest {
         GameState strongestState = prepareSoldierSelectionScenario();
         OpponentAI.Decision strongest = OpponentAI.planAttack(strongestState,
                 strongestState.getPlayerState(1), new SequenceRandom(0),
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(strongest);
         assertEquals("index zero visits the weakest item after reverse enumeration",
-                "soldier1", strongest.weaponName);
+                WeaponId.SOLDIER1, strongest.weaponName);
 
         GameState weakestState = prepareSoldierSelectionScenario();
         OpponentAI.Decision weakest = OpponentAI.planAttack(weakestState,
                 weakestState.getPlayerState(1), new SequenceRandom(3),
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(weakest);
         assertEquals("index three visits the strongest item after reverse enumeration",
-                "soldier4", weakest.weaponName);
+                WeaponId.SOLDIER4, weakest.weaponName);
     }
 
     @Test
@@ -936,19 +937,19 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        actor.getWeapons().get("soldier1").active = true;
-        actor.getWeapons().get("soldier1").inStock = 1;
-        actor.getWeapons().get("soldier2").active = true;
-        actor.getWeapons().get("soldier2").inStock = 1;
+        actor.getWeapons().get(WeaponId.SOLDIER1).active = true;
+        actor.getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
+        actor.getWeapons().get(WeaponId.SOLDIER2).active = true;
+        actor.getWeapons().get(WeaponId.SOLDIER2).inStock = 1;
 
         SequenceRandom random = new SequenceRandom(0, 1);
         OpponentAI.Decision decision = OpponentAI.planAction(state, actor,
                 GameState.Action.ATTACK, random, 1,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
         assertEquals(GameState.Action.ATTACK, decision.action);
-        assertEquals("soldier2", decision.weaponName);
+        assertEquals(WeaponId.SOLDIER2, decision.weaponName);
         assertEquals("source draws city and soldier index only", 2,
                 random.getDrawCount());
     }
@@ -1032,7 +1033,7 @@ public final class OpponentAITest {
     private static void assertAttackRetryKeepsTarget(boolean secondSlot) throws Exception {
         GameState state = gameWithRegularFirstOpponent(913L);
         GameState.PlayerState actor = state.getPlayerState(1);
-        configureSourcePreparationScenario(actor, "rocket1");
+        configureSourcePreparationScenario(actor, WeaponId.ROCKET1);
         setFriendlyRelationsAndNoPrimaryEnemy(actor);
         for (GameState.PlayerState player : state.getPlayers()) {
             if (player.id != actor.id) {
@@ -1040,7 +1041,7 @@ public final class OpponentAITest {
             }
         }
         state.getPlayerState(4).alive = false;
-        GameState.WeaponState soldier = actor.getWeapons().get("soldier1");
+        GameState.WeaponState soldier = actor.getWeapons().get(WeaponId.SOLDIER1);
         soldier.active = true;
         soldier.inStock = 1;
 
@@ -1057,7 +1058,7 @@ public final class OpponentAITest {
         assertEquals(2, decisions.size());
         OpponentAI.Decision retry = decisions.get(secondSlot ? 1 : 0);
         assertEquals(GameState.Action.PREPARED_ATTACK, retry.action);
-        assertEquals("rocket1", retry.weaponName);
+        assertEquals(WeaponId.ROCKET1, retry.weaponName);
         assertEquals(state.getHuman().id, retry.targetPlayerId);
         assertEquals(secondSlot ? 7 : 8, random.getDrawCount());
     }
@@ -1094,7 +1095,7 @@ public final class OpponentAITest {
             for (GameState.WeaponState weapon : actor.getWeapons().values()) {
                 weapon.inStock = 0;
             }
-            GameState.WeaponState soldier = actor.getWeapons().get("soldier1");
+            GameState.WeaponState soldier = actor.getWeapons().get(WeaponId.SOLDIER1);
             soldier.active = true;
             soldier.inStock = 1;
 
@@ -1117,7 +1118,7 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        GameState.WeaponState spy = actor.getWeapons().get("spy4");
+        GameState.WeaponState spy = actor.getWeapons().get(WeaponId.SPY4);
         spy.active = true;
         spy.inStock = 1;
 
@@ -1134,23 +1135,23 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        GameState.WeaponState carrier = actor.getWeapons().get("rocket1");
+        GameState.WeaponState carrier = actor.getWeapons().get(WeaponId.ROCKET1);
         carrier.active = true;
         carrier.inStock = 1;
-        GameState.WeaponState payload = actor.getWeapons().get("warhead1");
+        GameState.WeaponState payload = actor.getWeapons().get(WeaponId.WARHEAD1);
         payload.active = true;
         payload.inStock = 1;
 
-        assertTrue(state.getAvailablePreparedCarriers(actor.id).contains("rocket1"));
+        assertTrue(state.getAvailablePreparedCarriers(actor.id).contains(WeaponId.ROCKET1));
         assertTrue(OpponentAI.hasAvailableAttackForScoring(state, actor));
 
         OpponentAI.Decision decision = OpponentAI.planAction(state, actor,
                 GameState.Action.ATTACK, new Random(917L), 1,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(decision);
         assertEquals(GameState.Action.PREPARED_ATTACK, decision.action);
         assertTrue(decision.prepareCarrier);
-        assertEquals("rocket1", decision.weaponName);
+        assertEquals(WeaponId.ROCKET1, decision.weaponName);
     }
 
     @Test
@@ -1160,7 +1161,7 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        GameState.WeaponState carrier = actor.getWeapons().get("rocket1");
+        GameState.WeaponState carrier = actor.getWeapons().get(WeaponId.ROCKET1);
         carrier.active = true;
         carrier.inStock = 1;
 
@@ -1175,10 +1176,10 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        GameState.WeaponState payload = actor.getWeapons().get("warhead1");
+        GameState.WeaponState payload = actor.getWeapons().get(WeaponId.WARHEAD1);
         payload.active = true;
         payload.inStock = 1;
-        GameState.WeaponState rocket = actor.getWeapons().get("rocket1");
+        GameState.WeaponState rocket = actor.getWeapons().get(WeaponId.ROCKET1);
         rocket.active = false;
         rocket.inStock = 1;
 
@@ -1188,7 +1189,7 @@ public final class OpponentAITest {
         assertFalse("payload without any stocked compatible carrier is unavailable",
                 OpponentAI.hasAvailableAttackForScoring(state, actor));
 
-        GameState.WeaponState bomber = actor.getWeapons().get("plane2");
+        GameState.WeaponState bomber = actor.getWeapons().get(WeaponId.PLANE2);
         bomber.active = false;
         bomber.inStock = 1;
         assertTrue(OpponentAI.hasAvailableAttackForScoring(state, actor));
@@ -1200,32 +1201,32 @@ public final class OpponentAITest {
         GameState.PlayerState actor = state.getPlayerState(1);
         clearWeaponStock(actor);
 
-        GameState.WeaponState warhead4 = actor.getWeapons().get("warhead4");
+        GameState.WeaponState warhead4 = actor.getWeapons().get(WeaponId.WARHEAD4);
         warhead4.active = true;
         warhead4.inStock = 1;
-        actor.getWeapons().get("ship").inStock = 1;
-        actor.getWeapons().get("sub").inStock = 1;
+        actor.getWeapons().get(WeaponId.SHIP).inStock = 1;
+        actor.getWeapons().get(WeaponId.SUB).inStock = 1;
 
         assertFalse("level-three special carriers cannot carry level-four payloads",
                 OpponentAI.hasAvailableAttackForScoring(state, actor));
 
-        actor.getWeapons().get("ship").inStock = 0;
-        actor.getWeapons().get("sub").inStock = 0;
-        actor.getWeapons().get("plane2").inStock = 1;
+        actor.getWeapons().get(WeaponId.SHIP).inStock = 0;
+        actor.getWeapons().get(WeaponId.SUB).inStock = 0;
+        actor.getWeapons().get(WeaponId.PLANE2).inStock = 1;
         assertTrue("a level-four plane carrier can carry the level-four payload",
                 OpponentAI.hasAvailableAttackForScoring(state, actor));
 
-        actor.getWeapons().get("plane2").inStock = 0;
-        actor.getWeapons().get("rocket4").inStock = 1;
+        actor.getWeapons().get(WeaponId.PLANE2).inStock = 0;
+        actor.getWeapons().get(WeaponId.ROCKET4).inStock = 1;
         assertTrue("the matching level-four rocket carrier can carry it",
                 OpponentAI.hasAvailableAttackForScoring(state, actor));
 
-        actor.getWeapons().get("rocket4").inStock = 0;
+        actor.getWeapons().get(WeaponId.ROCKET4).inStock = 0;
         warhead4.inStock = 0;
-        GameState.WeaponState warhead3 = actor.getWeapons().get("warhead3");
+        GameState.WeaponState warhead3 = actor.getWeapons().get(WeaponId.WARHEAD3);
         warhead3.active = true;
         warhead3.inStock = 1;
-        actor.getWeapons().get("ship").inStock = 1;
+        actor.getWeapons().get(WeaponId.SHIP).inStock = 1;
         assertTrue("a ship can carry a stocked level-three payload",
                 OpponentAI.hasAvailableAttackForScoring(state, actor));
     }
@@ -1239,12 +1240,12 @@ public final class OpponentAITest {
                 .getDeclaredField("desiredStock");
         desireField.setAccessible(true);
         @SuppressWarnings("unchecked")
-        Map<String, Integer> desired = (Map<String, Integer>) desireField.get(actor);
+        Map<WeaponId, Integer> desired = (Map<WeaponId, Integer>) desireField.get(actor);
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.active = false;
             weapon.inStock = 0;
             if (weapon.definition.productionGroup != 8) {
-                desired.put(weapon.definition.name, 1);
+                desired.put(weapon.definition.id, 1);
             }
         }
 
@@ -1271,8 +1272,8 @@ public final class OpponentAITest {
     public void productionConsumesRandomDrawsInSourceOrder() {
         GameState state = new GameState(1, 918L);
         GameState.PlayerState actor = state.getPlayerState(1);
-        actor.getWeapons().get("antiAir").inStock = 0;
-        actor.getWeapons().get("antiRocket").inStock = 0;
+        actor.getWeapons().get(WeaponId.ANTI_AIR).inStock = 0;
+        actor.getWeapons().get(WeaponId.ANTI_ROCKET).inStock = 0;
         BoundRecordingRandom random = new BoundRecordingRandom();
 
         assertNotNull(OpponentAI.planProduction(state, actor, random));
@@ -1295,7 +1296,7 @@ public final class OpponentAITest {
             if (weapon.definition.productionGroup == 8) {
                 continue;
             }
-            weapon.inStock = actor.getDesiredStock(weapon.definition.name);
+            weapon.inStock = actor.getDesiredStock(weapon.definition.id);
             weapon.active = false;
             int group = weapon.definition.productionGroup;
             if (group >= 1 && group <= 7 && !activeGroups[group]) {
@@ -1329,25 +1330,25 @@ public final class OpponentAITest {
                 .getDeclaredField("desiredStock");
         desireField.setAccessible(true);
         @SuppressWarnings("unchecked")
-        Map<String, Integer> desired = (Map<String, Integer>) desireField.get(actor);
+        Map<WeaponId, Integer> desired = (Map<WeaponId, Integer>) desireField.get(actor);
 
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.active = false;
             weapon.inStock = 0;
-            desired.put(weapon.definition.name, 0);
+            desired.put(weapon.definition.id, 0);
         }
-        actor.getWeapons().get("rocket1").active = true;
-        desired.put("rocket2", 2);
-        desired.put("rocket3", 2);
-        desired.put("rocket4", 5);
-        actor.getWeapons().get("soldier1").active = true;
-        desired.put("soldier1", 4);
-        desired.put("warhead1", 100);
-        desired.put("warhead2", 100);
-        desired.put("warhead3", 100);
-        desired.put("warhead4", 100);
-        actor.getWeapons().get("antiAir").inStock = 2;
-        actor.getWeapons().get("antiRocket").inStock = 2;
+        actor.getWeapons().get(WeaponId.ROCKET1).active = true;
+        desired.put(WeaponId.ROCKET2, 2);
+        desired.put(WeaponId.ROCKET3, 2);
+        desired.put(WeaponId.ROCKET4, 5);
+        actor.getWeapons().get(WeaponId.SOLDIER1).active = true;
+        desired.put(WeaponId.SOLDIER1, 4);
+        desired.put(WeaponId.WARHEAD1, 100);
+        desired.put(WeaponId.WARHEAD2, 100);
+        desired.put(WeaponId.WARHEAD3, 100);
+        desired.put(WeaponId.WARHEAD4, 100);
+        actor.getWeapons().get(WeaponId.ANTI_AIR).inStock = 2;
+        actor.getWeapons().get(WeaponId.ANTI_ROCKET).inStock = 2;
 
         OpponentAI.Decision decision = OpponentAI.planProduction(state, actor,
                 new SequenceRandom(0, 0, 0));
@@ -1374,8 +1375,8 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        actor.getWeapons().get("ship").inStock = 1;
-        actor.getWeapons().get("warhead3").inStock = 2;
+        actor.getWeapons().get(WeaponId.SHIP).inStock = 1;
+        actor.getWeapons().get(WeaponId.WARHEAD3).inStock = 2;
 
         assertEquals(-999.0, OpponentAI.scoreForAction(state, actor,
                 new Random(919L), GameState.Action.ATTACK), 0.0);
@@ -1387,25 +1388,25 @@ public final class OpponentAITest {
         GameState specialState = gameWithRegularFirstOpponent(9200L);
         GameState.PlayerState special = specialState.getPlayerState(1);
         clearWeaponStock(special);
-        special.getWeapons().get("soldier1").active = true;
-        special.getWeapons().get("soldier1").inStock = 1;
-        special.getWeapons().get("warhead3").inStock = 2;
+        special.getWeapons().get(WeaponId.SOLDIER1).active = true;
+        special.getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
+        special.getWeapons().get(WeaponId.WARHEAD3).inStock = 2;
         setPersonality(special, true, false);
 
         assertEquals(-999.0, score(specialState, special, GameState.Action.ATTACK), 0.0);
-        special.getWeapons().get("warhead3").inStock = 3;
+        special.getWeapons().get(WeaponId.WARHEAD3).inStock = 3;
         assertEquals(OpponentAI.baseAttackScore(specialState, special),
                 score(specialState, special, GameState.Action.ATTACK), 0.0);
 
         GameState suicideState = gameWithRegularFirstOpponent(9700L);
         GameState.PlayerState suicide = suicideState.getPlayerState(1);
         clearWeaponStock(suicide);
-        suicide.getWeapons().get("soldier4").active = true;
-        suicide.getWeapons().get("soldier4").inStock = 1;
+        suicide.getWeapons().get(WeaponId.SOLDIER4).active = true;
+        suicide.getWeapons().get(WeaponId.SOLDIER4).inStock = 1;
         setPersonality(suicide, false, true);
 
         assertEquals(-999.0, score(suicideState, suicide, GameState.Action.ATTACK), 0.0);
-        suicide.getWeapons().get("soldier4").inStock = 2;
+        suicide.getWeapons().get(WeaponId.SOLDIER4).inStock = 2;
         assertEquals(OpponentAI.baseAttackScore(suicideState, suicide),
                 score(suicideState, suicide, GameState.Action.ATTACK), 0.0);
     }
@@ -1420,13 +1421,13 @@ public final class OpponentAITest {
         double regularScore = score(state, actor, GameState.Action.RESOURCES);
 
         setPersonality(actor, true, false);
-        actor.getWeapons().get("ship").inStock = 0;
-        actor.getWeapons().get("warhead3").inStock = 2;
+        actor.getWeapons().get(WeaponId.SHIP).inStock = 0;
+        actor.getWeapons().get(WeaponId.WARHEAD3).inStock = 2;
         assertEquals(500.0,
                 score(state, actor, GameState.Action.RESOURCES) - regularScore, 0.0);
 
-        actor.getWeapons().get("ship").inStock = 1;
-        actor.getWeapons().get("warhead3").inStock = 3;
+        actor.getWeapons().get(WeaponId.SHIP).inStock = 1;
+        actor.getWeapons().get(WeaponId.WARHEAD3).inStock = 3;
         assertEquals(regularScore,
                 score(state, actor, GameState.Action.RESOURCES), 0.0);
     }
@@ -1458,10 +1459,10 @@ public final class OpponentAITest {
         GameState.PlayerState actor = state.getPlayerState(1);
         actor.moneyMillions = 1_000;
         clearWeaponStock(actor);
-        actor.getWeapons().get("soldier1").active = true;
-        actor.getWeapons().get("soldier1").inStock = 1;
-        actor.getWeapons().get("warhead3").inStock = 3;
-        actor.getWeapons().get("ship").inStock = 1;
+        actor.getWeapons().get(WeaponId.SOLDIER1).active = true;
+        actor.getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
+        actor.getWeapons().get(WeaponId.WARHEAD3).inStock = 3;
+        actor.getWeapons().get(WeaponId.SHIP).inStock = 1;
 
         double regularProduction = score(state, actor, GameState.Action.PRODUCTION);
         double regularResearch = score(state, actor, GameState.Action.RESEARCH);
@@ -1497,8 +1498,8 @@ public final class OpponentAITest {
         GameState.PlayerState actor = state.getPlayerState(1);
         actor.moneyMillions = 1_000;
         clearWeaponStock(actor);
-        actor.getWeapons().get("soldier4").active = true;
-        actor.getWeapons().get("soldier4").inStock = 2;
+        actor.getWeapons().get(WeaponId.SOLDIER4).active = true;
+        actor.getWeapons().get(WeaponId.SOLDIER4).inStock = 2;
 
         double regularProduction = score(state, actor, GameState.Action.PRODUCTION);
         double regularResearch = score(state, actor, GameState.Action.RESEARCH);
@@ -1532,10 +1533,10 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        actor.getWeapons().get("rocket1").active = true;
-        actor.getWeapons().get("warhead1").active = true;
-        actor.getWeapons().get("warhead1").inStock = 1;
-        setPreparedCarrier(actor, "rocket1");
+        actor.getWeapons().get(WeaponId.ROCKET1).active = true;
+        actor.getWeapons().get(WeaponId.WARHEAD1).active = true;
+        actor.getWeapons().get(WeaponId.WARHEAD1).inStock = 1;
+        setPreparedCarrier(actor, WeaponId.ROCKET1);
 
         assertEquals(OpponentAI.baseAttackScore(state, actor) + 200,
                 OpponentAI.scoreForAction(state, actor, new Random(920L),
@@ -1545,11 +1546,11 @@ public final class OpponentAITest {
 
         OpponentAI.Decision decision = OpponentAI.planAction(state, actor,
                 GameState.Action.ATTACK, new SequenceRandom(0), 1,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(decision);
         assertEquals(GameState.Action.PREPARED_ATTACK, decision.action);
         assertFalse(decision.prepareCarrier);
-        assertEquals("rocket1", decision.weaponName);
+        assertEquals(WeaponId.ROCKET1, decision.weaponName);
     }
 
     @Test
@@ -1567,13 +1568,13 @@ public final class OpponentAITest {
         GameState.PlayerState actor = state.getPlayerState(1);
         double sourceBaseScore = OpponentAI.baseAttackScore(state, actor);
 
-        for (String carrierName : Arrays.asList("rocket1", "plane1", "sub", "ship", "space")) {
+        for (WeaponId carrierName : Arrays.asList(WeaponId.ROCKET1, WeaponId.PLANE1, WeaponId.SUB, WeaponId.SHIP, WeaponId.SPACE)) {
             clearWeaponStock(actor);
             GameState.WeaponState carrier = actor.getWeapons().get(carrierName);
             carrier.active = true;
             setPreparedCarrier(actor, carrierName);
 
-            if ("rocket1".equals(carrierName)) {
+            if (carrierName == WeaponId.ROCKET1) {
                 // WeaponStock.payloadAvailable checks weapon levels for rockets,
                 // without checking category, active state, or stock.
                 assertTrue(state.getAvailablePreparedPayloads(actor.id, carrierName).isEmpty());
@@ -1582,9 +1583,9 @@ public final class OpponentAITest {
                         -999.0,
                         OpponentAI.scoreForAction(state, actor, new Random(920L),
                                 GameState.Action.ATTACK), 0.0);
-                GameState.WeaponState payload = actor.getWeapons().get("warhead1");
-                if ("space".equals(carrierName)) {
-                    payload = actor.getWeapons().get("specialLoad");
+                GameState.WeaponState payload = actor.getWeapons().get(WeaponId.WARHEAD1);
+                if (carrierName == WeaponId.SPACE) {
+                    payload = actor.getWeapons().get(WeaponId.SPECIAL_LOAD);
                 }
                 payload.inStock = 1;
                 payload.active = false;
@@ -1676,7 +1677,7 @@ public final class OpponentAITest {
             }
         }
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
-            if (!"anti".equals(weapon.definition.type)) {
+            if (!weapon.definition.id.isCounter()) {
                 expected += weapon.inStock * weapon.definition.level;
             }
         }
@@ -1690,8 +1691,8 @@ public final class OpponentAITest {
         GameState.PlayerState actor = state.getPlayerState(1);
         int sourceStrength = actor.getStrength();
 
-        actor.getWeapons().get("antiAir").inStock += 100;
-        actor.getWeapons().get("antiRocket").inStock += 100;
+        actor.getWeapons().get(WeaponId.ANTI_AIR).inStock += 100;
+        actor.getWeapons().get(WeaponId.ANTI_ROCKET).inStock += 100;
 
         assertEquals(sourceStrength, actor.getStrength());
     }
@@ -1707,23 +1708,23 @@ public final class OpponentAITest {
         setRegardToward(defender, counterable.id, 20);
         strongest.moneyMillions = 1_000;
         counterable.moneyMillions = 1;
-        setPreparedCarrier(strongest, "rocket1");
-        setPreparedCarrier(counterable, "plane1");
-        defender.getWeapons().get("antiRocket").active = true;
-        defender.getWeapons().get("antiRocket").inStock = 0;
-        defender.getWeapons().get("antiAir").active = true;
-        defender.getWeapons().get("antiAir").inStock = 1;
+        setPreparedCarrier(strongest, WeaponId.ROCKET1);
+        setPreparedCarrier(counterable, WeaponId.PLANE1);
+        defender.getWeapons().get(WeaponId.ANTI_ROCKET).active = true;
+        defender.getWeapons().get(WeaponId.ANTI_ROCKET).inStock = 0;
+        defender.getWeapons().get(WeaponId.ANTI_AIR).active = true;
+        defender.getWeapons().get(WeaponId.ANTI_AIR).inStock = 1;
 
         assertTrue(strongest.getStrength() > counterable.getStrength());
         assertNull(state.getCounterWeaponForThreat(defender.id, strongest.id));
-        assertEquals("antiAir", state.getCounterWeaponForThreat(
+        assertEquals(WeaponId.ANTI_AIR, state.getCounterWeaponForThreat(
                 defender.id, counterable.id));
 
         OpponentAI.Decision decision = OpponentAI.planDefense(state, defender,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(decision);
         assertEquals(GameState.Action.DEFENSE, decision.action);
-        assertEquals("antiAir", decision.weaponName);
+        assertEquals(WeaponId.ANTI_AIR, decision.weaponName);
     }
 
     @Test
@@ -1763,7 +1764,7 @@ public final class OpponentAITest {
             assertEquals(left.moneyMillions, right.moneyMillions);
             assertEquals(left.religion, right.religion);
             assertEquals(left.populationMillions, right.populationMillions);
-            for (String weaponName : left.getWeapons().keySet()) {
+            for (WeaponId weaponName : left.getWeapons().keySet()) {
                 assertEquals(left.getWeaponStockByName(weaponName),
                         right.getWeaponStockByName(weaponName));
             }
@@ -1806,7 +1807,7 @@ public final class OpponentAITest {
             throws Exception {
         GameState state = gameWithRegularFirstOpponent(53L);
         GameState.PlayerState opponent = state.getPlayerState(1);
-        configureSourcePreparationScenario(opponent, "rocket1");
+        configureSourcePreparationScenario(opponent, WeaponId.ROCKET1);
         setFriendlyRelationsAndNoPrimaryEnemy(opponent);
         setRegardToward(opponent, state.getHuman().id, 0);
 
@@ -1817,7 +1818,7 @@ public final class OpponentAITest {
             if (decision.action == GameState.Action.PREPARED_ATTACK) {
                 preparedActions++;
                 assertTrue(decision.prepareCarrier);
-                assertEquals("rocket1", decision.weaponName);
+                assertEquals(WeaponId.ROCKET1, decision.weaponName);
                 assertNull(decision.payloadName);
             }
         }
@@ -1833,42 +1834,42 @@ public final class OpponentAITest {
     public void sourceAttackRouteRollChoosesPreparationOrDirectAttack() {
         GameState state = gameWithRegularFirstOpponent(531L);
         GameState.PlayerState opponent = state.getPlayerState(1);
-        configureSourcePreparationScenario(opponent, "rocket1");
-        GameState.WeaponState soldier = opponent.getWeapons().get("soldier1");
+        configureSourcePreparationScenario(opponent, WeaponId.ROCKET1);
+        GameState.WeaponState soldier = opponent.getWeapons().get(WeaponId.SOLDIER1);
         soldier.active = true;
         soldier.inStock = 1;
 
         OpponentAI.Decision prepared = OpponentAI.planAction(state, opponent,
                 GameState.Action.ATTACK, new SequenceRandom(0, 0, 0), 1,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(prepared);
         assertEquals(GameState.Action.PREPARED_ATTACK, prepared.action);
         assertTrue(prepared.prepareCarrier);
 
         OpponentAI.Decision direct = OpponentAI.planAction(state, opponent,
                 GameState.Action.ATTACK, new SequenceRandom(1, 0, 0), 1,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
         assertNotNull(direct);
         assertEquals(GameState.Action.ATTACK, direct.action);
-        assertEquals("soldier1", direct.weaponName);
+        assertEquals(WeaponId.SOLDIER1, direct.weaponName);
     }
 
     @Test
     public void sourceCarrierSelectionUsesFirstLogicalCarrierOfChosenType() {
         GameState state = gameWithRegularFirstOpponent(531L);
         GameState.PlayerState opponent = state.getPlayerState(1);
-        configureSourcePreparationScenario(opponent, "rocket1");
-        GameState.WeaponState laterRocket = opponent.getWeapons().get("rocket4");
+        configureSourcePreparationScenario(opponent, WeaponId.ROCKET1);
+        GameState.WeaponState laterRocket = opponent.getWeapons().get(WeaponId.ROCKET4);
         laterRocket.active = true;
         laterRocket.inStock = 1;
 
         OpponentAI.Decision decision = OpponentAI.planAction(state, opponent,
                 GameState.Action.ATTACK, new SequenceRandom(0, 0), 1,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
         assertTrue(decision.prepareCarrier);
-        assertEquals("rocket1", decision.weaponName);
+        assertEquals(WeaponId.ROCKET1, decision.weaponName);
     }
 
     @Test
@@ -1878,7 +1879,7 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : opponent.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        GameState.WeaponState spy = opponent.getWeapons().get("spy1");
+        GameState.WeaponState spy = opponent.getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
         opponent.spyReadiness = 0;
@@ -1889,11 +1890,11 @@ public final class OpponentAITest {
         SequenceRandom random = new SequenceRandom(0, 0, 0, 0, 4);
         OpponentAI.Decision decision = OpponentAI.planAction(state, opponent,
                 GameState.Action.ATTACK, random, 1,
-                Collections.<String, Integer>emptyMap());
+                new OpponentAI.PlannedWeaponUse());
 
         assertNotNull(decision);
         assertEquals(GameState.Action.ATTACK, decision.action);
-        assertEquals("spy1", decision.weaponName);
+        assertEquals(WeaponId.SPY1, decision.weaponName);
         assertEquals(state.getHuman().id, decision.targetPlayerId);
         assertEquals("factory", decision.spyBuilding);
         assertEquals("Source consumes initial city/index, alert, spy city/building", 5,
@@ -1904,11 +1905,11 @@ public final class OpponentAITest {
     public void repeatedReadyAttackPairsPayloadAndConventionalStrike() throws Exception {
         GameState state = gameWithRegularFirstOpponent(533L);
         GameState.PlayerState opponent = state.getPlayerState(1);
-        configureSourcePreparationScenario(opponent, "rocket1");
-        opponent.getWeapons().get("rocket1").inStock = 0;
-        opponent.getWeapons().get("soldier1").active = true;
-        opponent.getWeapons().get("soldier1").inStock = 1;
-        setPreparedCarrier(opponent, "rocket1");
+        configureSourcePreparationScenario(opponent, WeaponId.ROCKET1);
+        opponent.getWeapons().get(WeaponId.ROCKET1).inStock = 0;
+        opponent.getWeapons().get(WeaponId.SOLDIER1).active = true;
+        opponent.getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
+        setPreparedCarrier(opponent, WeaponId.ROCKET1);
         for (GameState.PlayerState target : state.getPlayers()) {
             if (target.id != opponent.id) {
                 // A city below the combined payload + soldier casualty count
@@ -1924,8 +1925,8 @@ public final class OpponentAITest {
         assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
         assertEquals(GameState.Action.ATTACK, decisions.get(1).action);
         assertFalse(decisions.get(0).prepareCarrier);
-        assertEquals("rocket1", decisions.get(0).weaponName);
-        assertEquals("soldier1", decisions.get(1).weaponName);
+        assertEquals(WeaponId.ROCKET1, decisions.get(0).weaponName);
+        assertEquals(WeaponId.SOLDIER1, decisions.get(1).weaponName);
         assertEquals(decisions.get(0).targetPlayerId, decisions.get(1).targetPlayerId);
     }
 
@@ -1940,10 +1941,10 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : opponent.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        opponent.getWeapons().get("rocket1").active = true;
-        opponent.getWeapons().get("rocket1").inStock = 1;
-        opponent.getWeapons().get("warhead1").active = true;
-        opponent.getWeapons().get("warhead1").inStock = 1;
+        opponent.getWeapons().get(WeaponId.ROCKET1).active = true;
+        opponent.getWeapons().get(WeaponId.ROCKET1).inStock = 1;
+        opponent.getWeapons().get(WeaponId.WARHEAD1).active = true;
+        opponent.getWeapons().get(WeaponId.WARHEAD1).inStock = 1;
 
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -1951,15 +1952,15 @@ public final class OpponentAITest {
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
 
-        assertEquals("rocket1", opponent.getPreparedCarrierName());
+        assertEquals(WeaponId.ROCKET1, opponent.getPreparedCarrierName());
         assertTrue(opponent.getLastTurnActions().contains(GameState.Action.PREPARED_ATTACK));
-        assertEquals(0, state.getWeaponStock(1, "rocket1"));
-        assertEquals(1, state.getWeaponStock(1, "warhead1"));
+        assertEquals(0, state.getWeaponStock(1, WeaponId.ROCKET1));
+        assertEquals(1, state.getWeaponStock(1, WeaponId.WARHEAD1));
 
-        state.getHuman().getWeapons().get("antiRocket").active = true;
-        state.getHuman().getWeapons().get("antiRocket").inStock = 1;
+        state.getHuman().getWeapons().get(WeaponId.ANTI_ROCKET).active = true;
+        state.getHuman().getWeapons().get(WeaponId.ANTI_ROCKET).inStock = 1;
         state.selectAction(GameState.Action.DEFENSE);
-        assertTrue(state.configureDefense("antiRocket"));
+        assertTrue(state.configureDefense(WeaponId.ANTI_ROCKET));
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -1967,8 +1968,8 @@ public final class OpponentAITest {
 
         assertTrue(opponent.getLastTurnActions().contains(GameState.Action.PREPARED_ATTACK));
         assertNull(opponent.getPreparedCarrierName());
-        assertEquals(0, state.getWeaponStock(1, "warhead1"));
-        assertEquals(0, state.getWeaponStock(0, "antiRocket"));
+        assertEquals(0, state.getWeaponStock(1, WeaponId.WARHEAD1));
+        assertEquals(0, state.getWeaponStock(0, WeaponId.ANTI_ROCKET));
     }
 
     @Test
@@ -1985,12 +1986,12 @@ public final class OpponentAITest {
         }
         assertNotNull("seed sweep should find a regular first opponent", state);
         GameState.PlayerState attacker = state.getPlayerState(1);
-        configureSourcePreparationScenario(attacker, "ship");
-        attacker.getWeapons().get("ship").active = true;
-        attacker.getWeapons().get("ship").inStock = 0;
-        attacker.getWeapons().get("warhead1").inStock = 2;
-        attacker.getWeapons().get("bioload1").inStock = 1;
-        setPreparedCarrier(attacker, "ship");
+        configureSourcePreparationScenario(attacker, WeaponId.SHIP);
+        attacker.getWeapons().get(WeaponId.SHIP).active = true;
+        attacker.getWeapons().get(WeaponId.SHIP).inStock = 0;
+        attacker.getWeapons().get(WeaponId.WARHEAD1).inStock = 2;
+        attacker.getWeapons().get(WeaponId.BIOLOAD1).inStock = 1;
+        setPreparedCarrier(attacker, WeaponId.SHIP);
 
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -1999,8 +2000,8 @@ public final class OpponentAITest {
         state.confirmTurn();
 
         assertNull(attacker.getPreparedCarrierName());
-        assertEquals(0, attacker.getWeaponStockByName("warhead1"));
-        assertEquals(0, attacker.getWeaponStockByName("bioload1"));
+        assertEquals(0, attacker.getWeaponStockByName(WeaponId.WARHEAD1));
+        assertEquals(0, attacker.getWeaponStockByName(WeaponId.BIOLOAD1));
     }
 
     @Test
@@ -2008,10 +2009,10 @@ public final class OpponentAITest {
             throws Exception {
         GameState state = gameWithRegularFirstOpponent(1, 918L);
         GameState.PlayerState actor = state.getPlayerState(1);
-        configureSourcePreparationScenario(actor, "ship");
-        setPreparedCarrier(actor, "ship");
+        configureSourcePreparationScenario(actor, WeaponId.SHIP);
+        setPreparedCarrier(actor, WeaponId.SHIP);
         actor.spyReadiness = 100;
-        GameState.WeaponState spy = actor.getWeapons().get("spy1");
+        GameState.WeaponState spy = actor.getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
         state.getHuman().moneyMillions = 200;
@@ -2024,7 +2025,7 @@ public final class OpponentAITest {
         assertEquals(2, decisions.size());
         assertEquals("the source keeps the staged ship strike in slot one",
                 GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
-        assertEquals("ship", decisions.get(0).weaponName);
+        assertEquals(WeaponId.SHIP, decisions.get(0).weaponName);
         assertFalse(decisions.get(0).prepareCarrier);
         assertEquals("the rejected cash-alert attack falls through to Resources",
                 GameState.Action.RESOURCES, decisions.get(1).action);
@@ -2032,20 +2033,20 @@ public final class OpponentAITest {
 
     @Test
     public void shipFillingTheFirstSlotSkipsTheRankedOrderItReplaced() throws Exception {
-        assertCompanionAfterFailedDefense("ship", GameState.Action.MASS_MEDIA);
+        assertCompanionAfterFailedDefense(WeaponId.SHIP, GameState.Action.MASS_MEDIA);
     }
 
     @Test
     public void readyRocketFillingTheFirstSlotKeepsTheRankedCompanion() throws Exception {
-        assertCompanionAfterFailedDefense("rocket1", GameState.Action.RESOURCES);
+        assertCompanionAfterFailedDefense(WeaponId.ROCKET1, GameState.Action.RESOURCES);
     }
 
     @Test
     public void thirdRankedShipFillingTheFirstSlotSkipsItsReplacedCompanion() throws Exception {
         GameState state = gameWithRegularFirstOpponent(1, 90L);
         GameState.PlayerState actor = state.getPlayerState(1);
-        configureSourcePreparationScenario(actor, "ship");
-        setPreparedCarrier(actor, "ship");
+        configureSourcePreparationScenario(actor, WeaponId.SHIP);
+        setPreparedCarrier(actor, WeaponId.SHIP);
 
         List<OpponentAI.Decision> decisions = OpponentAI.planScoredActions(state, actor,
                 new SequenceRandom(), Arrays.asList(
@@ -2057,7 +2058,7 @@ public final class OpponentAITest {
 
         assertEquals(2, decisions.size());
         assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(0).action);
-        assertEquals("ship", decisions.get(0).weaponName);
+        assertEquals(WeaponId.SHIP, decisions.get(0).weaponName);
         assertEquals(GameState.Action.MASS_MEDIA, decisions.get(1).action);
     }
 
@@ -2065,9 +2066,9 @@ public final class OpponentAITest {
     public void thirdRankedShipFillingTheSecondSlotReplacesTheAcceptedCompanion() throws Exception {
         GameState state = gameWithRegularFirstOpponent(1, 90L);
         GameState.PlayerState actor = state.getPlayerState(1);
-        configureSourcePreparationScenario(actor, "ship");
-        setPreparedCarrier(actor, "ship");
-        GameState.WeaponState soldier = actor.getWeapons().get("soldier1");
+        configureSourcePreparationScenario(actor, WeaponId.SHIP);
+        setPreparedCarrier(actor, WeaponId.SHIP);
+        GameState.WeaponState soldier = actor.getWeapons().get(WeaponId.SOLDIER1);
         soldier.active = true;
         soldier.inStock = 1;
 
@@ -2080,12 +2081,12 @@ public final class OpponentAITest {
 
         assertEquals(2, decisions.size());
         assertEquals(GameState.Action.ATTACK, decisions.get(0).action);
-        assertEquals("soldier1", decisions.get(0).weaponName);
+        assertEquals(WeaponId.SOLDIER1, decisions.get(0).weaponName);
         assertEquals(GameState.Action.PREPARED_ATTACK, decisions.get(1).action);
-        assertEquals("ship", decisions.get(1).weaponName);
+        assertEquals(WeaponId.SHIP, decisions.get(1).weaponName);
     }
 
-    private static void assertCompanionAfterFailedDefense(String carrier,
+    private static void assertCompanionAfterFailedDefense(WeaponId carrier,
                                                           GameState.Action expectedCompanion)
             throws Exception {
         GameState state = gameWithRegularFirstOpponent(1, 90L);
@@ -2118,17 +2119,17 @@ public final class OpponentAITest {
         for (GameState.WeaponState weapon : attacker.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        attacker.getWeapons().get("rocket1").active = true;
-        attacker.getWeapons().get("rocket1").inStock = 1;
-        attacker.getWeapons().get("bioload1").active = true;
-        attacker.getWeapons().get("warhead1").inStock = 0;
-        attacker.getWeapons().get("bioload1").inStock = 1;
+        attacker.getWeapons().get(WeaponId.ROCKET1).active = true;
+        attacker.getWeapons().get(WeaponId.ROCKET1).inStock = 1;
+        attacker.getWeapons().get(WeaponId.BIOLOAD1).active = true;
+        attacker.getWeapons().get(WeaponId.WARHEAD1).inStock = 0;
+        attacker.getWeapons().get(WeaponId.BIOLOAD1).inStock = 1;
         for (GameState.WeaponState weapon : state.getHuman().getWeapons().values()) {
             if (weapon.definition.productionGroup != 8) {
                 weapon.active = true;
             }
         }
-        state.getHuman().getWeapons().get("antiRocket").inStock = 0;
+        state.getHuman().getWeapons().get(WeaponId.ANTI_ROCKET).inStock = 0;
         // Seed 1 naturally selects the stocked rocket and then its biological payload.
 
         state.selectAction(GameState.Action.RESOURCES);
@@ -2136,7 +2137,7 @@ public final class OpponentAITest {
         state.selectAction(GameState.Action.MASS_MEDIA);
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
-        assertEquals("rocket1", attacker.getPreparedCarrierName());
+        assertEquals(WeaponId.ROCKET1, attacker.getPreparedCarrierName());
 
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -2144,7 +2145,7 @@ public final class OpponentAITest {
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
         assertTrue(attacker.getLastTurnActions().contains(GameState.Action.PREPARED_ATTACK));
-        assertEquals(0, state.getWeaponStock(1, "bioload1"));
+        assertEquals(0, state.getWeaponStock(1, WeaponId.BIOLOAD1));
 
         GameState.PlayerState human = state.getHuman();
         assertTrue(human.isBioloaded());
@@ -2172,11 +2173,11 @@ public final class OpponentAITest {
         state.selectAction(blocked);
         assertNull(state.getSelectedAction());
         assertEquals(battleMessage, state.getLatestMessage());
-        String disabledWeapon = null;
+        WeaponId disabledWeapon = null;
         for (GameState.WeaponState weapon : human.getWeapons().values()) {
             if (weapon.bioloaded) {
                 assertFalse(weapon.active);
-                disabledWeapon = weapon.definition.name;
+                disabledWeapon = weapon.definition.id;
                 assertTrue(state.isWeaponBioloaded(0, disabledWeapon));
                 break;
             }
@@ -2185,7 +2186,7 @@ public final class OpponentAITest {
                 disabledWeapon != null);
 
         state.selectAction(GameState.Action.DEFENSE);
-        assertTrue(state.configureDefense("antiAir"));
+        assertTrue(state.configureDefense(WeaponId.ANTI_AIR));
         assertTrue(state.acceptSelectedAction());
         queueAvailableActions(state);
         state.confirmTurn();
@@ -2207,19 +2208,19 @@ public final class OpponentAITest {
         GameState state = new GameState(1, 552L);
         GameState.PlayerState human = state.getHuman();
         GameState.PlayerState target = state.getPlayerState(1);
-        human.getWeapons().get("rocket1").inStock = 1;
-        human.getWeapons().get("bioload1").inStock = 1;
-        target.getWeapons().get("antiRocket").inStock = 0;
+        human.getWeapons().get(WeaponId.ROCKET1).inStock = 1;
+        human.getWeapons().get(WeaponId.BIOLOAD1).inStock = 1;
+        target.getWeapons().get(WeaponId.ANTI_ROCKET).inStock = 0;
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("rocket1"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.ROCKET1));
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
         state.confirmTurn();
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedLaunch(1, 0, "bioload1"));
+        assertTrue(state.configurePreparedLaunch(1, 0, WeaponId.BIOLOAD1));
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -2499,17 +2500,17 @@ public final class OpponentAITest {
         GameState.PlayerState attacker = state.getPlayerState(1);
         attacker.spyReadiness = 100;
         for (GameState.WeaponState weapon : attacker.getWeapons().values()) {
-            if ("soldier".equals(weapon.definition.type)) {
+            if (weapon.definition.id.isSoldier()) {
                 weapon.inStock = 0;
-            } else if ("spy".equals(weapon.definition.type)) {
+            } else if (weapon.definition.id.isSpy()) {
                 weapon.inStock = 0;
             }
         }
-        GameState.WeaponState spy = attacker.getWeapons().get("spy4");
+        GameState.WeaponState spy = attacker.getWeapons().get(WeaponId.SPY4);
         spy.active = true;
         spy.inStock = 1;
         if (conventionalAttackAvailable) {
-            GameState.WeaponState soldier = attacker.getWeapons().get("soldier1");
+            GameState.WeaponState soldier = attacker.getWeapons().get(WeaponId.SOLDIER1);
             soldier.active = true;
             soldier.inStock = 1;
         }
@@ -2523,7 +2524,7 @@ public final class OpponentAITest {
                 weapon.inStock = 0;
             }
         }
-        state.getPlayerState(4).getWeapons().get("warhead4").inStock = 8;
+        state.getPlayerState(4).getWeapons().get(WeaponId.WARHEAD4).inStock = 8;
         return state;
     }
 
@@ -2532,7 +2533,7 @@ public final class OpponentAITest {
         GameState.PlayerState attacker = state.getPlayerState(1);
         for (GameState.WeaponState weapon : attacker.getWeapons().values()) {
             weapon.inStock = 0;
-            if ("soldier".equals(weapon.definition.type)) {
+            if (weapon.definition.id.isSoldier()) {
                 weapon.active = true;
                 weapon.inStock = 1;
             }
@@ -2581,55 +2582,52 @@ public final class OpponentAITest {
                 .getDeclaredField("desiredStock");
         desiredStockField.setAccessible(true);
         @SuppressWarnings("unchecked")
-        Map<String, Integer> desiredStock =
-                (Map<String, Integer>) desiredStockField.get(actor);
-        for (String weaponName : desiredStock.keySet()) {
+        Map<WeaponId, Integer> desiredStock =
+                (Map<WeaponId, Integer>) desiredStockField.get(actor);
+        for (WeaponId weaponName : desiredStock.keySet()) {
             desiredStock.put(weaponName, value);
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static void setDesiredStock(GameState.PlayerState actor, String name, int value)
+    private static void setDesiredStock(GameState.PlayerState actor, WeaponId name, int value)
             throws Exception {
         java.lang.reflect.Field desiredStockField = GameState.PlayerState.class
                 .getDeclaredField("desiredStock");
         desiredStockField.setAccessible(true);
-        Map<String, Integer> desiredStock =
-                (Map<String, Integer>) desiredStockField.get(actor);
+        Map<WeaponId, Integer> desiredStock =
+                (Map<WeaponId, Integer>) desiredStockField.get(actor);
         desiredStock.put(name, value);
     }
 
     private static void configureSourcePreparationScenario(
-            GameState.PlayerState actor, String selectedCarrier) {
+            GameState.PlayerState actor, WeaponId selectedCarrier) {
         actor.moneyMillions = 0;
         actor.turnMoneyMillions = 0;
         actor.religion = 100;
         for (GameState.WeaponState weapon : actor.getWeapons().values()) {
-            String type = weapon.definition.type;
-            if ("anti".equals(type) || "soldier".equals(type) || "spy".equals(type)
-                    || "rocket".equals(type) || "plane".equals(type)
-                    || "sub".equals(type) || "ship".equals(type)
-                    || "space".equals(type)) {
+            WeaponId id = weapon.definition.id;
+            if (id.isCounter() || id.isSoldier() || id.isSpy() || id.isCarrier()) {
                 weapon.inStock = 0;
             } else {
                 weapon.inStock = actor.hasTechnology(weapon.definition.technology)
-                        ? actor.getDesiredStock(weapon.definition.name) : 0;
+                        ? actor.getDesiredStock(weapon.definition.id) : 0;
             }
         }
         GameState.WeaponState carrier = actor.getWeapons().get(selectedCarrier);
         carrier.active = true;
         carrier.inStock = 1;
-        GameState.WeaponState warhead = actor.getWeapons().get("warhead1");
+        GameState.WeaponState warhead = actor.getWeapons().get(WeaponId.WARHEAD1);
         warhead.active = true;
-        warhead.inStock = "ship".equals(selectedCarrier) ? 2 : 1;
-        if ("ship".equals(selectedCarrier)) {
-            GameState.WeaponState bio = actor.getWeapons().get("bioload1");
+        warhead.inStock = selectedCarrier == WeaponId.SHIP ? 2 : 1;
+        if (selectedCarrier == WeaponId.SHIP) {
+            GameState.WeaponState bio = actor.getWeapons().get(WeaponId.BIOLOAD1);
             bio.active = true;
             bio.inStock = 1;
         }
     }
 
-    private static void setPreparedCarrier(GameState.PlayerState actor, String carrierName)
+    private static void setPreparedCarrier(GameState.PlayerState actor, WeaponId carrierName)
             throws Exception {
         java.lang.reflect.Field carrierField = GameState.PlayerState.class
                 .getDeclaredField("preparedCarrierName");
@@ -2666,8 +2664,8 @@ public final class OpponentAITest {
             result.append(decision.playerId).append(':').append(decision.action)
                     .append(':').append(decision.targetPlayerId)
                     .append(':').append(decision.targetCityIndex)
-                    .append(':').append(decision.weaponName)
-                    .append(':').append(decision.payloadName)
+                    .append(':').append(decision.weaponName == null ? null : decision.weaponName.sourceId())
+                    .append(':').append(decision.payloadName == null ? null : decision.payloadName.sourceId())
                     .append(':').append(decision.prepareCarrier)
                     .append(':').append(decision.diplomacyOption)
                     .append(':').append(decision.reservedMillions)

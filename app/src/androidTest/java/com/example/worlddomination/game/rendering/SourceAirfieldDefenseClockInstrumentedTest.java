@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
 import org.junit.Test;
@@ -70,10 +71,10 @@ public final class SourceAirfieldDefenseClockInstrumentedTest {
                     "battleRecordClock").get(app)).reset();
             invoke(app, "confirmTurnAndPreparePlayback");
             assertEquals("legal source turn", provenance.get("schedule").size, game.getTurn());
-            String weapon = scenario.startsWith("p1") ? "plane1" : "plane2";
+            WeaponId weapon = scenario.startsWith("p1") ? WeaponId.PLANE1 : WeaponId.PLANE2;
             GameState.CombatEvent result = null;
             for (GameState.CombatEvent event : game.getLastTurnCombatEvents())
-                if (event.attackerPlayerId == 0 && weapon.equals(event.weaponName)) result = event;
+                if (event.attackerPlayerId == 0 && weapon == event.weaponName) result = event;
             assertNotNull("legal " + scenario + " battle event", result);
             assertEquals("resolved source result", intercepted
                     ? GameState.CombatEventType.STRIKE_INTERCEPTED
@@ -207,8 +208,8 @@ public final class SourceAirfieldDefenseClockInstrumentedTest {
                     game.selectAction(GameState.Action.PREPARED_ATTACK);
                     if (options.has("target"))
                         assertTrue(game.configurePreparedLaunch(options.getInt("target"),
-                                options.getInt("city"), options.getString("payload")));
-                    else assertTrue(game.configurePreparedCarrier(options.getString("weapon")));
+                                options.getInt("city"), WeaponId.fromSourceId(options.getString("payload"))));
+                    else assertTrue(game.configurePreparedCarrier(WeaponId.fromSourceId(options.getString("weapon"))));
                     break;
                 default: fail("Unrecognized legal source action " + turn.getString("action"));
             }

@@ -3,6 +3,7 @@ package com.example.worlddomination.game.ai;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 
 import java.io.InputStream;
@@ -12,10 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Random;
 
 import static org.junit.Assert.*;
@@ -65,10 +64,10 @@ public final class SourceSpyStockLevelTest {
     @Test public void inactiveRegularWeaponsAndSpecialLoadRemainCounted() throws Exception {
         JsonValue cases = fixture().get("cases");
         Scenario inactive = new Scenario(cases.get(3));
-        assertFalse(inactive.target.getWeapons().get("warhead1").active);
+        assertFalse(inactive.target.getWeapons().get(WeaponId.WARHEAD1).active);
         assertEquals(8, stock(inactive.target, 1));
         Scenario levels = new Scenario(cases.get(4));
-        assertFalse(levels.target.getWeapons().get("specialLoad").active);
+        assertFalse(levels.target.getWeapons().get(WeaponId.SPECIAL_LOAD).active);
         int[] expected = {2, 3, 4, 12};
         for (int i = 1; i <= 4; i++) assertEquals(expected[i - 1], stock(levels.target, i));
     }
@@ -90,7 +89,7 @@ public final class SourceSpyStockLevelTest {
         CountingRandom random = new CountingRandom();
         OpponentAI.Decision decision = directAttack(s, random);
         assertNotNull(decision);
-        assertEquals("spy1", decision.weaponName);
+        assertEquals(WeaponId.SPY1, decision.weaponName);
         assertEquals(2, decision.targetPlayerId);
         assertEquals(4, decision.targetCityIndex);
         assertEquals("spyCenter", decision.spyBuilding);
@@ -114,23 +113,23 @@ public final class SourceSpyStockLevelTest {
 
     @Test public void rejectedAttackPreservesCompanionResetOnRetry() throws Exception {
         Scenario s = new Scenario(fixture().get("cases").get(0));
-        s.actor.getWeapons().get("soldier1").active = true;
-        s.actor.getWeapons().get("soldier1").inStock = 1;
+        s.actor.getWeapons().get(WeaponId.SOLDIER1).active = true;
+        s.actor.getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
         SequenceRandom random = new SequenceRandom(1, 0, 1, 0, 0, 0, 0);
         List<OpponentAI.Decision> result = OpponentAI.planScoredActions(s.game, s.actor,
                 random, Arrays.asList(new OpponentAI.ScoredAction(GameState.Action.ATTACK, 100),
                         new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 40)));
         assertEquals(2, result.size());
         assertEquals(GameState.Action.ATTACK, result.get(0).action);
-        assertEquals("soldier1", result.get(0).weaponName);
+        assertEquals(WeaponId.SOLDIER1, result.get(0).weaponName);
         assertEquals(GameState.Action.MASS_MEDIA, result.get(1).action);
         assertEquals(Arrays.asList(3, 5, 4, 91, 5, 4, 91), random.bounds);
     }
 
     @Test public void rejectedAttackRestoresRankedCompanionEvenWhenDuplicateWasKept() throws Exception {
         Scenario s = new Scenario(fixture().get("cases").get(0));
-        s.actor.getWeapons().get("soldier1").active = true;
-        s.actor.getWeapons().get("soldier1").inStock = 1;
+        s.actor.getWeapons().get(WeaponId.SOLDIER1).active = true;
+        s.actor.getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
         // Keep the duplicate, then explicitly choose the direct route before
         // rejecting soldier2 and retrying with soldier1.
         SequenceRandom random = new SequenceRandom(0, 1, 0, 1, 0, 0, 0, 0);
@@ -139,7 +138,7 @@ public final class SourceSpyStockLevelTest {
                         new OpponentAI.ScoredAction(GameState.Action.MASS_MEDIA, 40)));
         assertEquals(2, result.size());
         assertEquals(GameState.Action.ATTACK, result.get(0).action);
-        assertEquals("soldier1", result.get(0).weaponName);
+        assertEquals(WeaponId.SOLDIER1, result.get(0).weaponName);
         assertEquals(GameState.Action.MASS_MEDIA, result.get(1).action);
         assertEquals(Arrays.asList(3, 2, 5, 4, 91, 5, 4, 91), random.bounds);
     }
@@ -148,10 +147,10 @@ public final class SourceSpyStockLevelTest {
     private static OpponentAI.Decision directAttack(Scenario scenario, Random random) throws Exception {
         Method method = OpponentAI.class.getDeclaredMethod("planDirectAttackForTarget",
                 GameState.class, GameState.PlayerState.class, GameState.PlayerState.class,
-                Random.class, Map.class);
+                Random.class, OpponentAI.PlannedWeaponUse.class);
         method.setAccessible(true);
         return (OpponentAI.Decision) method.invoke(null, scenario.game, scenario.actor,
-                scenario.target, random, Collections.<String, Integer>emptyMap());
+                scenario.target, random, new OpponentAI.PlannedWeaponUse());
     }
 
     private static int stock(GameState.PlayerState player, int level) throws Exception {
@@ -204,15 +203,15 @@ public final class SourceSpyStockLevelTest {
             }
             game.getHuman().moneyMillions = 0;
             actor.spyReadiness = 25;
-            actor.getWeapons().get("spy1").active = true;
-            actor.getWeapons().get("spy1").inStock = 1;
+            actor.getWeapons().get(WeaponId.SPY1).active = true;
+            actor.getWeapons().get(WeaponId.SPY1).inStock = 1;
             for (JsonValue stock : captured.get("stocks")) {
-                GameState.WeaponState weapon = target.getWeapons().get(stock.name);
+                GameState.WeaponState weapon = target.getWeapons().get(WeaponId.fromSourceId(stock.name));
                 assertNotNull(stock.name, weapon);
                 weapon.inStock = stock.asInt();
             }
             for (JsonValue name : captured.get("explicitlyInactive")) {
-                target.getWeapons().get(name.asString()).active = false;
+                target.getWeapons().get(WeaponId.fromSourceId(name.asString())).active = false;
             }
         }
     }

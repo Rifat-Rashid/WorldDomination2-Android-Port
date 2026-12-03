@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 import org.junit.Test;
 
@@ -77,7 +78,7 @@ public final class FlashSatelliteSourceTraceTest {
         }
         rejectedProposals += rejectPendingProposals(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue("real stock supports preparation", game.configurePreparedCarrier("space"));
+        assertTrue("real stock supports preparation", game.configurePreparedCarrier(WeaponId.SPACE));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
@@ -85,7 +86,7 @@ public final class FlashSatelliteSourceTraceTest {
         rejectedProposals += rejectPendingProposals(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue("real stock supports special payload",
-                game.configurePreparedLaunch(1, 0, "specialLoad"));
+                game.configurePreparedLaunch(1, 0, WeaponId.SPECIAL_LOAD));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
@@ -104,8 +105,8 @@ public final class FlashSatelliteSourceTraceTest {
         assertEquals(0, satelliteEvent.attackerPlayerId);
         assertEquals(1, satelliteEvent.defenderPlayerId);
         assertEquals(0, satelliteEvent.cityIndex);
-        assertEquals("space", satelliteEvent.weaponName);
-        assertEquals("specialLoad", satelliteEvent.payloadName);
+        assertEquals(WeaponId.SPACE, satelliteEvent.weaponName);
+        assertEquals(WeaponId.SPECIAL_LOAD, satelliteEvent.payloadName);
         assertEquals(93, satelliteEvent.casualtiesMillions);
         assertEquals("source spawn start number", 2, satelliteEvent.battleStartNum);
         FlashBattleRoutes.SatelliteStrike route = FlashBattleRoutes.createSatelliteStrike(

@@ -36,7 +36,7 @@ public final class SourceDefenseProductionCandidatesTest {
         state.confirmTurn();
         assertEquals(46, state.getHuman().moneyMillions);
         assertEquals(9102, state.getHuman().score);
-        assertEquals(1, state.getWeaponStock("rocket1"));
+        assertEquals(1, state.getWeaponStock(WeaponId.ROCKET1));
         assertEquals(0.18031790152968785, random.nextDouble(), 0d);
     }
 
@@ -83,8 +83,8 @@ public final class SourceDefenseProductionCandidatesTest {
         state.confirmTurn();
         assertEquals(expectedMoney, state.getHuman().moneyMillions);
         assertEquals(expectedScore, state.getHuman().score);
-        assertEquals(2, state.getWeaponStock("antiAir"));
-        assertEquals(expectedRocket, state.getWeaponStock("antiRocket"));
+        assertEquals(2, state.getWeaponStock(WeaponId.ANTI_AIR));
+        assertEquals(expectedRocket, state.getWeaponStock(WeaponId.ANTI_ROCKET));
         assertEquals(nextRandom, random.nextDouble(), 0d);
     }
 }

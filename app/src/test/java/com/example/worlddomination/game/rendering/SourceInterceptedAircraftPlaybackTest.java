@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
@@ -23,7 +24,7 @@ public final class SourceInterceptedAircraftPlaybackTest {
     @Test public void interceptedPlaneMatchesEverySourceUnitFrame() throws Exception {
         FlashBattleRoutes.StandalonePlaneStrike route =
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 0, 1,
-                        "plane1", true);
+                        WeaponId.PLANE1, true);
         assertTrue(route.intercepted);
         assertEquals(route.target.x, route.bombWaypoint.x, 0d);
         assertEquals(route.target.y, route.bombWaypoint.y, 0d);

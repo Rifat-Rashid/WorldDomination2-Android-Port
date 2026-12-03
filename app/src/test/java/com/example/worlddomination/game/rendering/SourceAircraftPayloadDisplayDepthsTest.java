@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -19,7 +20,7 @@ public final class SourceAircraftPayloadDisplayDepthsTest {
         for(int i=0;i<names.length;i++) display.attach(BattlefieldDisplayState.Kind.AUTHORED,
                 i,names[i],null,22509+i);
         FlashStandalonePlaneAnimation plane=FlashStandalonePlaneAnimation.forPreparedLaunch(
-                FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,"plane1",false),
+                FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,WeaponId.PLANE1,false),
                 1,0,requested,null,new ReferenceRandom(0));
         SourceInterceptedAircraftDisplayDepths binding=
                 new SourceInterceptedAircraftDisplayDepths(display,plane,0,stopped);

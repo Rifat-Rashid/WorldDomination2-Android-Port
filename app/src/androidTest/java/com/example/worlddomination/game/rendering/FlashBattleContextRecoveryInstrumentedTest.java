@@ -25,6 +25,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.json.JSONObject;
@@ -73,7 +74,7 @@ public final class FlashBattleContextRecoveryInstrumentedTest {
                     Method fixed = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
                     fixed.setAccessible(true);
                     game.selectAction(GameState.Action.PREPARED_ATTACK);
-                    assertTrue(game.configurePreparedCarrier("rocket1"));
+                    assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
                     assertTrue(game.acceptSelectedAction());
                     game.selectAction(GameState.Action.RESOURCES);
                     assertTrue(game.acceptSelectedAction());
@@ -83,7 +84,7 @@ public final class FlashBattleContextRecoveryInstrumentedTest {
                     }
                     assertFalse(cities.isBattleActive());
                     game.selectAction(GameState.Action.PREPARED_ATTACK);
-                    assertTrue(game.configurePreparedLaunch(1, 2, "bioload1"));
+                    assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD1));
                     assertTrue(game.acceptSelectedAction());
                     game.selectAction(GameState.Action.RESOURCES);
                     assertTrue(game.acceptSelectedAction());

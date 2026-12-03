@@ -164,7 +164,7 @@ public final class SourceInfantryCityHitInstrumentedTest {
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
             batch.begin();
             try {
-                cities.drawCityBody(batch, new Rectangle(0, 0, STAGE_WIDTH, STAGE_HEIGHT), game, "", CITY);
+                cities.drawCityBody(batch, new Rectangle(0, 0, STAGE_WIDTH, STAGE_HEIGHT), game, null, CITY);
                 if (ink != null) drawRegisteredInk(batch, ink);
             } finally {
                 batch.end();

@@ -18,6 +18,7 @@ import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.persistence.GameSaveStore;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.GameSettingsMenu;
 import com.example.worlddomination.game.ui.RivalPortraitLayout;
@@ -248,7 +249,7 @@ public final class HumanDiplomacyResponseInstrumentedTest {
             for (int leader = 0; leader < 4; leader++) assertTrue(setup.toggleOpponent(leader));
             GameState game = new GameState(setup);
             game.selectAction(GameState.Action.ATTACK);
-            assertTrue(game.configureAttack(1, 4, "spy1"));
+            assertTrue(game.configureAttack(1, 4, WeaponId.SPY1));
             assertTrue(game.selectSpyBuilding("factory"));
             assertTrue(game.acceptSelectedAction());
             game.selectAction(GameState.Action.RESEARCH);

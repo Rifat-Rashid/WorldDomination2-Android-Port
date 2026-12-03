@@ -19,6 +19,7 @@ import com.example.worlddomination.game.assets.OriginalCityAssets;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 
@@ -242,7 +243,7 @@ public final class SourceChinookDepthRenderingInstrumentedTest {
         float savedColor = batch.getPackedColor();
         ShaderProgram savedShader = batch.getShader();
         SourceActionMenuState menu = (SourceActionMenuState) field("sourceActionMenu").get(app);
-        String selectedEquipment = menu.getSelectedEquipment();
+        WeaponId selectedEquipment = menu.getSelectedEquipment();
         FrameBuffer buffer = null;
         try {
             assertFalse("snapshot starts outside SpriteBatch", batch.isDrawing());

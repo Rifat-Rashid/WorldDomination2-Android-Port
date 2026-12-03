@@ -70,7 +70,7 @@ public final class SourceCarrierDefeatSettlementTest {
             assertEquals(label, number, game.getTurn());
             for (int playerId = 0; playerId < prepared.size; playerId++) {
                 assertEquals(label + " prepared carrier for nation " + playerId,
-                        prepared.getString(playerId), game.getPreparedCarrierName(playerId));
+                        WeaponId.fromSourceId(prepared.getString(playerId)), game.getPreparedCarrierName(playerId));
             }
             if (expected.get("players").get(0).getBoolean("alive")) {
                 reference.assertState(game, expected);
@@ -89,7 +89,7 @@ public final class SourceCarrierDefeatSettlementTest {
         int nation = preparation.getInt("player");
         String carrier = preparation.getString("carrier");
         JsonValue source = expected.get("players").get(nation);
-        assertEquals(source.get("stocks").getInt(carrier), game.getWeaponStock(nation, carrier));
+        assertEquals(source.get("stocks").getInt(carrier), game.getWeaponStock(nation, WeaponId.fromSourceId(carrier)));
         assertTrue("The preparation still has its playback building",
                 game.getLastTurnActionBuildings().stream().anyMatch(building ->
                         building.playerId == nation && building.action == GameState.Action.PREPARED_ATTACK
@@ -122,16 +122,16 @@ public final class SourceCarrierDefeatSettlementTest {
                 break;
             case "prepare":
                 game.selectAction(GameState.Action.PREPARED_ATTACK);
-                assertTrue(label, game.configurePreparedCarrier(control.getString("carrier")));
+                assertTrue(label, game.configurePreparedCarrier(WeaponId.fromSourceId(control.getString("carrier"))));
                 break;
             case "launch":
                 game.selectAction(GameState.Action.PREPARED_ATTACK);
                 assertTrue(label, game.configurePreparedLaunch(
-                        control.getInt("target"), control.getInt("city"), control.getString("weapon")));
+                        control.getInt("target"), control.getInt("city"), WeaponId.fromSourceId(control.getString("weapon"))));
                 break;
             case "defense":
                 game.selectAction(GameState.Action.DEFENSE);
-                assertTrue(label, game.configureDefense(control.getString("weapon")));
+                assertTrue(label, game.configureDefense(WeaponId.fromSourceId(control.getString("weapon"))));
                 break;
             case "resources":
                 game.selectAction(GameState.Action.RESOURCES);

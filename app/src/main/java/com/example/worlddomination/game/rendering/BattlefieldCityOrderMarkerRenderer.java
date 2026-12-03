@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.BattlefieldCityOrderMarkers;
 
@@ -29,7 +30,7 @@ public final class BattlefieldCityOrderMarkerRenderer {
 
     /** Draw within an already begun batch, after battlefield cities. */
     public void draw(SpriteBatch batch, Rectangle mapBounds, GameState game,
-                     String selectedEquipment) {
+                     WeaponId selectedEquipment) {
         if (game == null || assets == null || assets.getShape(CROSSHAIR_SHAPE_ID) == null) return;
         for (int address : CITY_RENDER_ORDER) {
             drawCity(batch, mapBounds, game, address);

@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.ui;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -34,11 +35,11 @@ public final class TurnActionDisplayTest {
 
     @Test public void technologySpyFrameHighlightsItsNationForResearch() {
         GameState game = new GameState(0, 151L);
-        GameState.WeaponState spy = game.getHuman().getWeapons().get("spy1");
+        GameState.WeaponState spy = game.getHuman().getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "spy1"));
+        assertTrue(game.configureAttack(1, 0, WeaponId.SPY1));
         assertTrue(game.selectSpyBuilding("tech"));
         assertTrue(game.acceptSelectedAction());
         game.selectAction(GameState.Action.PROPAGANDA);
@@ -56,11 +57,11 @@ public final class TurnActionDisplayTest {
 
     @Test public void shipOnlyPreparedRevealKeepsThePreviousCaptionAndParticipants() {
         GameState game = new GameState(0, 151L);
-        GameState.WeaponState ship = game.getHuman().getWeapons().get("ship");
+        GameState.WeaponState ship = game.getHuman().getWeapons().get(WeaponId.SHIP);
         ship.active = true;
         ship.inStock = 1;
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("ship"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(game.acceptSelectedAction());
         game.selectAction(GameState.Action.RESOURCES);
         assertTrue(game.acceptSelectedAction());

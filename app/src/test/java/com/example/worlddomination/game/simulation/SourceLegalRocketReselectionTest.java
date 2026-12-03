@@ -41,7 +41,7 @@ public final class SourceLegalRocketReselectionTest {
         assertStage(game, stage(source, "after_turn8"));
 
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(2, 0, "warhead1"));
+        assertTrue(game.configurePreparedLaunch(2, 0, WeaponId.WARHEAD1));
         assertStage(game, stage(source, "turn9_selected"));
         assertTrue(game.acceptSelectedAction());
         assertStage(game, stage(source, "turn9_accepted"));
@@ -53,7 +53,7 @@ public final class SourceLegalRocketReselectionTest {
         assertStage(game, stage(source, "turn9_removed"));
 
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(2, 0, "warhead1"));
+        assertTrue(game.configurePreparedLaunch(2, 0, WeaponId.WARHEAD1));
         assertStage(game, stage(source, "turn9_reselected"));
         assertTrue(game.acceptSelectedAction());
         assertStage(game, stage(source, "turn9_reaccepted"));
@@ -81,7 +81,7 @@ public final class SourceLegalRocketReselectionTest {
                 break;
             case 3:
                 game.selectAction(GameState.Action.ATTACK);
-                assertTrue(game.configureAttack(1, 0, "soldier1"));
+                assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER1));
                 break;
             case 4:
                 game.selectAction(GameState.Action.MASS_MEDIA);
@@ -91,7 +91,7 @@ public final class SourceLegalRocketReselectionTest {
                 break;
             case 5:
                 game.selectAction(GameState.Action.DEFENSE);
-                assertTrue(game.configureDefense("antiAir"));
+                assertTrue(game.configureDefense(WeaponId.ANTI_AIR));
                 break;
             case 6:
                 game.selectAction(GameState.Action.DIPLOMACY);
@@ -100,11 +100,11 @@ public final class SourceLegalRocketReselectionTest {
                 break;
             case 7:
                 game.selectAction(GameState.Action.ATTACK);
-                assertTrue(game.configureAttack(2, 0, "spy1"));
+                assertTrue(game.configureAttack(2, 0, WeaponId.SPY1));
                 break;
             case 8:
                 game.selectAction(GameState.Action.PREPARED_ATTACK);
-                assertTrue(game.configurePreparedCarrier("rocket1"));
+                assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
                 break;
             default: throw new AssertionError("Unexpected prefix turn " + turn);
         }
@@ -124,7 +124,7 @@ public final class SourceLegalRocketReselectionTest {
         assertEquals(where + "budget", expected.getInt("turnMoney"), game.getTurnMoneyMillions());
         assertEquals(where + "canonical next RNG", expected.getDouble("canonicalRngNext"),
                 game.createPresentationRandomCopy().nextDouble(), 0d);
-        String prepared = value(expected, "preparedWeapon");
+        WeaponId prepared = WeaponId.fromSourceId(value(expected, "preparedWeapon"));
         assertEquals(where + "ready carrier", prepared, game.getPreparedCarrierName(0));
         assertEquals(where + "prepared status", "ready".equals(expected.getString("preparedStatus")),
                 game.getPreparedCarrierName(0) != null);
@@ -135,7 +135,8 @@ public final class SourceLegalRocketReselectionTest {
             // Source keeps the selected payload in userSelectedWeapon while native
             // keeps it in selectedPreparedPayload. The source's distinct
             // userSelectedPayload field is undefined in this non-ship route.
-            assertEquals(where + "selected payload", value(expected, "selectedWeapon"),
+            assertEquals(where + "selected payload",
+                    WeaponId.fromSourceId(value(expected, "selectedWeapon")),
                     game.getSelectedPreparedPayload());
             assertEquals(where + "selected carrier", prepared,
                     game.getSelectedPreparedCarrier());
@@ -151,9 +152,9 @@ public final class SourceLegalRocketReselectionTest {
                     : "resources".equals(action) ? GameState.Action.RESOURCES : null,
                     game.getQueuedAction(slot));
             if ("preAttack".equals(action)) {
-                assertEquals(where + "carrier", value(order, "carrier"),
+                assertEquals(where + "carrier", WeaponId.fromSourceId(value(order, "carrier")),
                         game.getQueuedWeaponName(slot));
-                assertEquals(where + "payload", value(order, "payload"),
+                assertEquals(where + "payload", WeaponId.fromSourceId(value(order, "payload")),
                         queuedPayload(game, slot));
                 assertEquals(where + "target player", order.getInt("targetPlayer"),
                         game.getQueuedTargetPlayer(slot));
@@ -170,10 +171,11 @@ public final class SourceLegalRocketReselectionTest {
 
     private static void assertStock(GameState game, JsonValue expected, String name,
                                     boolean compareReservation, String where) {
+        WeaponId weapon = WeaponId.fromSourceId(name);
         assertEquals(where + name + " inStock", expected.getInt("inStock"),
-                game.getWeaponStock(0, name));
+                game.getWeaponStock(0, weapon));
         if (compareReservation) assertEquals(where + name + " inUse", expected.getInt("inUse"),
-                game.getWeaponStock(0, name) - game.getAvailableWeaponStock(0, name));
+                game.getWeaponStock(0, weapon) - game.getAvailableWeaponStock(0, weapon));
     }
 
     private static void assertCapturedPlayers(GameState game, JsonValue players, String where) {
@@ -191,15 +193,15 @@ public final class SourceLegalRocketReselectionTest {
             for (int city = 0; city < 5; city++) assertEquals(prefix + "city " + city,
                     source.get("cities").getInt(city), player.getCity(city).populationMillions);
             for (JsonValue item : source.get("stocks")) assertEquals(prefix + item.name,
-                    item.asInt(), player.getWeaponStockByName(item.name));
+                    item.asInt(), player.getWeaponStockByName(WeaponId.fromSourceId(item.name)));
             for (JsonValue item : source.get("antiStocks")) assertEquals(prefix + item.name,
-                    item.asInt(), player.getWeaponStockByName(item.name));
+                    item.asInt(), player.getWeaponStockByName(WeaponId.fromSourceId(item.name)));
             for (JsonValue item : source.get("inUse")) assertEquals(prefix + item.name + " inUse",
-                    item.asInt(), player.getWeaponStockByName(item.name)
-                            - game.getAvailableWeaponStock(id, item.name));
+                    item.asInt(), player.getWeaponStockByName(WeaponId.fromSourceId(item.name))
+                            - game.getAvailableWeaponStock(id, WeaponId.fromSourceId(item.name)));
             for (JsonValue item : source.get("antiInUse")) assertEquals(prefix + item.name + " inUse",
-                    item.asInt(), player.getWeaponStockByName(item.name)
-                            - game.getAvailableWeaponStock(id, item.name));
+                    item.asInt(), player.getWeaponStockByName(WeaponId.fromSourceId(item.name))
+                            - game.getAvailableWeaponStock(id, WeaponId.fromSourceId(item.name)));
             List<String> technologies = new ArrayList<>();
             for (JsonValue item : source.get("inventedTech")) technologies.add(item.asString());
             List<String> nativeTechnologies = new ArrayList<>(player.getInventedTechnologies());
@@ -218,13 +220,13 @@ public final class SourceLegalRocketReselectionTest {
         }
     }
 
-    private static String queuedPayload(GameState game, int slot) throws Exception {
+    private static WeaponId queuedPayload(GameState game, int slot) throws Exception {
         Method at = GameState.class.getDeclaredMethod("queuedOrderAt", int.class);
         at.setAccessible(true);
         Object order = at.invoke(game, slot);
         Field payload = order.getClass().getDeclaredField("payloadName");
         payload.setAccessible(true);
-        return (String) payload.get(order);
+        return (WeaponId) payload.get(order);
     }
 
     private static JsonValue stage(JsonValue fixture, String name) {
@@ -264,7 +266,7 @@ public final class SourceLegalRocketReselectionTest {
                     .collect(Collectors.joining(","));
             Map<String, Integer> stocks = new TreeMap<>();
             player.getWeapons().forEach((name, weapon) -> {
-                if (!"anti".equals(weapon.definition.type)) stocks.put(name, weapon.inStock);
+                if (!weapon.definition.id.isCounter()) stocks.put(name.sourceId(), weapon.inStock);
             });
             String stock = stocks.entrySet().stream()
                     .map(entry -> entry.getKey() + "=" + entry.getValue())

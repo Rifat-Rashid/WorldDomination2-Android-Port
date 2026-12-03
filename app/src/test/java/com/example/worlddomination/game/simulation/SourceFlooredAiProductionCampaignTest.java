@@ -46,7 +46,7 @@ public final class SourceFlooredAiProductionCampaignTest {
             game.confirmTurn();
             reference.assertState(game, turn.get("state"));
             for (int player = 0; player < game.getPlayers().length; player++) {
-                assertEquals(context + " carrier for " + player, turn.get("prepared").getString(player),
+                assertEquals(context + " carrier for " + player, WeaponId.fromSourceId(turn.get("prepared").getString(player)),
                         game.getPlayerState(player).getPreparedCarrierName());
             }
             if (number == 13) {
@@ -73,16 +73,16 @@ public final class SourceFlooredAiProductionCampaignTest {
         switch (type) {
             case "prepare":
                 game.selectAction(GameState.Action.PREPARED_ATTACK);
-                assertTrue(context, game.configurePreparedCarrier(control.getString("carrier")));
+                assertTrue(context, game.configurePreparedCarrier(WeaponId.fromSourceId(control.getString("carrier"))));
                 break;
             case "launch":
                 game.selectAction(GameState.Action.PREPARED_ATTACK);
                 assertTrue(context, game.configurePreparedLaunch(
-                        control.getInt("target"), control.getInt("city"), control.getString("weapon")));
+                        control.getInt("target"), control.getInt("city"), WeaponId.fromSourceId(control.getString("weapon"))));
                 break;
             case "defense":
                 game.selectAction(GameState.Action.DEFENSE);
-                assertTrue(context, game.configureDefense(control.getString("weapon")));
+                assertTrue(context, game.configureDefense(WeaponId.fromSourceId(control.getString("weapon"))));
                 break;
             case "production":
                 game.selectAction(GameState.Action.PRODUCTION);

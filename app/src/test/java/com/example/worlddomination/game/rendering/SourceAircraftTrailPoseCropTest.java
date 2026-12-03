@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -7,7 +8,7 @@ import static org.junit.Assert.*;
 /** Source trail callback runs between linear movement and a possible circular step. */
 public final class SourceAircraftTrailPoseCropTest {
     @Test public void finiteFighterUsesPriorPositionThroughStraightAndCircleVisits() {
-        FlashBattleRoutes.StandalonePlaneStrike route=FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,"plane1",false);
+        FlashBattleRoutes.StandalonePlaneStrike route=FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,WeaponId.PLANE1,false);
         FlashStandalonePlaneAnimation plane=FlashStandalonePlaneAnimation.forPreparedLaunch(route,1,0,null,null,new ReferenceRandom(0));
         SourceAircraftTrail trail=plane.getSourceTrail(); BattlefieldDisplayState root=new BattlefieldDisplayState();
         SourceAircraftTrailDisplay display=new SourceAircraftTrailDisplay(root,trail,0,0,1,plane::getSourceTrailCropProgress);
@@ -55,7 +56,7 @@ public final class SourceAircraftTrailPoseCropTest {
     }
 
     @Test public void finiteBomberUsesTrailVisitPoseBeforeCircularStep() {
-        FlashBattleRoutes.StandalonePlaneStrike route=FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,"plane2",false);
+        FlashBattleRoutes.StandalonePlaneStrike route=FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,WeaponId.PLANE2,false);
         FlashStandalonePlaneAnimation plane=FlashStandalonePlaneAnimation.forPreparedLaunch(route,1,0,null,null,new ReferenceRandom(0));
         SourceAircraftTrail trail=plane.getSourceTrail();
         SourceAircraftTrailDisplay display=new SourceAircraftTrailDisplay(new BattlefieldDisplayState(),trail,0,0,1,plane::getSourceTrailCropProgress);

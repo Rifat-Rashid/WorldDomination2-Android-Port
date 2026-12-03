@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 import org.junit.Test;
 
@@ -197,7 +198,7 @@ public final class SourceActionLabelMappingTest {
         }
         rejectDiplomacy(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("ship"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
@@ -205,7 +206,7 @@ public final class SourceActionLabelMappingTest {
         rejectDiplomacy(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         for (int city = 0; city < 3; city++)
-            assertTrue(game.configurePreparedShipStrike(target, city, "bioload3"));
+            assertTrue(game.configurePreparedShipStrike(target, city, WeaponId.BIOLOAD3));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         return game;

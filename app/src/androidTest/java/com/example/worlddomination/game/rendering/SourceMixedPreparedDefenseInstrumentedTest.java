@@ -10,6 +10,7 @@ import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
 import org.junit.Test;
@@ -82,7 +83,7 @@ public final class SourceMixedPreparedDefenseInstrumentedTest {
             assertNull(game.getPendingHumanDiplomacyProposal());
             queue(game, GameState.Action.RESOURCES);
             game.selectAction(GameState.Action.DEFENSE);
-            assertTrue(game.configureDefense(defenseName));
+            assertTrue(game.configureDefense(WeaponId.fromSourceId(defenseName)));
             assertTrue(game.acceptSelectedAction());
 
             OriginalAudio runtimeAudio = (OriginalAudio) field("audio").get(app);

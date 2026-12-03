@@ -24,6 +24,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.ui.EquipmentCatalog;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -225,11 +226,9 @@ public final class SourceEquipmentCardsInstrumentedTest {
                     viewport.y, finalCard.y, .01f);
             assertTrue("last frame top remains visible",
                     finalCard.y + finalCard.height <= viewport.y + viewport.height + .01f);
-            int[] starts = (int[]) field("EQUIPMENT_GROUP_STARTS").get(null);
-            int[] counts = (int[]) field("EQUIPMENT_GROUP_COUNTS").get(null);
-            int finalGroup = cards.length - 1;
-            for (int item = 0; item < counts[finalGroup]; item++) {
-                Rectangle row = rows[starts[finalGroup] + item + 1];
+            EquipmentCatalog.Group defense = EquipmentCatalog.groups().get(cards.length - 1);
+            for (int item = 0; item < defense.items.size(); item++) {
+                Rectangle row = rows[defense.headingIndex + item + 1];
                 assertTrue("final item row inside equipment viewport",
                         row.x >= viewport.x - .01f && row.x + row.width
                                 <= viewport.x + viewport.width + .01f

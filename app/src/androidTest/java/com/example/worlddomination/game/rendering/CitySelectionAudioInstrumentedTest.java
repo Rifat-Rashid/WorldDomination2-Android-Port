@@ -15,6 +15,7 @@ import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
@@ -224,7 +225,7 @@ public final class CitySelectionAudioInstrumentedTest {
         GameSetup setup = new GameSetup();
         for (int leader = 0; leader < 4; leader++) setup.toggleOpponent(leader);
         GameState game = new GameState(setup, 17L);
-        GameState.WeaponState soldiers = game.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState soldiers = game.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         soldiers.active = true;
         soldiers.inStock = 1;
         field("game").set(app, game);
@@ -233,7 +234,7 @@ public final class CitySelectionAudioInstrumentedTest {
         game.selectAction(GameState.Action.ATTACK);
         SourceActionMenuState menu = (SourceActionMenuState) field("sourceActionMenu").get(app);
         menu.begin(game);
-        assertTrue(menu.chooseEquipment(game, "soldier1"));
+        assertTrue(menu.chooseEquipment(game, WeaponId.SOLDIER1));
         assertTrue(menu.isMapSelection());
         field("skipNextFrameDelta").setBoolean(app, true);
         app.render();

@@ -42,7 +42,7 @@ public final class SourceSpyBuildingPreviewTest {
 
             if (spyFirst) queueSpy(game, "spyCenter");
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedCarrier("rocket1"));
+            assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
             assertTrue(game.acceptSelectedAction());
             if (!spyFirst) queueSpy(game, "spyCenter");
             game.confirmTurn();
@@ -97,7 +97,7 @@ public final class SourceSpyBuildingPreviewTest {
 
     private static void queueSpy(GameState game, String frame) {
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 4, "spy1"));
+        assertTrue(game.configureAttack(1, 4, WeaponId.SPY1));
         assertTrue(game.selectSpyBuilding(frame));
         assertTrue(game.acceptSelectedAction());
     }
@@ -112,7 +112,7 @@ public final class SourceSpyBuildingPreviewTest {
                 assertTrue(game.selectResearchTechnology("rocket3"));
                 break;
             case DEFENSE:
-                assertTrue(game.configureDefense("antiRocket"));
+                assertTrue(game.configureDefense(WeaponId.ANTI_ROCKET));
                 break;
             case DIPLOMACY:
                 assertTrue(game.selectDiplomacyTarget(1));

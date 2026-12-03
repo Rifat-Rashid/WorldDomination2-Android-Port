@@ -73,11 +73,11 @@ public final class BattlePresentationCitySnapshotTest {
         assertTrue(game.configureProduction("soldier", 100));
         assertTrue(game.acceptSelectedAction());
         game.confirmTurn();
-        assertTrue(game.getHuman().getWeapons().get("soldier3").active);
-        assertTrue(game.getHuman().getWeapons().get("soldier3").inStock > 0);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.SOLDIER3).active);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.SOLDIER3).inStock > 0);
 
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 2, "soldier3"));
+        assertTrue(game.configureAttack(1, 2, WeaponId.SOLDIER3));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         return game;

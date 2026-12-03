@@ -2,11 +2,10 @@ package com.example.worlddomination.game.ai;
 
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 import java.lang.reflect.Method;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import static org.junit.Assert.*;
 
@@ -27,13 +26,13 @@ public final class SourceEmptyCarrierRandomTest {
     }
     @Test public void retainedDuplicateWithCarrierConsumesNormalTypeDraw() throws Exception {
         Scenario s = new Scenario();
-        s.actor.getWeapons().get("rocket1").active = true;
-        s.actor.getWeapons().get("rocket1").inStock = 1;
+        s.actor.getWeapons().get(WeaponId.ROCKET1).active = true;
+        s.actor.getWeapons().get(WeaponId.ROCKET1).inStock = 1;
         ReferenceRandom random = new ReferenceRandom(4);
         List<OpponentAI.Decision> actions = s.plan(random);
         assertEquals(1, actions.size());
         assertEquals(GameState.Action.PREPARED_ATTACK, actions.get(0).action);
-        assertEquals("rocket1", actions.get(0).weaponName);
+        assertEquals(WeaponId.ROCKET1, actions.get(0).weaponName);
         assertEquals(0.06651509567958991, random.nextDouble(), 0d);
     }
     private static final class Scenario {
@@ -48,10 +47,10 @@ public final class SourceEmptyCarrierRandomTest {
         }
         @SuppressWarnings("unchecked") List<OpponentAI.Decision> plan(Random random) throws Exception {
             Method m = OpponentAI.class.getDeclaredMethod("planSourceAttack", GameState.class,
-                    GameState.PlayerState.class, Random.class, boolean.class, Map.class);
+                    GameState.PlayerState.class, Random.class, boolean.class, OpponentAI.PlannedWeaponUse.class);
             m.setAccessible(true);
             return (List<OpponentAI.Decision>) m.invoke(null, game, actor, random, true,
-                    Collections.<String, Integer>emptyMap());
+                    new OpponentAI.PlannedWeaponUse());
         }
     }
 }

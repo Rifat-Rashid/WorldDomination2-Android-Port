@@ -58,7 +58,7 @@ public final class SourceContaminationReportTest {
         }
         Set<String> actualStock = new HashSet<>();
         game.getHuman().getWeapons().forEach((name, weapon) -> {
-            if (weapon.bioloaded) actualStock.add(name);
+            if (weapon.bioloaded) actualStock.add(name.sourceId());
         });
         assertEquals(expectedStock, actualStock);
 

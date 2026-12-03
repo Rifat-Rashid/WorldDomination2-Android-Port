@@ -16,6 +16,7 @@ import com.example.worlddomination.game.persistence.PersonalBestStore;
 import com.example.worlddomination.game.persistence.ScorePreferenceBackend;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.MatchOutcomeSequence;
 import com.example.worlddomination.testing.GameActivityScenario;
 import java.io.ByteArrayOutputStream;
@@ -172,7 +173,7 @@ public final class SourceHiddenOutcomeInstrumentedTest {
                     case "ATTACK":
                         state.selectAction(GameState.Action.ATTACK);
                         assertTrue(state.configureAttack(Integer.parseInt(request[2]),
-                                Integer.parseInt(request[3]), request[1]));
+                                Integer.parseInt(request[3]), WeaponId.fromSourceId(request[1])));
                         break;
                     case "RESOURCES": state.selectAction(GameState.Action.RESOURCES); break;
                     default: throw new AssertionError("Unexpected legal control " + request[0]);

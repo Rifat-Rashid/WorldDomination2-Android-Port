@@ -13,16 +13,16 @@ public final class PreparedCarrierLaunchSlotTest {
     @Test
     public void readyShipKeepsItsPreparationSlotAfterSaveAndLoad() throws IOException {
         GameState game = new GameState(0, 151L, false);
-        stock(game, "ship");
-        stock(game, "warhead1");
+        stock(game, WeaponId.SHIP);
+        stock(game, WeaponId.WARHEAD1);
         production(game);
-        prepare(game, "ship");
+        prepare(game, WeaponId.SHIP);
         game.confirmTurn();
         assertEquals(2, slot(game, "ship"));
 
         GameState restored = GameSaveCodec.decode(GameSaveCodec.encode(game));
         restored.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(restored.configurePreparedShipStrike(1, 0, "warhead1"));
+        assertTrue(restored.configurePreparedShipStrike(1, 0, WeaponId.WARHEAD1));
         assertTrue(restored.acceptSelectedAction());
         resources(restored);
         restored.confirmTurn();
@@ -37,15 +37,15 @@ public final class PreparedCarrierLaunchSlotTest {
     @Test
     public void spaceCarrierKeepsItsPreparedSlotWithADifferentCompanionOnLaunch() {
         GameState game = new GameState(0, 0L, false);
-        stock(game, "space");
-        stock(game, "specialLoad");
+        stock(game, WeaponId.SPACE);
+        stock(game, WeaponId.SPECIAL_LOAD);
         production(game);
-        prepare(game, "space");
+        prepare(game, WeaponId.SPACE);
         game.confirmTurn();
         assertEquals(2, slot(game, "space"));
 
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 0, "specialLoad"));
+        assertTrue(game.configurePreparedLaunch(1, 0, WeaponId.SPECIAL_LOAD));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
@@ -56,7 +56,7 @@ public final class PreparedCarrierLaunchSlotTest {
         assertEquals(2, game.getLastTurnCombatEvents().get(0).actionBuildingSlot);
     }
 
-    private static void prepare(GameState game, String carrier) {
+    private static void prepare(GameState game, WeaponId carrier) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedCarrier(carrier));
         assertTrue(game.acceptSelectedAction());
@@ -73,7 +73,7 @@ public final class PreparedCarrierLaunchSlotTest {
         assertTrue(game.acceptSelectedAction());
     }
 
-    private static void stock(GameState game, String name) {
+    private static void stock(GameState game, WeaponId name) {
         GameState.WeaponState weapon = game.getHuman().getWeapons().get(name);
         weapon.active = true;
         weapon.inStock = 1;

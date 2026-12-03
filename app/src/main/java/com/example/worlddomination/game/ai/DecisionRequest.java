@@ -6,6 +6,7 @@ import com.example.worlddomination.game.simulation.GameState.PlayerState;
 import com.example.worlddomination.game.simulation.GameState.WeaponState;
 import com.example.worlddomination.game.simulation.TurnPlan;
 import com.example.worlddomination.game.simulation.TurnPlanner;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,8 +76,8 @@ public final class DecisionRequest {
         Map<String, Object> stock = new LinkedHashMap<>();
         List<String> unavailable = new ArrayList<>();
         for (WeaponState weapon : actor.getWeapons().values()) {
-            if (weapon.active || weapon.inStock != 0) stock.put(weapon.definition.name, weapon.inStock);
-            if (weapon.bioloaded) unavailable.add(weapon.definition.name);
+            if (weapon.active || weapon.inStock != 0) stock.put(weapon.definition.id.sourceId(), weapon.inStock);
+            if (weapon.bioloaded) unavailable.add(weapon.definition.id.sourceId());
         }
         List<Object> opponents = new ArrayList<>();
         for (PlayerState rival : game.getPlayers()) {
@@ -86,7 +87,7 @@ public final class DecisionRequest {
             if (rival.alive) {
                 observation.putAll(fields("regard", actor.getRegardToward(rival.id),
                         "ceasefire", actor.getCeasefireTurnsWith(rival.id),
-                        "prepared", rival.getPreparedCarrierName()));
+                        "prepared", sourceWeapon(rival.getPreparedCarrierName())));
                 if (version >= 2 && actor.hasCeasefireWith(rival.id)
                         && actor.getCeasefireTurnsWith(rival.id) == 0) {
                     observation.put("ceasefire_active_at_zero", true);
@@ -102,7 +103,7 @@ public final class DecisionRequest {
                 "cities", cities(actor), "income", game.getResourceIncomeMillions(actorId),
                 "media_gain", game.getMassMediaGain(actorId), "influence", actor.religion,
                 "tech", new ArrayList<>(actor.getInventedTechnologies()), "stock", stock,
-                "spy_ready", actor.spyReadiness, "prepared", actor.getPreparedCarrierName(),
+                "spy_ready", actor.spyReadiness, "prepared", sourceWeapon(actor.getPreparedCarrierName()),
                 "bio_actions", actor.getBioloadedActions(), "bio_stock", unavailable));
         payload.put("rivals", opponents);
         payload.put("rival_private", fields("cash", null, "stock", null, "tech", null,
@@ -125,6 +126,10 @@ public final class DecisionRequest {
         return new DecisionRequest(actorId, game.getTurn(), identifiers, payload);
     }
 
+    static String sourceWeapon(WeaponId weapon) {
+        return weapon == null ? null : weapon.sourceId();
+    }
+
     private static List<Integer> cities(PlayerState actor) {
         List<Integer> populations = new ArrayList<>(5);
         for (CityState city : actor.getCities()) populations.add(city.populationMillions);
@@ -138,14 +143,14 @@ public final class DecisionRequest {
         if (!order.technologies.isEmpty()) result.put("tech", order.technologies);
         if (order.targetPlayerId >= 0) result.put("target", order.targetPlayerId);
         if (order.targetCityIndex >= 0) result.put("city", order.targetCityIndex);
-        if (order.weaponName != null) result.put("weapon", order.weaponName);
-        if (order.payloadName != null) result.put("payload", order.payloadName);
+        if (order.weaponName != null) result.put("weapon", order.weaponName.sourceId());
+        if (order.payloadName != null) result.put("payload", order.payloadName.sourceId());
         if (order.prepareCarrier) result.put("prepare", true);
         if (order.spyBuilding != null) result.put("spy_building", order.spyBuilding);
         if (!order.shipStrikes.isEmpty()) {
             List<List<Object>> strikes = new ArrayList<>();
             for (GameState.ShipStrike strike : order.shipStrikes) {
-                strikes.add(Arrays.asList(strike.targetPlayerId, strike.cityIndex, strike.payloadName));
+                strikes.add(Arrays.asList(strike.targetPlayerId, strike.cityIndex, strike.payloadName.sourceId()));
             }
             result.put("strikes", strikes);
         }

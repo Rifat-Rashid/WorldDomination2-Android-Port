@@ -29,7 +29,7 @@ public final class SourceNullWeaponAttackTest {
 
         Class<?> orderClass = Class.forName(GameState.class.getName() + "$ActionOrder");
         Constructor<?> constructor = orderClass.getDeclaredConstructor(int.class, GameState.Action.class,
-                Map.class, List.class, int.class, int.class, int.class, String.class, String.class,
+                Map.class, List.class, int.class, int.class, int.class, WeaponId.class, WeaponId.class,
                 boolean.class, String.class, int.class);
         constructor.setAccessible(true);
         Object order = constructor.newInstance(attacker.id, GameState.Action.ATTACK,
@@ -109,7 +109,7 @@ public final class SourceNullWeaponAttackTest {
         }
         Class<?> orderClass = Class.forName(GameState.class.getName() + "$ActionOrder");
         Constructor<?> ctor = orderClass.getDeclaredConstructor(int.class, GameState.Action.class,
-                Map.class, List.class, int.class, int.class, int.class, String.class, String.class,
+                Map.class, List.class, int.class, int.class, int.class, WeaponId.class, WeaponId.class,
                 boolean.class, String.class, int.class);
         ctor.setAccessible(true);
         Field field = GameState.class.getDeclaredField("queuedActions");
@@ -119,7 +119,7 @@ public final class SourceNullWeaponAttackTest {
                 Collections.emptyMap(), Collections.emptyList(), 0, 2, 0, null, null, false, null, 0));
         actions.add(ctor.newInstance(3, killedPlayer < 0 ? GameState.Action.SKIP : GameState.Action.ATTACK,
                 Collections.emptyMap(), Collections.emptyList(), 0, killedPlayer < 0 ? 0 : killedPlayer,
-                0, killedPlayer < 0 ? null : "soldier1", null, false, null, 0));
+                0, killedPlayer < 0 ? null : WeaponId.SOLDIER1, null, false, null, 0));
         game.confirmTurn();
         return game;
     }

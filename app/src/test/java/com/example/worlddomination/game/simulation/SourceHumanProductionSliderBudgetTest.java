@@ -37,7 +37,7 @@ public final class SourceHumanProductionSliderBudgetTest {
         assertEquals(32,game.getTurnMoneyMillions());
         game.selectAction(GameState.Action.RESOURCES); assertTrue(game.acceptSelectedAction());
         game.confirmTurn();
-        assertEquals(5,game.getWeaponStock("rocket1"));
+        assertEquals(5,game.getWeaponStock(WeaponId.ROCKET1));
         assertEquals(86,game.getHuman().moneyMillions);
         assertEquals(86,game.getTurnMoneyMillions());
         assertEquals(17181L,game.getHuman().score);
@@ -55,7 +55,7 @@ public final class SourceHumanProductionSliderBudgetTest {
         assertTrue(game.acceptSelectedAction());
         assertEquals(0,game.getTurnMoneyMillions()); assertEquals(65,game.getHuman().moneyMillions);
         game.selectAction(GameState.Action.RESOURCES); assertTrue(game.acceptSelectedAction()); game.confirmTurn();
-        assertEquals(5,game.getWeaponStock("rocket1")); assertEquals(5,game.getWeaponStock("soldier1"));
+        assertEquals(5,game.getWeaponStock(WeaponId.ROCKET1)); assertEquals(5,game.getWeaponStock(WeaponId.SOLDIER1));
         assertEquals(66,game.getHuman().moneyMillions); assertEquals(66,game.getTurnMoneyMillions());
         assertEquals(25254L,game.getHuman().score);
         assertEquals(0.46689223535252355d,game.createPresentationRandomCopy().nextDouble(),0d);
@@ -148,7 +148,7 @@ public final class SourceHumanProductionSliderBudgetTest {
             game.confirmTurn();
             assertEquals(funds+41,game.getHuman().moneyMillions);
             assertEquals(funds+41,game.getTurnMoneyMillions());
-            assertEquals(1,game.getWeaponStock("rocket1"));assertEquals(9102L,game.getHuman().score);
+            assertEquals(1,game.getWeaponStock(WeaponId.ROCKET1));assertEquals(9102L,game.getHuman().score);
             assertEquals(0.18031790152968785d,game.createPresentationRandomCopy().nextDouble(),0d);
             assertFalse(game.getMessages().contains("Money returned from production: 1.000.000"));
         }
@@ -172,7 +172,7 @@ public final class SourceHumanProductionSliderBudgetTest {
                                           int returned,double nextRandom) {
         GameState game=sourceSetup();
         game.getHuman().moneyMillions=funds; game.getHuman().turnMoneyMillions=funds;
-        assertEquals(2,game.getWeaponStock("antiAir")); assertEquals(2,game.getWeaponStock("antiRocket"));
+        assertEquals(2,game.getWeaponStock(WeaponId.ANTI_AIR)); assertEquals(2,game.getWeaponStock(WeaponId.ANTI_ROCKET));
         assertEquals(.8050278270130223d,game.createPresentationRandomCopy().nextDouble(),0d);
         game.selectAction(GameState.Action.PRODUCTION);
         assertTrue(game.configureProductionSlider("defense",percentage));
@@ -185,7 +185,7 @@ public final class SourceHumanProductionSliderBudgetTest {
         game.selectAction(GameState.Action.RESOURCES);assertTrue(game.acceptSelectedAction());
         game.confirmTurn();
         assertEquals(finalMoney,game.getHuman().moneyMillions);assertEquals(finalMoney,game.getTurnMoneyMillions());
-        assertEquals(2,game.getWeaponStock("antiAir"));assertEquals(rocketStock,game.getWeaponStock("antiRocket"));
+        assertEquals(2,game.getWeaponStock(WeaponId.ANTI_AIR));assertEquals(rocketStock,game.getWeaponStock(WeaponId.ANTI_ROCKET));
         assertEquals(score,game.getHuman().score);
         assertEquals(nextRandom,game.createPresentationRandomCopy().nextDouble(),0d);
         String message="Money returned from production: "+returned+".000.000";

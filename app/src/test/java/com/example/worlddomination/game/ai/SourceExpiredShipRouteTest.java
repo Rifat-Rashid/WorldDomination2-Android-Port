@@ -2,6 +2,7 @@ package com.example.worlddomination.game.ai;
 
 import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 
 import java.lang.reflect.Constructor;
@@ -14,7 +15,7 @@ import static org.junit.Assert.*;
 
 public final class SourceExpiredShipRouteTest {
     @Test public void expiredShipStillDrawsBothAttackRoutesAfterReload() throws Exception {
-        GameState game = afterUnusedPreparation("ship");
+        GameState game = afterUnusedPreparation(WeaponId.SHIP);
         assertTrue(game.getPlayerState(1).hasExpiredShipPreparation());
         GameState restored = GameSaveCodec.decode(GameSaveCodec.encode(game));
         assertNull(restored.getPreparedCarrierName(1));
@@ -34,18 +35,18 @@ public final class SourceExpiredShipRouteTest {
     }
 
     @Test public void unusedRocketDoesNotForceAnExtraRouteDraw() throws Exception {
-        GameState game = afterUnusedPreparation("rocket1");
+        GameState game = afterUnusedPreparation(WeaponId.ROCKET1);
         assertNull(game.getPreparedCarrierName(1));
         assertFalse(game.getPlayerState(1).hasExpiredShipPreparation());
         TraceRandom random = new TraceRandom(.655352803316205, .9072831123468128);
         List<OpponentAI.Decision> orders = plan(game, random);
         assertEquals(List.of(GameState.Action.RESOURCES, GameState.Action.PREPARED_ATTACK),
                 actions(orders));
-        assertEquals("rocket1", orders.get(1).weaponName);
+        assertEquals(WeaponId.ROCKET1, orders.get(1).weaponName);
         assertEquals(2, random.draws);
     }
 
-    private static GameState afterUnusedPreparation(String carrier) throws Exception {
+    private static GameState afterUnusedPreparation(WeaponId carrier) throws Exception {
         Constructor<GameState> constructor = GameState.class.getDeclaredConstructor(
                 int.class, long.class, boolean.class);
         constructor.setAccessible(true);
@@ -66,10 +67,10 @@ public final class SourceExpiredShipRouteTest {
         for (GameState.WeaponState weapon : nation.getWeapons().values()) {
             weapon.inStock = 0;
         }
-        nation.getWeapons().get("rocket1").active = true;
-        nation.getWeapons().get("rocket1").inStock = 1;
-        nation.getWeapons().get("warhead1").active = true;
-        nation.getWeapons().get("warhead1").inStock = 1;
+        nation.getWeapons().get(WeaponId.ROCKET1).active = true;
+        nation.getWeapons().get(WeaponId.ROCKET1).inStock = 1;
+        nation.getWeapons().get(WeaponId.WARHEAD1).active = true;
+        nation.getWeapons().get(WeaponId.WARHEAD1).inStock = 1;
         return game;
     }
 

@@ -47,9 +47,9 @@ public final class PreparedRocketLocationTest {
 
     @Test public void syntheticInvalidPreparationDoesNotRetainSlot() {
         GameState game = new GameState(1, 0L, false);
-        GameState.WeaponState rocket = game.getHuman().getWeapons().get("rocket1");
-        GameState.WeaponState payload = game.getHuman().getWeapons().get("bioload1");
-        GameState.WeaponState soldier = game.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState rocket = game.getHuman().getWeapons().get(WeaponId.ROCKET1);
+        GameState.WeaponState payload = game.getHuman().getWeapons().get(WeaponId.BIOLOAD1);
+        GameState.WeaponState soldier = game.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         rocket.active = true; rocket.inStock = 1;
         payload.active = true; payload.inStock = 1;
         soldier.active = true; soldier.inStock = 1;
@@ -80,9 +80,9 @@ public final class PreparedRocketLocationTest {
         assertTrue(game.acceptSelectedAction());
         resources(game); game.confirmTurn();
         turnProduction(game, "bioload");
-        assertTrue(game.getHuman().getWeapons().get("rocket1").inStock > 0);
-        assertTrue(game.getHuman().getWeapons().get("bioload1").inStock > 0);
-        assertTrue(game.getHuman().getWeapons().get("soldier1").inStock > 0);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.ROCKET1).inStock > 0);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.BIOLOAD1).inStock > 0);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock > 0);
         return game;
     }
     private static void reject(GameState game) {
@@ -102,17 +102,17 @@ public final class PreparedRocketLocationTest {
     }
     private static void prepare(GameState game) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("rocket1"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
         assertTrue(game.acceptSelectedAction());
     }
     private static void launch(GameState game) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 2, "bioload1"));
+        assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD1));
         assertTrue(game.acceptSelectedAction());
     }
     private static void attack(GameState game) {
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 2, "soldier1"));
+        assertTrue(game.configureAttack(1, 2, WeaponId.SOLDIER1));
         assertTrue(game.acceptSelectedAction());
     }
     private static int building(GameState game, String frame) {
@@ -122,7 +122,7 @@ public final class PreparedRocketLocationTest {
     }
     private static GameState.CombatEvent rocketEvent(GameState game) {
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents())
-            if (event.attackerPlayerId == 0 && "rocket1".equals(event.weaponName)) return event;
+            if (event.attackerPlayerId == 0 && (WeaponId.ROCKET1 == event.weaponName)) return event;
         throw new AssertionError("Missing human rocket event");
     }
 }
