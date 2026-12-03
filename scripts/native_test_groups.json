@@ -481,6 +481,18 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "readyPlaneQueuesBiologicalPayloadForTheTouchedCity"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "selectedAntiRocketPaintsTheTwoSourceDefenseIcons"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "propagandaConfirmationWrapsAndPlacesTheOriginalStrengthField"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "stockShortcutsRetargetQueuedSoldierAndLastPayload"
     ],
     [
@@ -874,6 +886,10 @@
     [
       "com.example.worlddomination.game.rendering.MassMediaValueLayoutInstrumentedTest",
       "valueKeepsSourceSizeAndCaptionGapAtBothWidths"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.MassMediaValueLayoutInstrumentedTest",
+      "remainingBuildingStylesMatchTheirSourceDialogsAtBothWidths"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceEndgameInstrumentedTest",

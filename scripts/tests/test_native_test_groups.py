@@ -289,7 +289,9 @@ class NativeGroupTests(unittest.TestCase):
     def test_mass_media_fields_require_source_oracle_and_wrong_religion_controls(self):
         self.fixture()
         self.assertEqual({f"source-mass-media-{variant}-{width}.png"
-                          for variant in ("value", "value-old-control", "mus", "mus-oracle", "wrong-religion")
+                          for variant in ("value", "value-old-control", "wrong-religion",
+                                          "bhu", "bhu-oracle", "com", "com-oracle",
+                                          "jew", "jew-oracle", "mus", "mus-oracle")
                           for width in (800, 1194)}, groups.MASS_MEDIA_FIELDS_EVIDENCE)
         folder = self.root / "android-native-b-results/reports/androidTests/beta-ui-evidence"
         for filename in sorted(groups.MASS_MEDIA_FIELDS_EVIDENCE):
@@ -400,7 +402,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(132, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(307, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(325, sum(row["requiredPngs"] for row in result.values()))
 
     def test_parked_submarine_requires_the_hidden_hull_control(self):
         self.fixture()
@@ -535,7 +537,10 @@ class NativeGroupTests(unittest.TestCase):
         for name in ("source-diplomacy-zero-budget.png", "source-spy-warning-text.png",
                      "nav-defense-entry.png", "nav-mass_media-map.png",
                      "source-direct-attack-targeting.png", "source-spy-targeting.png",
-                     "source-prepared-attack-targeting.png", "source-ship-targeting-with-orders.png"):
+                     "source-prepared-attack-targeting.png", "source-ship-targeting-with-orders.png",
+                     "source-prepared-bioload-confirmation.png", "source-defense-antiRocket.png",
+                     "source-defense-antiRocket-wrong-equipment.png", "source-propaganda-strength-0.png",
+                     "source-propaganda-strength-65.png", "source-propaganda-strength-100.png"):
             image = folder / name
             image.unlink()
             with self.subTest(image=name), self.assertRaisesRegex(
@@ -678,7 +683,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(307, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(325, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

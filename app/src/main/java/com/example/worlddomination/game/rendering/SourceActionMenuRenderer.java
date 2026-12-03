@@ -39,6 +39,14 @@ public final class SourceActionMenuRenderer implements Disposable {
     // unmodified field metadata still reports size 22.
     private static final float MASS_MEDIA_VALUE_FONT_SIZE = 16f;
     private static final float MASS_MEDIA_VALUE_OFFSET_Y = 7f;
+    private static final Color PROPAGANDA_STRENGTH_INK = new Color(1f, 120f / 255f, 0f, 1f);
+    // EditText 3887 uses ceil(104.2) minus two 2-point insets for word wrapping.
+    private static final float PROPAGANDA_STRENGTH_WIDTH = 101f;
+    // The card artwork uses centerScreen-local coordinates. Its text start is
+    // bounds (35, 120) plus insets (2, 4), with the bitmap cap anchor one point higher.
+    private static final float PROPAGANDA_STRENGTH_X = 37f;
+    private static final float PROPAGANDA_STRENGTH_CAP_TOP = 123f;
+    private static final float PROPAGANDA_STRENGTH_ATLAS_LINE_HEIGHT = (9f + 2f) * 4f;
     private final JsonValue menus = new JsonReader().parse(Gdx.files.internal(DIRECTORY + "menus.json"));
     private final LinkedHashMap<String, Texture> cache = new LinkedHashMap<>(4, .75f, true);
     private final Texture accept = texture("btnAccept"), cancel = texture("btnCancel");
@@ -319,10 +327,11 @@ public final class SourceActionMenuRenderer implements Disposable {
             propagandaFont.getData().setScale(.25f);
             if (propagandaOpinion != opinion) {
                 propagandaOpinion = opinion;
+                propagandaFont.getData().setLineHeight(PROPAGANDA_STRENGTH_ATLAS_LINE_HEIGHT);
                 propagandaLayout.setText(propagandaFont, "Propaganda strength: " + opinion + " %",
-                        new Color(1, .47f, 0, 1), 98.2f, Align.right, true);
+                        PROPAGANDA_STRENGTH_INK, PROPAGANDA_STRENGTH_WIDTH, Align.right, true);
             }
-            propagandaFont.draw(batch, propagandaLayout, 37, -125.75f);
+            propagandaFont.draw(batch, propagandaLayout, PROPAGANDA_STRENGTH_X, -PROPAGANDA_STRENGTH_CAP_TOP);
         }
         batch.setTransformMatrix(savedTransform);
         boolean pending = proposal != null && !state.hasPendingError();

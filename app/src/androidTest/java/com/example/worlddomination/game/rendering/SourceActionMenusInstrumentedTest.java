@@ -14,6 +14,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.StreamUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
@@ -48,6 +49,31 @@ import static org.junit.Assert.*;
 /** Runs original menu controls through the real phone viewport and touch dispatcher. */
 @RunWith(AndroidJUnit4.class)
 public final class SourceActionMenusInstrumentedTest {
+    @Test
+    public void propagandaConfirmationWrapsAndPlacesTheOriginalStrengthField() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = fresh(app);
+            begin(app, GameState.Action.PROPAGANDA);
+            cityTap(app, 1, 2);
+            assertEquals("propaganda2", menu(app).getKey());
+            assertEquals(65, state.getHuman().religion);
+
+            // Original phone pixels measured from the left and top of the selected
+            // card's lower orange border, then converted to source units.
+            capture(app, "source-propaganda-strength-65.png");
+            assertPropagandaStrengthInk(app, 65, new float[]{7.02f, 103.53f, -28.12f, -19.77f},
+                    new float[]{97.83f, 103.53f, -17.13f, -10.54f}, 7.02f, 102.48f, 25.48f);
+            state.getHuman().religion = 0;
+            capture(app, "source-propaganda-strength-0.png");
+            assertPropagandaStrengthInk(app, 0, new float[]{11.84f, 103.53f, -28.12f, -19.77f},
+                    new float[]{97.83f, 103.53f, -17.13f, -10.54f}, 11.23f, 102.48f, 17.66f);
+            state.getHuman().religion = 100;
+            capture(app, "source-propaganda-strength-100.png");
+            assertPropagandaStrengthInk(app, 100, new float[]{19.3f, 103.97f, -28.12f, -19.77f},
+                    new float[]{80.28f, 103.53f, -17.13f, -10.54f}, 19.65f, 96.87f, 40.58f);
+        });
+    }
+
     @Test @SuppressWarnings("unchecked")
     public void disabledResourcesTapKeepsProductionOpenAndAcceptable() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
@@ -470,6 +496,137 @@ public final class SourceActionMenusInstrumentedTest {
         assertEquals(frame.name, frame.getInt("inStock"), state.getWeaponStock(0, equipment));
         assertEquals(frame.name, frame.getInt("displayStock"), menu(app).availableStock(state, equipment));
         assertEquals(frame.name, frame.getDouble("rng"), state.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
+    @Test public void readyPlaneQueuesBiologicalPayloadForTheTouchedCity() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = activateMenuVariantGame(app);
+            stock(state, "plane1", 1);
+            stock(state, "bioload1", 1);
+            begin(app, GameState.Action.PREPARED_ATTACK);
+            equipment(app, "plane1");
+            sourceControlTap(app, "preAttack-plane1", "btnAccept");
+            assertTrue(state.isQueuedCarrierPreparation(0));
+            begin(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(1));
+            state.confirmTurn();
+            assertEquals("plane1", state.getPreparedCarrierName(0));
+            assertNull(state.getPendingHumanDiplomacyProposal());
+
+            begin(app, GameState.Action.PREPARED_ATTACK);
+            equipment(app, "bioload1");
+            assertAutomaticCityTargeting(app, "preAttack4");
+            assertEquals("bioload1", menu(app).getSelectedEquipment());
+            assertEquals(0, state.getQueuedActionCount());
+            assertEquals(1, state.getAvailableWeaponStock(0, "bioload1"));
+
+            cityTap(app, 1, 1);
+            assertEquals("preAttack3-bioload", menu(app).getKey());
+            assertEquals("bioload1", state.getSelectedPreparedPayload());
+            assertEquals(1, state.getSelectedTargetPlayer());
+            assertEquals(1, state.getSelectedTargetCity());
+            assertEquals(0, state.getQueuedActionCount());
+            capture(app, "source-prepared-bioload-confirmation.png");
+            assertEquals("10 megaton", renderedActionText(app, "text1"));
+            sourceControlTap(app, "preAttack3-bioload", "btnAccept");
+            assertEquals(1, state.getQueuedActionCount());
+            assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(0));
+            assertEquals(1, state.getQueuedTargetPlayer(0));
+            assertEquals(1, state.getQueuedTargetCity(0));
+            assertEquals("plane1", state.getQueuedWeaponName(0));
+            assertFalse(state.isQueuedCarrierPreparation(0));
+            assertEquals(0, state.getAvailableWeaponStock(0, "bioload1"));
+            assertEquals(1, state.getWeaponStock(0, "bioload1"));
+        });
+    }
+
+    @Test public void selectedAntiRocketPaintsTheTwoSourceDefenseIcons() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = activateMenuVariantGame(app);
+            stock(state, "antiRocket", 1);
+            stock(state, "antiAir", 1);
+            begin(app, GameState.Action.DEFENSE);
+            equipment(app, "antiRocket");
+            assertEquals("antiRocket", state.getSelectedDefenseWeapon());
+            assertEquals("defense-antiRocket", menu(app).getKey());
+            capture(app, "source-defense-antiRocket.png");
+            try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
+                    .getAssets().open("source-action-menu-variants/antiRocket.png")) {
+                byte[] encoded = StreamUtils.copyStreamToByteArray(input);
+                Pixmap oracle = new Pixmap(encoded, 0, encoded.length);
+                try {
+                    Rectangle selectedIcon = new Rectangle(26, 69, 65, 44);
+                    Rectangle noteIcon = new Rectangle(198, 142, 62, 41);
+                    double selectedCard = defenseArtworkError(app, oracle, new Rectangle(155, 34, 16, 18), 0);
+                    double noteCard = defenseArtworkError(app, oracle, new Rectangle(327, 109, 14, 16), 0);
+                    assertTrue("Selected card corner source error " + selectedCard, selectedCard < 10);
+                    assertTrue("Note card corner source error " + noteCard, noteCard < 10);
+                    double selected = defenseArtworkError(app, oracle, selectedIcon, 0);
+                    double note = defenseArtworkError(app, oracle, noteIcon, 0);
+                    assertTrue("Selected Anti Rocket icon source error " + selected, selected < 12);
+                    assertTrue("Anti Air note icon source error " + note, note < 12);
+                    assertTrue("A five-unit shift of the selected icon relative to its card fails",
+                            defenseArtworkError(app, oracle, selectedIcon, 5) > 20);
+
+                    equipment(app, "antiAir");
+                    assertEquals("defense-antiAir", menu(app).getKey());
+                    capture(app, "source-defense-antiRocket-wrong-equipment.png");
+                    assertTrue("Swapped selection fails the same source icon comparison",
+                            defenseArtworkError(app, oracle, selectedIcon, 0) > 20);
+                    assertTrue("Swapped note fails the same source icon comparison",
+                            defenseArtworkError(app, oracle, noteIcon, 0) > 20);
+                } finally {
+                    oracle.dispose();
+                }
+            }
+        });
+    }
+
+    private static GameState activateMenuVariantGame(WorldDominationGame app) throws Exception {
+        GameSetup setup = new GameSetup(0L);
+        setup.setDifficulty(1);
+        setup.setStartingBuilding(2);
+        assertTrue(setup.toggleOpponent(0));
+        GameState state = new GameState(setup);
+        Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+        activate.setAccessible(true);
+        activate.invoke(app, state);
+        return state;
+    }
+
+    private static double defenseArtworkError(WorldDominationGame app, Pixmap expected, Rectangle region,
+            float simulatedShiftX) throws Exception {
+        Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 origin = viewport.project(new Vector2(fit.x, fit.y + fit.height));
+        Vector2 end = viewport.project(new Vector2(fit.x + fit.width, fit.y));
+        float scaleX = (end.x - origin.x) / 365f;
+        float scaleY = (origin.y - end.y) / 275f;
+        // The source renderer puts the unit-scale center clip at (200.05, 136.05) on stage.
+        // The oracle starts at (205, 135). The atlas draws the clip in its local coordinates.
+        // Use one fixed registration for card corners and icons, with no pixel-dependent alignment.
+        float offsetX = 4.95f + simulatedShiftX;
+        int left = (int) Math.floor(origin.x + (region.x + offsetX) * scaleX);
+        int bottom = (int) Math.floor(origin.y - (region.y + region.height - 1.05f) * scaleY);
+        int width = (int) Math.ceil(origin.x + (region.x + region.width + offsetX) * scaleX) - left;
+        int height = (int) Math.ceil(origin.y - (region.y - 1.05f) * scaleY) - bottom;
+        byte[] actual = ScreenUtils.getFrameBufferPixels(left, bottom, width, height, false);
+        long error = 0;
+        int channels = 0;
+        for (int y = 0; y < height; y++) {
+            int sourceY = (int) ((origin.y - (bottom + y + 0.5f)) / scaleY + 1.05f);
+            for (int x = 0; x < width; x++) {
+                int sourceX = (int) ((left + x + 0.5f - origin.x) / scaleX - offsetX);
+                int rgb = expected.getPixel(sourceX, sourceY);
+                int pixel = (y * width + x) * 4;
+                error += Math.abs((actual[pixel] & 255) - (rgb >>> 24));
+                error += Math.abs((actual[pixel + 1] & 255) - (rgb >>> 16 & 255));
+                error += Math.abs((actual[pixel + 2] & 255) - (rgb >>> 8 & 255));
+                channels += 3;
+            }
+        }
+        return error / (double) channels;
     }
 
     @Test public void originalMenusSelectTargetsEquipmentAndQueueAllFiveActions() throws Exception {
@@ -1409,6 +1566,97 @@ public final class SourceActionMenusInstrumentedTest {
     private static byte[][] readBattlefieldMargins(WorldDominationGame app) throws Exception {
         render(app);
         return sampleBattlefieldMargins(app);
+    }
+
+    private static void assertPropagandaStrengthInk(WorldDominationGame app, int strength,
+                                                    float[] first, float[] second,
+                                                    float compactFirstLeft, float compactFirstRight,
+                                                    float compactNumberCoverage) throws Exception {
+        Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 topLeft = viewport.project(new Vector2(fit.x, fit.y + fit.height));
+        Vector2 bottomRight = viewport.project(new Vector2(fit.x + fit.width, fit.y));
+        float scaleX = (bottomRight.x - topLeft.x) / 365f;
+        float scaleY = (topLeft.y - bottomRight.y) / 275f;
+        int left = Math.round(topLeft.x + 24f * scaleX);
+        int right = Math.round(topLeft.x + 189f * scaleX);
+        int bottom = Math.round(topLeft.y - 164f * scaleY);
+        int top = Math.round(topLeft.y - 119f * scaleY);
+        int width = right - left;
+        boolean compact = Math.min(scaleX, scaleY) < 1f;
+        byte[] pixels = ScreenUtils.getFrameBufferPixels(left, bottom, width, top - bottom, false);
+        float[][] redCoverage = new float[2][width];
+        float[][] bounds = {
+                {189f, 24f, 164f, 119f}, {189f, 24f, 164f, 119f}, {189f, 24f, 164f, 119f}
+        };
+        for (int row = 0; row < top - bottom; row++) {
+            float y = (topLeft.y - (bottom + row + .5f)) / scaleY;
+            boolean border = y >= 147f;
+            int lineIndex = border ? 2 : y < 134.4f ? 0 : 1;
+            float[] line = bounds[lineIndex];
+            for (int column = 0; column < width; column++) {
+                float x = (left + column + .5f - topLeft.x) / scaleX;
+                if (!border && x > 143f) continue;
+                int index = (row * width + column) * 4;
+                int red = pixels[index] & 255, green = pixels[index + 1] & 255, blue = pixels[index + 2] & 255;
+                if (compact && !border) {
+                    if (red < 64 || red <= green || red <= blue) continue;
+                    redCoverage[lineIndex][column] += red / 255f;
+                } else if (red <= 150 || green <= 50 || green >= 180 || blue >= 90 || red <= green * 1.4f) {
+                    continue;
+                }
+                line[0] = Math.min(line[0], x);
+                line[1] = Math.max(line[1], x);
+                line[2] = Math.min(line[2], y);
+                line[3] = Math.max(line[3], y);
+            }
+        }
+        float[] border = bounds[2];
+        assertTrue("The selected card's lower border is visible", border[1] - border[0] > 140f);
+        if (compact) {
+            float xTolerance = 365f / 260f + 1f / scaleX;
+            float yTolerance = 275f / 196f + 1f / scaleY;
+            // The original 640x320 Details crop is 260x196. Its pixel samples and our pixel
+            // samples can each quantize the letter and the border independently.
+            float[][] compactBounds = {
+                    {compactFirstLeft, compactFirstRight, -28.06f, -19.64f},
+                    {strength == 100 ? 81.42f : 98.27f, 102.48f, -16.84f, -11.22f}
+            };
+            int numberLine = strength == 100 ? 1 : 0;
+            float numberLeft = strength == 100 ? 80f : strength == 65 ? 91f : 97f;
+            float numberRight = strength == 100 ? 96f : 104f;
+            float coverage = 0f;
+            for (int column = 0; column < width; column++) {
+                float relativeX = (left + column + .5f - topLeft.x) / scaleX - border[0];
+                if (relativeX >= numberLeft && relativeX <= numberRight) {
+                    coverage += redCoverage[numberLine][column];
+                }
+            }
+            // Preserve at least half the original numeral's visible stroke area
+            // even when the two rasters sample opposite sides of a pixel edge.
+            assertTrue(strength + "% number remains visibly painted", coverage / (scaleX * scaleY)
+                    >= compactNumberCoverage * .5f);
+            for (int i = 0; i < 2; i++) {
+                float[] reference = compactBounds[i];
+                float[] line = bounds[i];
+                assertEquals("Compact strength line left", reference[0], line[0] - border[0], xTolerance);
+                float rightEdge = line[1] - border[0];
+                // The compact reference can lose the colon's last pixel at 100%.
+                float maxRight = i == 0 ? first[1] : second[1];
+                assertTrue("Compact strength line right remains within its authored envelope",
+                        rightEdge >= reference[1] - xTolerance && rightEdge <= maxRight + xTolerance);
+                assertEquals("Compact strength line top", reference[2], line[2] - border[2], yTolerance);
+                assertEquals("Compact strength line bottom", reference[3], line[3] - border[2], yTolerance);
+            }
+            return;
+        }
+        for (int i = 0; i < 2; i++) {
+            float[] line = bounds[i];
+            float[] relative = {line[0] - border[0], line[1] - border[0],
+                    line[2] - border[2], line[3] - border[2]};
+            assertArrayEquals("Strength line relative to the card border [left, right, top, bottom]",
+                    i == 0 ? first : second, relative, 1.5f);
+        }
     }
 
     private static byte[][] sampleBattlefieldMargins(WorldDominationGame app) throws Exception {

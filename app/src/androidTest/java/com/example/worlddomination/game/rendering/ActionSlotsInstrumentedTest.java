@@ -5,8 +5,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.JsonReader;
@@ -15,6 +20,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.audio.OriginalAudio.Cue;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
@@ -24,6 +30,7 @@ import com.example.worlddomination.game.ui.ActionSlotAnimation;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
+import com.example.worlddomination.game.ui.SourceRivalRelationship;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
@@ -552,7 +559,125 @@ public final class ActionSlotsInstrumentedTest {
             assertEquals("Still-empty control is unchanged", before[emptyControl],
                     after[emptyControl], 12);
             capture(app, "source-rival-status-turn1.png");
+
+            GameSetup oneOpponent = new GameSetup(0L);
+            assertTrue(oneOpponent.toggleOpponent(4));
+            GameState oneRival = new GameState(oneOpponent);
+            activate.invoke(app, oneRival);
+            assertOneRivalMeterArtwork(app, oneRival);
         });
+    }
+
+    private static void assertOneRivalMeterArtwork(WorldDominationGame app, GameState game)
+            throws Exception {
+        capture(app, "source-rival-empty-meters.png");
+        Rectangle[] cards = (Rectangle[]) field("portraitCards").get(app);
+        int[] ids = (int[]) field("portraitPlayerIds").get(app);
+        assertArrayEquals(new int[]{1, -1, -1, -1}, ids);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Pixmap pixels = ScreenUtils.getFrameBufferPixmap(0, 0, Gdx.graphics.getBackBufferWidth(),
+                Gdx.graphics.getBackBufferHeight());
+        try {
+            // Source stage crop rows 12 through 25 after constructing the seed-0,
+            // one-rival phone HUD. The occupied band's backing is exposed, while
+            // each empty well retains its full authored white meter mask.
+            float[][] original = {
+                    {72f, 90f, 94f}, {158f, 169f, 172f}, {160f, 171f, 174f}, {137f, 149f, 153f}
+            };
+            for (int slot = 0; slot < cards.length; slot++) {
+                Rectangle meter = sourceMeterBounds(cards[slot]);
+                Vector2 lower = viewport.project(new Vector2(meter.x,
+                        meter.y + meter.height * (1f - 26f / 72f)));
+                Vector2 upper = viewport.project(new Vector2(meter.x + meter.width,
+                        meter.y + meter.height * (1f - 12f / 72f)));
+                float[] rgb = new float[3];
+                int samples = 0;
+                for (int y = (int) Math.ceil(lower.y - .5f); y < upper.y - .5f; y++) {
+                    for (int x = (int) Math.ceil(lower.x - .5f); x < upper.x - .5f; x++) {
+                        int rgba = pixels.getPixel(x, y);
+                        rgb[0] += rgba >>> 24 & 255;
+                        rgb[1] += rgba >>> 16 & 255;
+                        rgb[2] += rgba >>> 8 & 255;
+                        samples++;
+                    }
+                }
+                assertTrue("The phone meter band covers physical pixels", samples > 0);
+                for (int channel = 0; channel < rgb.length; channel++) rgb[channel] /= samples;
+                assertArrayEquals("Source meter backing and fill for slot " + (slot + 1),
+                        original[slot], rgb, 30f);
+            }
+        } finally {
+            pixels.dispose();
+        }
+        tap(app, sourceMeterBounds(cards[1]));
+        assertNull("An empty well's painted meter has no action", game.getSelectedAction());
+        SourceRivalRelationship relationship = (SourceRivalRelationship) field("rivalRelationship").get(app);
+        assertEquals("An empty meter has no relationship rollover",
+                SourceRivalRelationship.BLANK_TEXT_FRAME, relationship.getTextFrame());
+        assertRivalMeterBatching(app, game, cards);
+    }
+
+    private static void assertRivalMeterBatching(WorldDominationGame app, GameState game, Rectangle[] cards)
+            throws Exception {
+        OriginalFlashAnimationAssets assets = (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
+        TextureRegion backing = assets.getShape(OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
+        assertNotNull(backing);
+        SpriteBatch batch = (SpriteBatch) field("batch").get(app);
+        Matrix4 projection = new Matrix4(batch.getProjectionMatrix());
+        Matrix4 transform = new Matrix4(batch.getTransformMatrix());
+        float packedColor = batch.getPackedColor();
+        FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 512, 96, false);
+        try {
+            Rectangle header = (Rectangle) field("centerHeader").get(app);
+            batch.setProjectionMatrix(new Matrix4().setToOrtho2D(header.x, header.y, header.width, header.height));
+            batch.setTransformMatrix(new Matrix4());
+            batch.setColor(.6f, .7f, .8f, .9f);
+            byte[] grouped = rasterizeRivalMeters(app, buffer, batch, gameApp -> invoke(gameApp, "drawPortraitMeters"));
+            assertEquals("Grouped draw submits the backing page and the fill page once each", 2, batch.renderCalls);
+
+            SourceRivalStatusRenderer interleaved = new SourceRivalStatusRenderer();
+            TextureRegion crop = new TextureRegion();
+            GameState.PlayerState opponent = game.getPlayerState(1);
+            byte[] alternating = rasterizeRivalMeters(app, buffer, batch, gameApp -> {
+                for (int slot = 0; slot < cards.length; slot++) {
+                    Rectangle meter = sourceMeterBounds(cards[slot]);
+                    crop.setRegion(backing, 95 + 93 * slot, 45, 8, 72);
+                    float previous = batch.getPackedColor();
+                    batch.setColor(1f, 1f, 1f, 1f);
+                    batch.draw(crop, meter.x, meter.y, meter.width, meter.height);
+                    batch.setPackedColor(previous);
+                    interleaved.draw(batch, assets, cards[slot], slot + 1,
+                            slot == 0 ? opponent.getPlayerColor() : 0,
+                            slot == 0 ? opponent.getRegardTowardExact(0) : 100d, 0f);
+                }
+            });
+            assertEquals("Alternating backings and fills submits both pages per well", 8, batch.renderCalls);
+            assertArrayEquals("Grouping disjoint wells preserves their rendered pixels", alternating, grouped);
+        } finally {
+            batch.setProjectionMatrix(projection);
+            batch.setTransformMatrix(transform);
+            batch.setPackedColor(packedColor);
+            buffer.dispose();
+            ((Viewport) field("viewport").get(app)).apply();
+        }
+    }
+
+    private static byte[] rasterizeRivalMeters(WorldDominationGame app, FrameBuffer buffer, SpriteBatch batch,
+                                                SourceBattleCleanupInstrumentedTest.GameCheck draw) throws Exception {
+        float packedColor = batch.getPackedColor();
+        buffer.begin();
+        try {
+            Gdx.gl.glClearColor(.12f, .18f, .22f, 1f);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+            batch.begin();
+            draw.run(app);
+            batch.end();
+            assertEquals("Drawing the meter restores the incoming batch tint", packedColor, batch.getPackedColor(), 0f);
+            return ScreenUtils.getFrameBufferPixels(0, 0, buffer.getWidth(), buffer.getHeight(), false);
+        } finally {
+            if (batch.isDrawing()) batch.end();
+            buffer.end();
+        }
     }
 
     private static void assertRivalStatus(WorldDominationGame app, GameState state,
@@ -611,6 +736,16 @@ public final class ActionSlotsInstrumentedTest {
 
     private static Vector2 projectSourceMeter(Viewport viewport, Rectangle card, JsonValue source,
                                               JsonValue rival, float fraction) {
+        Rectangle fitted = sourceMeterBounds(card);
+        float xInCrop = rival.getFloat("meterLeft")
+                + rival.getFloat("meterXScale") * source.getFloat("maskWidth") / 2f;
+        float yInCrop = rival.getFloat("meterBase") - 16f
+                - fraction * source.getFloat("maskHeight");
+        return viewport.project(new Vector2(fitted.x + fitted.width * xInCrop / 8f,
+                fitted.y + fitted.height * (1f - yInCrop / 72f)));
+    }
+
+    private static Rectangle sourceMeterBounds(Rectangle card) {
         // LandscapeUI.patch source (278 + 93 * slot, 16, 8, 72) fits the
         // stage into the authored meter well without stretching its height.
         int wellHeight = Math.max(1, Math.round(card.height) - 15);
@@ -619,12 +754,7 @@ public final class ActionSlotsInstrumentedTest {
         int fittedHeight = Math.max(1, (int) Math.rint(72f * scale));
         float left = card.x + card.width - 6f - fittedWidth / 2;
         float top = card.y + card.height - 8f - wellHeight / 2 + fittedHeight / 2;
-        float xInCrop = rival.getFloat("meterLeft")
-                + rival.getFloat("meterXScale") * source.getFloat("maskWidth") / 2f;
-        float yInCrop = rival.getFloat("meterBase") - 16f
-                - fraction * source.getFloat("maskHeight");
-        return viewport.project(new Vector2(left + fittedWidth * xInCrop / 8f,
-                top - fittedHeight * yInCrop / 72f));
+        return new Rectangle(left, top - fittedHeight, fittedWidth, fittedHeight);
     }
 
     private static int rgbSum(int rgba) {

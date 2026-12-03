@@ -7,7 +7,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.ui.RivalPortraitLayout;
 
-/** Paints the Flash country strip and masked regard fill using the phone HUD crop. */
+/** Paints the Flash country strip, meter backing and masked regard using the phone HUD crop. */
 public final class SourceRivalStatusRenderer {
     private static final int[] STRIP_CROP_X = {2, 3, 2, 1};
     private static final float[] REGARD_CROP_X = {2.65f, 3f, 2.75f, 3f};
@@ -22,8 +22,24 @@ public final class SourceRivalStatusRenderer {
     private static final float[] PULSE_CROP_TOP = {0.9f, 1.1f, 0.65f, 0.45f};
     private static final float PULSE_EDGE_INSET = .25f;
     private final TextureRegion stripCrop = new TextureRegion();
+    private final TextureRegion meterCrop = new TextureRegion();
     private final TextureRegion pulseCrop = new TextureRegion();
     private final Rectangle meter = new Rectangle();
+
+    public void drawBackings(SpriteBatch batch, OriginalFlashAnimationAssets assets, Rectangle[] cards) {
+        TextureRegion backing = assets.getShape(OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
+        if (backing == null) return;
+        float packedColor = batch.getPackedColor();
+        batch.setColor(Color.WHITE);
+        // These four non-overlapping crops share an atlas page.
+        for (int slot = 0; slot < cards.length; slot++) {
+            RivalPortraitLayout.regardMeterBounds(cards[slot], meter);
+            // Phone stage crop (278 + 93 * slot, 16) within the HUD bitmap at (183, -29).
+            meterCrop.setRegion(backing, 95 + 93 * slot, 45, 8, 72);
+            batch.draw(meterCrop, meter.x, meter.y, meter.width, meter.height);
+        }
+        batch.setPackedColor(packedColor);
+    }
 
     public void draw(SpriteBatch batch, OriginalFlashAnimationAssets assets, Rectangle card,
                      int playerId, int countryColor, double regard, float pulseOpacity) {

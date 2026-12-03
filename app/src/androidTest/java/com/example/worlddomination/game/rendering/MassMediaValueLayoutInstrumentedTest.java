@@ -16,6 +16,7 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.StreamUtils;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalUiAssets;
 import com.example.worlddomination.game.simulation.GameState;
@@ -103,25 +104,43 @@ public final class MassMediaValueLayoutInstrumentedTest {
                 sourceArt.dispose();
                 batch.dispose();
             }
-            assertMuslimSourceDialog(renderer, ui, controls);
+            assertSourceDialog(renderer, ui, controls, 5, "mus", "source-mass-media/mus-modal.png");
         });
     }
 
-    private static void assertMuslimSourceDialog(SourceActionMenuRenderer renderer,
-                                                 OriginalUiAssets ui, TurnControlRenderer controls)
+    @Test public void remainingBuildingStylesMatchTheirSourceDialogsAtBothWidths() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            SourceActionMenuRenderer renderer = (SourceActionMenuRenderer)
+                    SourceBattleCleanupInstrumentedTest.field(WorldDominationGame.class,
+                            "sourceActionMenuRenderer").get(app);
+            OriginalUiAssets ui = (OriginalUiAssets)
+                    SourceBattleCleanupInstrumentedTest.field(WorldDominationGame.class,
+                            "uiAssets").get(app);
+            TurnControlRenderer controls = (TurnControlRenderer)
+                    SourceBattleCleanupInstrumentedTest.field(WorldDominationGame.class,
+                            "turnControlRenderer").get(app);
+            assertSourceDialog(renderer, ui, controls, 1, "bhu", "source-action-menu-variants/bhu.png");
+            assertSourceDialog(renderer, ui, controls, 3, "com", "source-action-menu-variants/com.png");
+            assertSourceDialog(renderer, ui, controls, 4, "jew", "source-action-menu-variants/jew.png");
+        });
+    }
+
+    private static void assertSourceDialog(SourceActionMenuRenderer renderer, OriginalUiAssets ui,
+            TurnControlRenderer controls, int startingBuilding, String style, String sourceAsset)
             throws Exception {
         GameSetup setup = new GameSetup(0L);
-        setup.setStartingBuilding(5);
-        setup.toggleOpponent(0);
+        setup.setDifficulty(1);
+        setup.setStartingBuilding(startingBuilding);
+        assertTrue(setup.toggleOpponent(0));
         GameState game = new GameState(setup);
         game.selectAction(GameState.Action.MASS_MEDIA);
         SourceActionMenuState state = new SourceActionMenuState();
         state.begin(game);
-        assertEquals("religion-mus", state.getKey());
+        assertEquals("religion-" + style, state.getKey());
         assertEquals(450, game.getHuman().populationMillions);
         assertEquals(20, game.getMassMediaPreviewGain());
         SpriteBatch batch = new SpriteBatch();
-        Texture oracle = sourceModal();
+        Texture oracle = sourceModal(sourceAsset);
         GameState wrong = new GameState(1, 0L);
         wrong.selectAction(GameState.Action.MASS_MEDIA);
         SourceActionMenuState wrongState = new SourceActionMenuState();
@@ -146,20 +165,25 @@ public final class MassMediaValueLayoutInstrumentedTest {
                     assertWhiteFieldBounds(actual, width, height, fit,
                             310, 79, 342, 94, 322, 83, 341, 90);
                     Ink value = valueInk(actual, width, height, fit, 149.75f);
-                    assertTrue("Muslim caption and value remain separated", value.top >= 150.75f);
+                    assertTrue(style + " caption and value remain separated", value.top >= 150.75f);
                     assertTrue("Source value size", value.width >= 41f && value.width <= 54f);
                     assertTrue("Source value right alignment", value.right >= 336f && value.right <= 343f);
                     byte[] expected = renderOracle(buffer, batch, oracle, fit);
                     byte[] otherReligion = renderCurrent(buffer, batch, renderer, container,
                             wrong, wrongState, ui, controls);
-                    save(actual, width, height, "source-mass-media-mus-" + width + ".png");
-                    save(expected, width, height, "source-mass-media-mus-oracle-" + width + ".png");
-                    save(otherReligion, width, height, "source-mass-media-wrong-religion-" + width + ".png");
+                    save(actual, width, height, "source-mass-media-" + style + "-" + width + ".png");
+                    save(expected, width, height, "source-mass-media-" + style + "-oracle-" + width + ".png");
+                    if ("mus".equals(style)) {
+                        save(otherReligion, width, height,
+                                "source-mass-media-wrong-religion-" + width + ".png");
+                    }
                     double actualError = artworkError(actual, expected, width, height, fit);
                     double wrongError = artworkError(otherReligion, expected, width, height, fit);
-                    assertTrue("Independent source Muslim artwork error: " + actualError, actualError < 12);
-                    assertTrue("Wrong religion must fail the same oracle: " + wrongError, wrongError > 12);
-                    assertTrue("Source oracle discriminates religion artwork", wrongError > actualError * 3);
+                    String location = style + " at " + width;
+                    assertTrue(location + " source artwork error " + actualError, actualError < 12);
+                    assertTrue(location + " wrong religion artwork error " + wrongError, wrongError > 12);
+                    assertTrue(location + " separates source from wrong style " + actualError + " / "
+                            + wrongError, wrongError > actualError * 3);
                 } finally { buffer.dispose(); }
             }
         } finally { oracle.dispose(); batch.dispose(); }
@@ -180,10 +204,10 @@ public final class MassMediaValueLayoutInstrumentedTest {
         throw new AssertionError("Missing rendered source field " + name);
     }
 
-    private static Texture sourceModal() throws Exception {
+    private static Texture sourceModal(String asset) throws Exception {
         try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext().getAssets()
-                .open("source-mass-media/mus-modal.png")) {
-            byte[] bytes = input.readAllBytes();
+                .open(asset)) {
+            byte[] bytes = StreamUtils.copyStreamToByteArray(input);
             Pixmap pixmap = new Pixmap(bytes, 0, bytes.length);
             try {
                 Texture texture = new Texture(pixmap);

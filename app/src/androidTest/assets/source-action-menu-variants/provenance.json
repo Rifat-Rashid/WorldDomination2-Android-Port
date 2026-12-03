@@ -1,0 +1,82 @@
+{
+  "sourceFilesSha256": {
+    "assets/runtime/scene.json.gz": "7213f06fac4e887050ad89e0d3c9a67f47789096d559af8e08333991f7616629",
+    "wd2/setup_menu.py": "5633326451e768a84a14bde04e452043ba7fac2617a4c71b7b36dcd0495f0c4a",
+    "wd2/generated/Sub_Presenter_interface.py": "bdb6675220507323b784b4867af0d3f80b4366935f353903b12c2d052d714bd7",
+    "wd2/action_entry.py": "a662f645d9047d7109bc0db95c7137b08e24e1248e644ec64e237cf666345c37",
+    "wd2/menu_renderer.py": "07f2f2f992560e4f46ba3eefcd1350d7896c0a010a7ac82a373c046449f7e9a8"
+  },
+  "seed": 0,
+  "difficulty": 1,
+  "opponent": 0,
+  "crop": [
+    205,
+    135,
+    570,
+    410
+  ],
+  "screens": {
+    "bhu": {
+      "building": 1,
+      "fields": {
+        "text1": "45.000.000",
+        "text2": "65%",
+        "text3": "+20 %"
+      },
+      "sha256": "baa0449ddb90515ef1733253801489e48a694f4bd49b55a6f65fbd317e156124"
+    },
+    "com": {
+      "building": 3,
+      "fields": {
+        "text1": "45.000.000",
+        "text2": "65%",
+        "text3": "+20 %"
+      },
+      "sha256": "97b9a7976a2a248408ed9e15c00bd063b380af1d10edf1f5a4b52ab77d6a00ba"
+    },
+    "jew": {
+      "building": 4,
+      "fields": {
+        "text1": "45.000.000",
+        "text2": "65%",
+        "text3": "+20 %"
+      },
+      "sha256": "dc4e2840414dec7684d186bf50e1a3479e37b14463f036651019f5897459885d"
+    },
+    "antiRocket": {
+      "building": 2,
+      "stockFixture": {
+        "antiRocket": 1
+      },
+      "frame": 69,
+      "interfaceStageTranslation": [
+        398.0,
+        355.0
+      ],
+      "centerLocalTranslation": [
+        -197.95,
+        -218.95
+      ],
+      "centerStageOrigin": [
+        200.05,
+        136.05
+      ],
+      "centerStageScale": [
+        1.0,
+        1.0
+      ],
+      "sha256": "69bb8061bbc42469e7280c6d315d96927cf4f59bb8a2e72df35f9244c2312ed3"
+    }
+  },
+  "preparedOrder": {
+    "carrier": "plane1",
+    "payload": "bioload1",
+    "player": 1,
+    "city": 1,
+    "cityId": 6,
+    "stockFixture": {
+      "plane1": 1,
+      "bioload1": 1
+    }
+  }
+}
