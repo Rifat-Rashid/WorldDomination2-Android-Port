@@ -59,8 +59,14 @@ public final class SourceBiologicalCarriersInstrumentedTest {
             OriginalAudio audio = (OriginalAudio)
                     field(WorldDominationGame.class, "audio").get(app);
             boolean restoreMuted = !audio.isSoundEnabled();
+            boolean restoreOutputMuted = ship && audio.isOutputMuted();
             if (restoreMuted) audio.toggleSound();
-            try {
+            if (restoreOutputMuted) audio.toggleOutputMuted();
+            try (SourceBattleAudioProbe impacts = ship ? new SourceBattleAudioProbe(audio) : null) {
+            if (impacts != null) {
+                impacts.instrumentOneShot(OriginalAudio.Cue.EXPLOSION_MEDIUM, "70_explode medium.wav");
+                impacts.instrumentOneShot(OriginalAudio.Cue.EXPLOSION_SMALL3, "98_Explode small3.wav");
+            }
             GameState game = ship ? gameReadyForShip(target) : gameReadyForPlane(success);
             field(WorldDominationGame.class, "game").set(app, game);
             BattlefieldCityRenderer cityRenderer = (BattlefieldCityRenderer)
@@ -105,6 +111,7 @@ public final class SourceBiologicalCarriersInstrumentedTest {
                         live.get(0).getRoute().targetCityIndex);
             }
             for (int tick = 0; tick <= lastTick; tick++) {
+                if (impacts != null) impacts.tick = tick;
                 if (tick != 0) advance(app);
                 if (ship && !success && tick == 195) {
                     TurnPlaybackSequence sequence = (TurnPlaybackSequence)
@@ -176,10 +183,35 @@ public final class SourceBiologicalCarriersInstrumentedTest {
                         assertEquals(prefix + " no biological cloud t" + tick,
                                 0, cityRenderer.getSourceCloudCount(target * 5 + city));
             }
+            if (impacts != null) assertCarrierImpactAudio(impacts, success, lastTick);
             } finally {
+                if (restoreOutputMuted) audio.toggleOutputMuted();
                 if (restoreMuted) audio.toggleSound();
             }
         });
+    }
+
+    private static void assertCarrierImpactAudio(SourceBattleAudioProbe impacts, boolean success,
+                                                 int handoff) throws Exception {
+        if (success) {
+            // Original ship_plane_bomb callback at the pre-move painted X of each plane.
+            int[] sourceHosts = {296, 339, 375};
+            float[] sourcePans = {.28625f, .42625f, .65625f};
+            assertEquals("One impact sound for each successful payload", sourceHosts.length, impacts.voices.size());
+            for (int index = 0; index < sourceHosts.length; index++) {
+                SourceBattleAudioProbe.Voice voice = impacts.voices.get(index);
+                assertEquals(OriginalAudio.Cue.EXPLOSION_MEDIUM, voice.cue);
+                assertEquals("Source impact host", sourceHosts[index], voice.start);
+                assertEquals("One play at the original pitch", 1, voice.plays);
+                assertEquals(1f, voice.pitch, 0f);
+                assertEquals("Source impact gain", 1f, voice.initialVolume, 0f);
+                assertEquals("Source pre-move impact pan", sourcePans[index], voice.initialPan, .000001f);
+                assertEquals("Private impact voice stopped at handoff", handoff, voice.stop);
+            }
+        } else {
+            assertTrue("Intercepted carrier aircraft keep their explosion clips silent", impacts.voices.isEmpty());
+        }
+        impacts.assertRegistryCleared();
     }
 
     private static void assertUnit(String prefix, int tick, int ordinal, Row source,
