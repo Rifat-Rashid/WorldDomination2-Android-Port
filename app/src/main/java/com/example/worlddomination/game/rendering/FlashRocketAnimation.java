@@ -38,10 +38,6 @@ public final class FlashRocketAnimation implements FlashAntiDefenseTrackingAnima
     /** Reused rocket sprite state. */
     private final Actor rocket = new Actor();
     private SourceRocketPlayback sourcePlayback;
-    private long sourceLaunchSoundId = -1L;
-
-    public long getSourceLaunchSoundId() { return sourceLaunchSoundId; }
-    public void setSourceLaunchSoundId(long soundId) { sourceLaunchSoundId = soundId; }
     private FlashColorTransform sourceTint;
     /** Reused source x coordinates for fading original smoke puffs. */
     private final float[] trailX = new float[TRAIL_CAPACITY];

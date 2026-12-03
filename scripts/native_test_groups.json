@@ -332,6 +332,10 @@
       "mixedActionFooterShowsPropagandaBeforeSpyInBothSlots"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceActionInstructionsInstrumentedTest",
+      "negativeBudgetResourcesAndMediaSettleFromTheLegalCheckpoint"
+    ],
+    [
       "com.example.worlddomination.game.rendering.StockControlsInstrumentedTest",
       "equipmentRowShowsThreeSourceSwitchFramesAndPreviewCount"
     ],
@@ -426,6 +430,10 @@
     [
       "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
       "equipmentTapRequiresTheStockControlPressedAtTouchDown"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.IndependentPanelGesturesInstrumentedTest",
+      "privatePlaybackAllowsMuteAndPanelScrollWhileOrdersStayBlocked"
     ],
     [
       "com.example.worlddomination.game.rendering.EconomyWarningsInstrumentedTest",
