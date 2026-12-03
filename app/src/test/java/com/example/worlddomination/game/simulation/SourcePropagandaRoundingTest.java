@@ -70,7 +70,7 @@ public final class SourcePropagandaRoundingTest {
 
         Class<?> orderClass = Class.forName(GameState.class.getName() + "$ActionOrder");
         Constructor<?> constructor = orderClass.getDeclaredConstructor(int.class, GameState.Action.class,
-                Map.class, List.class, int.class, int.class, int.class, String.class, String.class,
+                Map.class, List.class, int.class, int.class, int.class, WeaponId.class, WeaponId.class,
                 boolean.class, String.class, int.class);
         constructor.setAccessible(true);
         Object order = constructor.newInstance(context.attacker.id, GameState.Action.PROPAGANDA,

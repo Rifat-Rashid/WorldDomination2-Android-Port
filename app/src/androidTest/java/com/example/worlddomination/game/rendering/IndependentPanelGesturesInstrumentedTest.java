@@ -13,6 +13,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.ui.GameSettingsMenu;
@@ -148,7 +149,7 @@ public final class IndependentPanelGesturesInstrumentedTest {
             float secondRocketEdge = rocket2.y + rocket2.height - 1f;
             byte[] saved = GameSaveCodec.encode(game);
             assertTrue("The release control has an available rocket",
-                    game.getAvailableWeaponStock(0, "rocket1") > 0);
+                    game.getAvailableWeaponStock(0, WeaponId.ROCKET1) > 0);
 
             tapWithMovement(app, x, secondRocketEdge, x, firstRocketEdge);
             assertNull("A release on another stock control must not open Prepared Attack",
@@ -160,7 +161,7 @@ public final class IndependentPanelGesturesInstrumentedTest {
 
             tapWithMovement(app, x, firstRocketEdge + 2f, x, firstRocketEdge);
             assertEquals(GameState.Action.PREPARED_ATTACK, game.getSelectedAction());
-            assertEquals("rocket1", field("selectedEquipment").get(app));
+            assertEquals(WeaponId.ROCKET1, field("selectedEquipment").get(app));
         });
     }
 
@@ -339,7 +340,7 @@ public final class IndependentPanelGesturesInstrumentedTest {
         assertEquals(0, game.getQueuedActionCount());
         assertEquals(-1, game.getSelectedIsland());
         assertEquals(-1, game.getSelectedMapCityOwner());
-        assertEquals("", field("selectedEquipment").get(app));
+        assertNull(field("selectedEquipment").get(app));
     }
 
     private static Field field(String name) throws Exception {

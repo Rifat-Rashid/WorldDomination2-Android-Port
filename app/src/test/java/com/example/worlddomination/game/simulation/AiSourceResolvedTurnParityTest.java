@@ -259,7 +259,7 @@ public final class AiSourceResolvedTurnParityTest {
             assertEquals("the source Hard session terminates on turn 38",
                     GameState.MatchStatus.DEFEAT, game.getMatchStatus());
             assertEquals("defeat skips payload stock settlement", 3,
-                    game.getWeaponStock(1, "bioload4"));
+                    game.getWeaponStock(1, WeaponId.BIOLOAD4));
         }
     }
 
@@ -277,10 +277,10 @@ public final class AiSourceResolvedTurnParityTest {
             }
 
             Map<String, Integer> stocks = new TreeMap<>();
-            for (Map.Entry<String, GameState.WeaponState> weapon
+            for (Map.Entry<WeaponId, GameState.WeaponState> weapon
                     : player.getWeapons().entrySet()) {
-                if (!"anti".equals(weapon.getValue().definition.type)) {
-                    stocks.put(weapon.getKey(), weapon.getValue().inStock);
+                if (!weapon.getValue().definition.id.isCounter()) {
+                    stocks.put(weapon.getKey().sourceId(), weapon.getValue().inStock);
                 }
             }
             List<String> stockRows = new ArrayList<>();
@@ -343,7 +343,7 @@ public final class AiSourceResolvedTurnParityTest {
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
             events.add(event.type + ":P" + event.attackerPlayerId + "->P"
                     + event.defenderPlayerId + "/C" + event.cityIndex + "/"
-                    + event.payloadName + "/" + event.casualtiesMillions);
+                    + sourceId(event.payloadName) + "/" + event.casualtiesMillions);
         }
         return events.toString();
     }
@@ -364,14 +364,14 @@ public final class AiSourceResolvedTurnParityTest {
             }
             List<String> desires = new ArrayList<>();
             List<String> active = new ArrayList<>();
-            for (Map.Entry<String, GameState.WeaponState> weapon
+            for (Map.Entry<WeaponId, GameState.WeaponState> weapon
                     : player.getWeapons().entrySet()) {
                 int desire = player.getDesiredStock(weapon.getKey());
                 if (desire > 0) {
-                    desires.add(weapon.getKey() + "=" + desire);
+                    desires.add(weapon.getKey().sourceId() + "=" + desire);
                 }
                 if (weapon.getValue().active) {
-                    active.add(weapon.getKey());
+                    active.add(weapon.getKey().sourceId());
                 }
             }
             List<String> bioloaded = new ArrayList<>();
@@ -385,7 +385,7 @@ public final class AiSourceResolvedTurnParityTest {
                     player.isSuicidePerson() ? "suicide" : "ordinary",
                     "enemy=" + player.getPrimaryEnemyId() + "/"
                             + player.getSecondaryEnemyId(),
-                    "prepared=" + player.getPreparedCarrierName(),
+                    "prepared=" + sourceId(player.getPreparedCarrierName()),
                     "spy=" + player.spyReadiness,
                     "regard=" + regard,
                     "cease=" + ceasefire,
@@ -397,6 +397,10 @@ public final class AiSourceResolvedTurnParityTest {
                     "tech=" + player.getInventedTechnologies()));
         }
         return String.join(";", rows);
+    }
+
+    private static String sourceId(WeaponId weapon) {
+        return weapon == null ? null : weapon.sourceId();
     }
 
     private static void queueHumanResourcesAndMassMedia(GameState game) {

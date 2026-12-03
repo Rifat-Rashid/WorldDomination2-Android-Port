@@ -37,11 +37,11 @@ public final class GameState {
         public final int attackerPlayerId;
         public final int defenderPlayerId;
         public final int cityIndex;
-        public final String weaponName;
-        public final String payloadName;
+        public final WeaponId weaponName;
+        public final WeaponId payloadName;
         /** Source result _bioload, distinct from canonical city cloud visibility. */
         public final boolean bioload;
-        public final String counterWeaponName;
+        public final WeaponId counterWeaponName;
         public final int casualtiesMillions;
         /** Source action-building slot used to launch a soldier2 Apache attack (1 or 2). */
         public final int actionBuildingSlot;
@@ -52,80 +52,96 @@ public final class GameState {
         /** One-based source battle record start number; zero means no matching record. */
         public final int battleStartNum;
 
-        private CombatEvent(CombatEventType type, int attackerPlayerId,
-                            int defenderPlayerId, int cityIndex, String weaponName,
-                            String payloadName, int casualtiesMillions) {
-            this(type, attackerPlayerId, defenderPlayerId, cityIndex, weaponName,
-                    payloadName, casualtiesMillions, null, -1, -1);
+        private CombatEvent(Builder builder) {
+            type = builder.type;
+            attackerPlayerId = builder.attackerPlayerId;
+            defenderPlayerId = builder.defenderPlayerId;
+            cityIndex = builder.cityIndex;
+            weaponName = builder.weaponName;
+            payloadName = builder.payloadName;
+            bioload = builder.bioload;
+            casualtiesMillions = builder.casualtiesMillions;
+            counterWeaponName = builder.counterWeaponName;
+            actionBuildingSlot = builder.actionBuildingSlot;
+            counterActionBuildingSlot = builder.counterActionBuildingSlot;
+            shipPayloadIndex = builder.shipPayloadIndex;
+            battleStartNum = builder.battleStartNum;
         }
 
-        private CombatEvent(CombatEventType type, int attackerPlayerId,
-                            int defenderPlayerId, int cityIndex, String weaponName,
-                            String payloadName, int casualtiesMillions,
-                            String counterWeaponName) {
-            this(type, attackerPlayerId, defenderPlayerId, cityIndex, weaponName,
-                    payloadName, casualtiesMillions, counterWeaponName, -1, -1);
+        public static Builder directAttack(int attacker, int defender, int city, WeaponId weapon,
+                                           int casualtiesMillions) {
+            return new Builder(CombatEventType.DIRECT_ATTACK, attacker, defender, city,
+                    weapon, null, casualtiesMillions);
         }
 
-        private CombatEvent(CombatEventType type, int attackerPlayerId,
-                            int defenderPlayerId, int cityIndex, String weaponName,
-                            String payloadName, int casualtiesMillions,
-                            String counterWeaponName, int actionBuildingSlot) {
-            this(type, attackerPlayerId, defenderPlayerId, cityIndex, weaponName,
-                    payloadName, casualtiesMillions, counterWeaponName,
-                    actionBuildingSlot, -1);
+        public static Builder strikeImpact(int attacker, int defender, int city, WeaponId carrier,
+                                           WeaponId payload, int casualtiesMillions) {
+            return new Builder(CombatEventType.STRIKE_IMPACT, attacker, defender, city,
+                    carrier, payload, casualtiesMillions);
         }
 
-        private CombatEvent(CombatEventType type, int attackerPlayerId,
-                            int defenderPlayerId, int cityIndex, String weaponName,
-                            String payloadName, int casualtiesMillions,
-                            String counterWeaponName, int actionBuildingSlot,
-                            int counterActionBuildingSlot) {
-            this(type, attackerPlayerId, defenderPlayerId, cityIndex, weaponName,
-                    payloadName, casualtiesMillions, counterWeaponName,
-                    actionBuildingSlot, counterActionBuildingSlot, -1);
+        public static Builder interceptedStrike(int attacker, int defender, int city,
+                                                WeaponId carrier, WeaponId payload) {
+            return new Builder(CombatEventType.STRIKE_INTERCEPTED, attacker, defender, city,
+                    carrier, payload, 0);
         }
 
-        private CombatEvent(CombatEventType type, int attackerPlayerId,
-                            int defenderPlayerId, int cityIndex, String weaponName,
-                            String payloadName, int casualtiesMillions,
-                            String counterWeaponName, int actionBuildingSlot,
-                            int counterActionBuildingSlot, int shipPayloadIndex) {
-            this(type, attackerPlayerId, defenderPlayerId, cityIndex, weaponName,
-                    payloadName, casualtiesMillions, counterWeaponName, actionBuildingSlot,
-                    counterActionBuildingSlot, shipPayloadIndex, 0);
-        }
+        public static final class Builder {
+            private final CombatEventType type;
+            private final int attackerPlayerId;
+            private final int defenderPlayerId;
+            private final int cityIndex;
+            private final WeaponId weaponName;
+            private final WeaponId payloadName;
+            private final int casualtiesMillions;
+            private WeaponId counterWeaponName;
+            private int actionBuildingSlot = -1;
+            private int counterActionBuildingSlot = -1;
+            private int shipPayloadIndex = -1;
+            private int battleStartNum;
+            private boolean bioload;
 
-        private CombatEvent(CombatEventType type, int attackerPlayerId,
-                            int defenderPlayerId, int cityIndex, String weaponName,
-                            String payloadName, int casualtiesMillions,
-                            String counterWeaponName, int actionBuildingSlot,
-                            int counterActionBuildingSlot, int shipPayloadIndex,
-                            int battleStartNum) {
-            this(type, attackerPlayerId, defenderPlayerId, cityIndex, weaponName,
-                    payloadName, casualtiesMillions, counterWeaponName, actionBuildingSlot,
-                    counterActionBuildingSlot, shipPayloadIndex, battleStartNum, false);
-        }
+            private Builder(CombatEventType type, int attackerPlayerId, int defenderPlayerId,
+                            int cityIndex, WeaponId weaponName, WeaponId payloadName,
+                            int casualtiesMillions) {
+                this.type = type;
+                this.attackerPlayerId = attackerPlayerId;
+                this.defenderPlayerId = defenderPlayerId;
+                this.cityIndex = cityIndex;
+                this.weaponName = weaponName;
+                this.payloadName = payloadName;
+                this.casualtiesMillions = casualtiesMillions;
+            }
 
-        private CombatEvent(CombatEventType type, int attackerPlayerId,
-                            int defenderPlayerId, int cityIndex, String weaponName,
-                            String payloadName, int casualtiesMillions,
-                            String counterWeaponName, int actionBuildingSlot,
-                            int counterActionBuildingSlot, int shipPayloadIndex,
-                            int battleStartNum, boolean bioload) {
-            this.type = type;
-            this.attackerPlayerId = attackerPlayerId;
-            this.defenderPlayerId = defenderPlayerId;
-            this.cityIndex = cityIndex;
-            this.weaponName = weaponName;
-            this.payloadName = payloadName;
-            this.bioload = bioload;
-            this.casualtiesMillions = casualtiesMillions;
-            this.counterWeaponName = counterWeaponName;
-            this.actionBuildingSlot = actionBuildingSlot;
-            this.counterActionBuildingSlot = counterActionBuildingSlot;
-            this.shipPayloadIndex = shipPayloadIndex;
-            this.battleStartNum = battleStartNum;
+            public Builder launchSlot(int slot) {
+                actionBuildingSlot = slot;
+                return this;
+            }
+
+            public Builder counter(WeaponId weapon, int slot) {
+                counterWeaponName = weapon;
+                counterActionBuildingSlot = slot;
+                return this;
+            }
+
+            public Builder shipPayloadIndex(int index) {
+                shipPayloadIndex = index;
+                return this;
+            }
+
+            public Builder battleStartNum(int startNum) {
+                battleStartNum = startNum;
+                return this;
+            }
+
+            public Builder bioload(boolean active) {
+                bioload = active;
+                return this;
+            }
+
+            public CombatEvent build() {
+                return new CombatEvent(this);
+            }
         }
     }
 
@@ -203,7 +219,7 @@ public final class GameState {
         public final int startNum;
         public final int playerId;
         public final Action action;
-        public final String weaponName;
+        public final WeaponId weaponName;
         public final boolean prepareCarrier;
         public final boolean pendingBuilding;
 
@@ -277,9 +293,9 @@ public final class GameState {
     public static final class ShipStrike {
         public final int targetPlayerId;
         public final int cityIndex;
-        public final String payloadName;
+        public final WeaponId payloadName;
 
-        public ShipStrike(int targetPlayerId, int cityIndex, String payloadName) {
+        public ShipStrike(int targetPlayerId, int cityIndex, WeaponId payloadName) {
             this.targetPlayerId = targetPlayerId;
             this.cityIndex = cityIndex;
             this.payloadName = payloadName;
@@ -344,10 +360,10 @@ public final class GameState {
         private final List<String> shortMessages = new ArrayList<>();
         private final List<String> shortMessagesView = Collections.unmodifiableList(shortMessages);
         private final Set<String> inventedTechnologies = new LinkedHashSet<>();
-        private final Map<String, WeaponState> weapons = new LinkedHashMap<>();
-        private final Map<String, Integer> desiredStock = new LinkedHashMap<>();
+        private final Map<WeaponId, WeaponState> weapons = new LinkedHashMap<>();
+        private final Map<WeaponId, Integer> desiredStock = new LinkedHashMap<>();
         private final Set<Action> bioloadedActions = new LinkedHashSet<>();
-        private String preparedCarrierName;
+        private WeaponId preparedCarrierName;
         private int preparedLaunchSlot = -1;
         private boolean expiredShipPreparation;
         private boolean bioloaded;
@@ -440,14 +456,19 @@ public final class GameState {
             for (WeaponState weapon : weapons.values()) {
                 // Flash Player.weaponStockStrength iterates WeaponStock.weaponArr;
                 // antiAir and antiRocket live in the separate counterArr.
-                if (!"anti".equals(weapon.definition.type)) {
+                if (!weapon.definition.id.isCounter()) {
                     weaponStrength += weapon.inStock * weapon.definition.level;
                 }
             }
             return technologyWeight + weaponStrength + moneyMillions;
         }
 
-        public Map<String, WeaponState> getWeapons() {
+        private WeaponState weaponForTechnology(String technology) {
+            WeaponCatalog.Definition weapon = WeaponCatalog.byTechnology(technology);
+            return weapon == null ? null : weapons.get(weapon.id);
+        }
+
+        public Map<WeaponId, WeaponState> getWeapons() {
             return Collections.unmodifiableMap(weapons);
         }
 
@@ -459,7 +480,7 @@ public final class GameState {
             return Collections.unmodifiableList(lastTurnActions);
         }
 
-        public int getWeaponStockByName(String weaponName) {
+        public int getWeaponStockByName(WeaponId weaponName) {
             WeaponState weapon = weapons.get(weaponName);
             return weapon == null ? 0 : weapon.inStock;
         }
@@ -513,7 +534,7 @@ public final class GameState {
             return diplomacyOfferedLastTurn[playerId];
         }
 
-        public int getDesiredStock(String weaponName) {
+        public int getDesiredStock(WeaponId weaponName) {
             Integer desire = desiredStock.get(weaponName);
             return desire == null ? 0 : desire;
         }
@@ -543,7 +564,7 @@ public final class GameState {
         }
 
         /** The source's consumed carrier that is staged for a prepared strike. */
-        public String getPreparedCarrierName() {
+        public WeaponId getPreparedCarrierName() {
             return preparedCarrierName;
         }
 
@@ -588,8 +609,9 @@ public final class GameState {
         final int reservedMillions;
         final int targetPlayerId;
         final int targetCityIndex;
-        final String weaponName;
-        final String payloadName;
+        final WeaponId weaponName;
+        final WeaponId payloadName;
+        boolean checkpointEmptyWeapon;
         final boolean prepareCarrier;
         final String spyBuilding;
         final int diplomacyOption;
@@ -606,7 +628,7 @@ public final class GameState {
         ActionOrder(int playerId, Action action,
                     Map<String, Integer> productionBudgets, List<String> technologies,
                     int reservedMillions, int targetPlayerId,
-                    int targetCityIndex, String weaponName, String payloadName,
+                    int targetCityIndex, WeaponId weaponName, WeaponId payloadName,
                     boolean prepareCarrier, String spyBuilding, int diplomacyOption) {
             this(playerId, action, productionBudgets, technologies, reservedMillions,
                     targetPlayerId, targetCityIndex, weaponName, payloadName, prepareCarrier,
@@ -616,7 +638,7 @@ public final class GameState {
         ActionOrder(int playerId, Action action,
                     Map<String, Integer> productionBudgets, List<String> technologies,
                     int reservedMillions, int targetPlayerId,
-                    int targetCityIndex, String weaponName, String payloadName,
+                    int targetCityIndex, WeaponId weaponName, WeaponId payloadName,
                     boolean prepareCarrier, String spyBuilding, int diplomacyOption,
                     List<ShipStrike> shipStrikes) {
             this.playerId = playerId;
@@ -694,7 +716,7 @@ public final class GameState {
         final int targetPlayerId;
         final int cityIndex;
         final Set<Action> disabledActions = new LinkedHashSet<>();
-        final Set<String> disabledWeapons = new LinkedHashSet<>();
+        final Set<WeaponId> disabledWeapons = new LinkedHashSet<>();
 
         BiologicalEffect(int targetPlayerId, int cityIndex) {
             this.targetPlayerId = targetPlayerId;
@@ -704,12 +726,12 @@ public final class GameState {
 
     private static final class ShipStrikeResult {
         final ShipStrike strike;
-        final String payloadName;
+        final WeaponId payloadName;
         final int rolledCasualties;
         final boolean intercepted;
         final int sourcePlaneIndex;
 
-        ShipStrikeResult(ShipStrike strike, String payloadName, int rolledCasualties,
+        ShipStrikeResult(ShipStrike strike, WeaponId payloadName, int rolledCasualties,
                          boolean intercepted, int sourcePlaneIndex) {
             this.strike = strike;
             this.payloadName = payloadName;
@@ -720,7 +742,7 @@ public final class GameState {
     }
 
     private static final class ProductionResult {
-        final Map<String, Integer> purchases = new LinkedHashMap<>();
+        final Map<WeaponId, Integer> purchases = new LinkedHashMap<>();
         long refundMillions;
     }
 
@@ -827,11 +849,14 @@ public final class GameState {
     private final Set<String> selectedResearchTechnologies = new LinkedHashSet<>();
     private int selectedTargetPlayer = 1;
     private int selectedTargetCity;
-    private String selectedAttackWeapon = "soldier1";
-    private String selectedPreparedCarrier;
-    private String selectedPreparedPayload;
+    private WeaponId selectedAttackWeapon = WeaponId.SOLDIER1;
+    private WeaponId selectedPreparedCarrier;
+    private WeaponId selectedPreparedPayload;
     private final List<ShipStrike> selectedShipStrikes = new ArrayList<>(3);
-    private String selectedDefenseWeapon;
+    private WeaponId selectedDefenseWeapon;
+    // Legacy checkpoints distinguish an uninitialized selection from an empty equipment list.
+    private boolean checkpointEmptyAttackWeapon;
+    private boolean checkpointEmptyDefenseWeapon;
     private String selectedSpyBuilding = "spyCenter";
     private int selectedDiplomacyOption;
     private int turn;
@@ -1088,15 +1113,19 @@ public final class GameState {
         writeCheckpointStrings(output, player.inventedTechnologies);
         output.writeInt(player.weapons.size());
         for (WeaponState weapon : player.weapons.values()) {
-            output.writeUTF(weapon.definition.name);
+            output.writeUTF(weapon.definition.id.sourceId());
             output.writeInt(weapon.inStock);
             output.writeInt(weapon.investmentMillions);
             output.writeBoolean(weapon.active);
             output.writeBoolean(weapon.bioloaded);
         }
-        writeCheckpointAmounts(output, player.desiredStock);
+        output.writeInt(player.desiredStock.size());
+        for (Map.Entry<WeaponId, Integer> stock : player.desiredStock.entrySet()) {
+            output.writeUTF(stock.getKey().sourceId());
+            output.writeInt(stock.getValue());
+        }
         writeCheckpointEnums(output, player.bioloadedActions);
-        writeCheckpointString(output, player.preparedCarrierName);
+        writeCheckpointWeapon(output, player.preparedCarrierName);
         output.writeInt(player.preparedLaunchSlot);
         output.writeBoolean(player.bioloaded);
         output.writeInt(player.turnBattleCasualties);
@@ -1170,7 +1199,7 @@ public final class GameState {
         readCheckpointInt(input, WeaponCatalog.all().size(), WeaponCatalog.all().size(),
                 "weapon count");
         for (WeaponCatalog.Definition definition : WeaponCatalog.all()) {
-            if (!definition.name.equals(input.readUTF())) {
+            if (!definition.id.sourceId().equals(input.readUTF())) {
                 throw new IOException("Unexpected weapon in saved inventory");
             }
             WeaponState weapon = new WeaponState(definition);
@@ -1178,11 +1207,17 @@ public final class GameState {
             weapon.investmentMillions = input.readInt();
             weapon.active = input.readBoolean();
             weapon.bioloaded = input.readBoolean();
-            player.weapons.put(definition.name, weapon);
+            player.weapons.put(definition.id, weapon);
         }
-        readCheckpointAmounts(input, player.desiredStock, false);
+        int preferences = readCheckpointInt(input, 0, WeaponCatalog.all().size(), "stock preference count");
+        for (int index = 0; index < preferences; index++) {
+            WeaponId id = WeaponId.findSavedId(input.readUTF());
+            if (id == null || player.desiredStock.put(id, input.readInt()) != null) {
+                throw new IOException("Invalid saved stock preference");
+            }
+        }
         readCheckpointEnums(input, player.bioloadedActions, Action.class, Action.values().length);
-        player.preparedCarrierName = readCheckpointWeapon(input, false);
+        player.preparedCarrierName = readCheckpointWeapon(input);
         if (player.preparedCarrierName != null
                 && !isCarrier(player.weapons.get(player.preparedCarrierName))) {
             throw new IOException("Invalid saved prepared carrier");
@@ -1216,8 +1251,8 @@ public final class GameState {
         output.writeInt(order.reservedMillions);
         output.writeInt(order.targetPlayerId);
         output.writeInt(order.targetCityIndex);
-        writeCheckpointString(output, order.weaponName);
-        writeCheckpointString(output, order.payloadName);
+        writeCheckpointWeapon(output, order.weaponName, order.checkpointEmptyWeapon);
+        writeCheckpointWeapon(output, order.payloadName);
         output.writeBoolean(order.prepareCarrier);
         output.writeUTF(order.spyBuilding);
         output.writeInt(order.diplomacyOption);
@@ -1228,7 +1263,7 @@ public final class GameState {
         int slot = readCheckpointInt(input, 0, MAX_TURN_ACTIONS - 1, "queued action slot");
         Action action = readCheckpointEnum(input.readUTF(), Action.class);
         Map<String, Integer> production = new LinkedHashMap<>();
-        readCheckpointAmounts(input, production, true);
+        readCheckpointAmounts(input, production);
         Map<String, Double> sliderProduction = null;
         if (input.readBoolean()) {
             sliderProduction = new LinkedHashMap<>();
@@ -1245,8 +1280,9 @@ public final class GameState {
         int reservation = input.readInt();
         int target = readCheckpointPlayerId(input);
         int city = readCheckpointCityIndex(input);
-        String weapon = readCheckpointWeapon(input, true);
-        String payload = readCheckpointWeapon(input, false);
+        String savedWeapon = readCheckpointString(input);
+        WeaponId weapon = checkpointWeaponFromSourceId(savedWeapon, true);
+        WeaponId payload = readCheckpointWeapon(input);
         boolean prepareCarrier = input.readBoolean();
         String spyBuilding = readCheckpointSpyBuilding(input);
         int diplomacyOption = readCheckpointDiplomacyOption(input);
@@ -1255,6 +1291,7 @@ public final class GameState {
         ActionOrder order = new ActionOrder(0, action, production, technologies, reservation,
                 target, city, weapon, payload, prepareCarrier, spyBuilding, diplomacyOption,
                 strikes);
+        order.checkpointEmptyWeapon = "".equals(savedWeapon);
         order.humanActionSlot = slot;
         order.sliderProductionBudgets = sliderProduction;
         validateCheckpointOrder(order);
@@ -1263,11 +1300,10 @@ public final class GameState {
 
     private void validateCheckpointOrder(ActionOrder order) throws IOException {
         WeaponState weapon = getHuman().weapons.get(order.weaponName);
-        String type = weapon == null ? "" : weapon.definition.type;
         switch (order.action) {
             case ATTACK:
                 if (order.targetPlayerId <= 0 || order.targetCityIndex < 0
-                        || !("soldier".equals(type) || "spy".equals(type))) {
+                        || (weapon == null || !(weapon.definition.id.isSoldier() || weapon.definition.id.isSpy()))) {
                     throw new IOException("Invalid saved direct attack");
                 }
                 break;
@@ -1277,7 +1313,7 @@ public final class GameState {
                 if (order.targetPlayerId <= 0 || order.targetCityIndex < 0) {
                     throw new IOException("Invalid saved strike target");
                 }
-                if ("ship".equals(type)) {
+                if (order.weaponName == WeaponId.SHIP) {
                     if (order.shipStrikes.isEmpty()) throw new IOException("Missing saved ship payload");
                     int target = order.shipStrikes.get(0).targetPlayerId;
                     for (ShipStrike strike : order.shipStrikes) {
@@ -1299,7 +1335,7 @@ public final class GameState {
                 if (order.targetPlayerId <= 0) throw new IOException("Invalid saved diplomacy target");
                 break;
             case DEFENSE:
-                if (!"anti".equals(type)) throw new IOException("Invalid saved defense weapon");
+                if (weapon == null || !weapon.definition.id.isCounter()) throw new IOException("Invalid saved defense weapon");
                 break;
             case RESEARCH:
                 if (order.technologies.isEmpty()) throw new IOException("Missing saved research choice");
@@ -1319,11 +1355,11 @@ public final class GameState {
         writeCheckpointStrings(output, selectedResearchTechnologies);
         output.writeInt(selectedTargetPlayer);
         output.writeInt(selectedTargetCity);
-        writeCheckpointString(output, selectedAttackWeapon);
-        writeCheckpointString(output, selectedPreparedCarrier);
-        writeCheckpointString(output, selectedPreparedPayload);
+        writeCheckpointWeapon(output, selectedAttackWeapon, checkpointEmptyAttackWeapon);
+        writeCheckpointWeapon(output, selectedPreparedCarrier);
+        writeCheckpointWeapon(output, selectedPreparedPayload);
         writeCheckpointStrikes(output, selectedShipStrikes);
-        writeCheckpointString(output, selectedDefenseWeapon);
+        writeCheckpointWeapon(output, selectedDefenseWeapon, checkpointEmptyDefenseWeapon);
         output.writeUTF(selectedSpyBuilding);
         output.writeInt(selectedDiplomacyOption);
         output.writeInt(selectedIsland);
@@ -1337,7 +1373,7 @@ public final class GameState {
         selectedActionTargetConfirmed = input.readBoolean();
         propagandaCitySelected = input.readBoolean();
         selectedProductionCategory = readCheckpointCategory(input);
-        readCheckpointAmounts(input, selectedProductionPercentages, true);
+        readCheckpointAmounts(input, selectedProductionPercentages);
         int totalPercentage = 0;
         for (int percent : selectedProductionPercentages.values()) {
             if (percent <= 0 || percent > 100) {
@@ -1350,11 +1386,15 @@ public final class GameState {
         readCheckpointTechnologies(input, selectedResearchTechnologies);
         selectedTargetPlayer = readCheckpointPlayerId(input);
         selectedTargetCity = readCheckpointCityIndex(input);
-        selectedAttackWeapon = readCheckpointWeapon(input, true);
-        selectedPreparedCarrier = readCheckpointWeapon(input, false);
-        selectedPreparedPayload = readCheckpointWeapon(input, false);
+        String savedAttackWeapon = readCheckpointString(input);
+        selectedAttackWeapon = checkpointWeaponFromSourceId(savedAttackWeapon, true);
+        checkpointEmptyAttackWeapon = "".equals(savedAttackWeapon);
+        selectedPreparedCarrier = readCheckpointWeapon(input);
+        selectedPreparedPayload = readCheckpointWeapon(input);
         readCheckpointStrikes(input, selectedShipStrikes);
-        selectedDefenseWeapon = readCheckpointWeapon(input, true);
+        String savedDefenseWeapon = readCheckpointString(input);
+        selectedDefenseWeapon = checkpointWeaponFromSourceId(savedDefenseWeapon, true);
+        checkpointEmptyDefenseWeapon = "".equals(savedDefenseWeapon);
         selectedSpyBuilding = readCheckpointSpyBuilding(input);
         selectedDiplomacyOption = readCheckpointDiplomacyOption(input);
         selectedIsland = readCheckpointPlayerId(input);
@@ -1391,7 +1431,7 @@ public final class GameState {
         for (ShipStrike strike : strikes) {
             output.writeInt(strike.targetPlayerId);
             output.writeInt(strike.cityIndex);
-            output.writeUTF(strike.payloadName);
+            output.writeUTF(strike.payloadName.sourceId());
         }
     }
 
@@ -1401,8 +1441,8 @@ public final class GameState {
         for (int i = 0; i < count; i++) {
             int player = readCheckpointInt(input, 1, 4, "ship strike nation");
             int city = readCheckpointInt(input, 0, 4, "ship strike city");
-            String payload = input.readUTF();
-            if (WeaponCatalog.byName(payload) == null) {
+            WeaponId payload = WeaponId.findSavedId(input.readUTF());
+            if (payload == null) {
                 throw new IOException("Unknown saved ship payload");
             }
             strikes.add(new ShipStrike(player, city, payload));
@@ -1418,17 +1458,11 @@ public final class GameState {
         }
     }
 
-    private static void readCheckpointAmounts(DataInput input, Map<String, Integer> amounts,
-                                               boolean production) throws IOException {
-        int maximum = production ? PRODUCTION_GROUPS.length
-                : WeaponCatalog.all().size() + TechnologyCatalog.all().size();
-        int count = readCheckpointInt(input, 0, maximum, "amount count");
+    private static void readCheckpointAmounts(DataInput input, Map<String, Integer> amounts)
+            throws IOException {
+        int count = readCheckpointInt(input, 0, PRODUCTION_GROUPS.length, "amount count");
         for (int i = 0; i < count; i++) {
-            String key = production ? readCheckpointCategory(input) : input.readUTF();
-            if (!production && WeaponCatalog.byName(key) == null
-                    && TechnologyCatalog.byName(key) == null) {
-                throw new IOException("Unknown saved stock preference");
-            }
+            String key = readCheckpointCategory(input);
             if (amounts.put(key, input.readInt()) != null) {
                 throw new IOException("Repeated saved amount");
             }
@@ -1488,13 +1522,25 @@ public final class GameState {
         return input.readBoolean() ? input.readUTF() : null;
     }
 
-    private static String readCheckpointWeapon(DataInput input, boolean allowEmpty) throws IOException {
-        String name = readCheckpointString(input);
-        // No available attack or defense equipment is represented by an empty name in selection state.
-        if (name != null && !(allowEmpty && name.isEmpty()) && WeaponCatalog.byName(name) == null) {
-            throw new IOException("Unknown saved weapon");
-        }
-        return name;
+    private static void writeCheckpointWeapon(DataOutput output, WeaponId id) throws IOException {
+        writeCheckpointString(output, id == null ? null : id.sourceId());
+    }
+
+    private static void writeCheckpointWeapon(DataOutput output, WeaponId id, boolean legacyEmpty)
+            throws IOException {
+        if (id == null && legacyEmpty) writeCheckpointString(output, "");
+        else writeCheckpointWeapon(output, id);
+    }
+
+    private static WeaponId readCheckpointWeapon(DataInput input) throws IOException {
+        return checkpointWeaponFromSourceId(readCheckpointString(input), false);
+    }
+
+    private static WeaponId checkpointWeaponFromSourceId(String name, boolean allowEmpty) throws IOException {
+        if (name == null || allowEmpty && name.isEmpty()) return null;
+        WeaponId weapon = WeaponId.findSavedId(name);
+        if (weapon == null) throw new IOException("Unknown saved weapon");
+        return weapon;
     }
 
     private static String readCheckpointCategory(DataInput input) throws IOException {
@@ -1623,7 +1669,7 @@ public final class GameState {
                 continue;
             }
             player.inventedTechnologies.add(technology.name);
-            WeaponState weapon = player.weapons.get(technology.name);
+            WeaponState weapon = player.weaponForTechnology(technology.name);
             if (weapon != null) {
                 weapon.active = true;
             }
@@ -1682,25 +1728,25 @@ public final class GameState {
         boolean warheadPayload = random.nextInt(2) == 0;
         boolean conventionalUnits = random.nextInt(2) == 0;
         for (WeaponState weapon : player.weapons.values()) {
-            player.desiredStock.put(weapon.definition.name, 0);
+            player.desiredStock.put(weapon.definition.id, 0);
         }
-        setDesireLine(player, "rocket", rocketCarrier ? new int[]{2, 2, 2, 5}
+        setDesireLine(player, WeaponId.Family.ROCKET, rocketCarrier ? new int[]{2, 2, 2, 5}
                 : new int[]{0, 0, 0, 0});
-        setDesireLine(player, "warhead", warheadPayload ? new int[]{2, 2, 2, 5}
+        setDesireLine(player, WeaponId.Family.WARHEAD, warheadPayload ? new int[]{2, 2, 2, 5}
                 : new int[]{0, 0, 0, 0});
-        setDesireLine(player, "bioload", warheadPayload ? new int[]{0, 0, 0, 0}
+        setDesireLine(player, WeaponId.Family.BIOLOAD, warheadPayload ? new int[]{0, 0, 0, 0}
                 : new int[]{2, 2, 2, 5});
-        setDesireLine(player, "soldier", conventionalUnits ? new int[]{1, 1, 1, 5}
+        setDesireLine(player, WeaponId.Family.SOLDIER, conventionalUnits ? new int[]{1, 1, 1, 5}
                 : new int[]{0, 0, 0, 0});
-        setDesireLine(player, "spy", new int[]{1, 1, 1, 5});
-        player.desiredStock.put("plane1", rocketCarrier ? 0 : 2);
-        player.desiredStock.put("plane2", rocketCarrier ? 0 : 5);
+        setDesireLine(player, WeaponId.Family.SPY, new int[]{1, 1, 1, 5});
+        player.desiredStock.put(WeaponId.PLANE1, rocketCarrier ? 0 : 2);
+        player.desiredStock.put(WeaponId.PLANE2, rocketCarrier ? 0 : 5);
         // The recovered ActionScript calls a misspelled random helper for this
         // choice; its fallback profile invests in the space carrier line.
-        player.desiredStock.put("sub", 1);
-        player.desiredStock.put("ship", 1);
-        player.desiredStock.put("space", 5);
-        player.desiredStock.put("specialLoad", 5);
+        player.desiredStock.put(WeaponId.SUB, 1);
+        player.desiredStock.put(WeaponId.SHIP, 1);
+        player.desiredStock.put(WeaponId.SPACE, 5);
+        player.desiredStock.put(WeaponId.SPECIAL_LOAD, 5);
         if (player.specialPerson) {
             applyWeaponDesireProfile(player, new int[]{
                     0, 0, 0, 0, 1, 1, 15, 0, 0, 0, 0, 0, 0,
@@ -1722,17 +1768,18 @@ public final class GameState {
                 continue;
             }
             int desire = sourceDesires[index++];
-            player.desiredStock.put(definition.name, desire);
-            player.desiredStock.put(definition.technology, desire);
+            player.desiredStock.put(definition.id, desire);
         }
         if (index != sourceDesires.length) {
             throw new IllegalStateException("AI personality desire table does not match weapon catalog");
         }
     }
 
-    private static void setDesireLine(PlayerState player, String prefix, int[] desires) {
-        for (int i = 0; i < desires.length; i++) {
-            player.desiredStock.put(prefix + (i + 1), desires[i]);
+    private static void setDesireLine(PlayerState player, WeaponId.Family family, int[] desires) {
+        for (WeaponCatalog.Definition weapon : WeaponCatalog.all()) {
+            if (weapon.id.family() == family) {
+                player.desiredStock.put(weapon.id, desires[weapon.level - 1]);
+            }
         }
     }
 
@@ -1747,7 +1794,7 @@ public final class GameState {
             }
             weapon.active = player.alive
                     && player.inventedTechnologies.contains(definition.technology);
-            player.weapons.put(definition.name, weapon);
+            player.weapons.put(definition.id, weapon);
         }
     }
 
@@ -1830,7 +1877,7 @@ public final class GameState {
         return playerById(playerId);
     }
 
-    public String getPreparedCarrierName(int playerId) {
+    public WeaponId getPreparedCarrierName(int playerId) {
         return playerById(playerId).preparedCarrierName;
     }
 
@@ -1926,11 +1973,11 @@ public final class GameState {
         propagandaCitySelected = false;
         selectedResearchTechnologies.clear();
         resetTargetFromMapSelection();
-        selectedAttackWeapon = firstAvailableAttackWeapon();
+        resetSelectedAttackWeapon();
         selectedPreparedCarrier = null;
         selectedPreparedPayload = null;
         selectedShipStrikes.clear();
-        selectedDefenseWeapon = firstAvailableDefenseWeapon();
+        resetSelectedDefenseWeapon();
         selectedSpyBuilding = "spyCenter";
         selectedDiplomacyOption = 0;
         resetProductionSelection();
@@ -2294,12 +2341,12 @@ public final class GameState {
         }
     }
 
-    public String getSelectedAttackWeapon() {
+    public WeaponId getSelectedAttackWeapon() {
         return selectedAttackWeapon;
     }
 
     /** Selects a stocked soldier or ready spy from the equipment panel. */
-    public boolean selectAttackWeapon(String weaponName) {
+    public boolean selectAttackWeapon(WeaponId weaponName) {
         if (selectedAction != Action.ATTACK) {
             return false;
         }
@@ -2307,11 +2354,12 @@ public final class GameState {
     }
 
     /** Equipment preview must not depend on the previously selected map target. */
-    public boolean previewAttackWeapon(String weaponName) {
+    public boolean previewAttackWeapon(WeaponId weaponName) {
         if (selectedAction != Action.ATTACK || !getAvailableAttackWeapons().contains(weaponName)) {
             return false;
         }
         selectedAttackWeapon = weaponName;
+        checkpointEmptyAttackWeapon = false;
         return true;
     }
 
@@ -2339,14 +2387,14 @@ public final class GameState {
         return false;
     }
 
-    public String getSelectedPreparedCarrier() { return selectedPreparedCarrier; }
-    public String getSelectedPreparedPayload() { return selectedPreparedPayload; }
-    public String getSelectedDefenseWeapon() { return selectedDefenseWeapon; }
+    public WeaponId getSelectedPreparedCarrier() { return selectedPreparedCarrier; }
+    public WeaponId getSelectedPreparedPayload() { return selectedPreparedPayload; }
+    public WeaponId getSelectedDefenseWeapon() { return selectedDefenseWeapon; }
 
     /** Source cancelPreAttack discards the already consumed carrier without a refund. */
     public boolean cancelPreparedAttack() {
         if (selectedAction != Action.PREPARED_ATTACK || getHuman().preparedCarrierName == null
-                || "ship".equals(getHuman().preparedCarrierName)) return false;
+                || getHuman().preparedCarrierName == WeaponId.SHIP) return false;
         getHuman().preparedCarrierName = null;
         getHuman().preparedLaunchSlot = -1;
         cancelSelection();
@@ -2364,7 +2412,7 @@ public final class GameState {
     public boolean isSelectedAttackSpy() {
         WeaponState weapon = getHuman().weapons.get(selectedAttackWeapon);
         return selectedAction == Action.ATTACK && weapon != null
-                && "spy".equals(weapon.definition.type);
+                && weapon.definition.id.isSpy();
     }
 
     public void cycleSpyBuilding(int direction) {
@@ -2382,22 +2430,21 @@ public final class GameState {
         selectedSpyBuilding = SPY_BUILDINGS[next];
     }
 
-    public List<String> getAvailableAttackWeapons() {
-        List<String> available = new ArrayList<>();
+    public List<WeaponId> getAvailableAttackWeapons() {
+        List<WeaponId> available = new ArrayList<>();
         for (WeaponState weapon : getHuman().weapons.values()) {
-            String type = weapon.definition.type;
-            boolean soldier = "soldier".equals(type);
-            boolean readySpy = "spy".equals(type)
+            boolean soldier = weapon.definition.id.isSoldier();
+            boolean readySpy = weapon.definition.id.isSpy()
                     && weapon.definition.level <= getHuman().spyReadiness / 25;
             if (weapon.active && availableWeaponStock(0, weapon) > 0
                     && (soldier || readySpy)) {
-                available.add(weapon.definition.name);
+                available.add(weapon.definition.id);
             }
         }
         return Collections.unmodifiableList(available);
     }
 
-    public boolean configureAttack(int targetPlayerId, int cityIndex, String weaponName) {
+    public boolean configureAttack(int targetPlayerId, int cityIndex, WeaponId weaponName) {
         if (selectedAction != Action.ATTACK || targetPlayerId <= 0
                 || targetPlayerId >= players.length || cityIndex < 0 || cityIndex >= 5) {
             return false;
@@ -2405,7 +2452,7 @@ public final class GameState {
         PlayerState target = players[targetPlayerId];
         CityState city = target.getCity(cityIndex);
         WeaponState weapon = getHuman().weapons.get(weaponName);
-        boolean soldier = weapon != null && "soldier".equals(weapon.definition.type);
+        boolean soldier = weapon != null && weapon.definition.id.isSoldier();
         if (!target.alive || totalPopulation(target) <= 0 || city == null
                 || city.populationMillions <= 0
                 || weapon == null || !weapon.active || availableWeaponStock(0, weapon) <= 0
@@ -2416,27 +2463,28 @@ public final class GameState {
         selectedTargetPlayer = targetPlayerId;
         selectedTargetCity = cityIndex;
         selectedAttackWeapon = weaponName;
+        checkpointEmptyAttackWeapon = false;
         selectedActionTargetConfirmed = true;
         return true;
     }
 
     /** Available carrier stock that can be paired with a researched payload. */
-    public List<String> getAvailablePreparedCarriers(int playerId) {
+    public List<WeaponId> getAvailablePreparedCarriers(int playerId) {
         PlayerState player = playerById(playerId);
-        List<String> available = new ArrayList<>();
+        List<WeaponId> available = new ArrayList<>();
         for (WeaponState weapon : player.weapons.values()) {
             if (isCarrier(weapon) && weapon.active
                     && availableWeaponStock(playerId, weapon) > 0
                     && !getAvailablePreparedPayloads(playerId,
-                    weapon.definition.name).isEmpty()) {
-                available.add(weapon.definition.name);
+                    weapon.definition.id).isEmpty()) {
+                available.add(weapon.definition.id);
             }
         }
         return Collections.unmodifiableList(available);
     }
 
     /** Whether this stock routes to Prepared Attack, before releasing an older order. */
-    public boolean isPreparedAttackEquipmentChoice(String weaponName) {
+    public boolean isPreparedAttackEquipmentChoice(WeaponId weaponName) {
         PlayerState human = getHuman();
         WeaponState weapon = human.weapons.get(weaponName);
         return human.preparedCarrierName == null ? isCarrier(weapon)
@@ -2444,46 +2492,46 @@ public final class GameState {
     }
 
     /** Human stock selection permits preparing a carrier before acquiring its payload. */
-    public List<String> getAvailablePreparedCarrierStock(int playerId) {
+    public List<WeaponId> getAvailablePreparedCarrierStock(int playerId) {
         PlayerState player = playerById(playerId);
-        List<String> available = new ArrayList<>();
+        List<WeaponId> available = new ArrayList<>();
         for (WeaponState weapon : player.weapons.values()) {
             if (isCarrier(weapon) && weapon.active && availableWeaponStock(playerId, weapon) > 0)
-                available.add(weapon.definition.name);
+                available.add(weapon.definition.id);
         }
         return Collections.unmodifiableList(available);
     }
 
     /** Compatible stocked payloads for a carrier, in source catalog order. */
-    public List<String> getAvailablePreparedPayloads(int playerId, String carrierName) {
+    public List<WeaponId> getAvailablePreparedPayloads(int playerId, WeaponId carrierName) {
         PlayerState player = playerById(playerId);
         WeaponState carrier = player.weapons.get(carrierName);
-        List<String> available = new ArrayList<>();
+        List<WeaponId> available = new ArrayList<>();
         if (!isCarrier(carrier)) {
             return Collections.unmodifiableList(available);
         }
         for (WeaponState payload : player.weapons.values()) {
             if (isCompatiblePayload(carrier, payload) && payload.active
                     && availableWeaponStock(playerId, payload) > 0) {
-                available.add(payload.definition.name);
+                available.add(payload.definition.id);
             }
         }
         return Collections.unmodifiableList(available);
     }
 
     /** Anti-air and anti-rocket stocks available for a source defense action. */
-    public List<String> getAvailableDefenseWeapons(int playerId) {
+    public List<WeaponId> getAvailableDefenseWeapons(int playerId) {
         PlayerState player = playerById(playerId);
-        List<String> available = new ArrayList<>(2);
-        addAvailableDefense(player, "antiAir", available);
-        addAvailableDefense(player, "antiRocket", available);
+        List<WeaponId> available = new ArrayList<>(2);
+        addAvailableDefense(player, WeaponId.ANTI_AIR, available);
+        addAvailableDefense(player, WeaponId.ANTI_ROCKET, available);
         return Collections.unmodifiableList(available);
     }
 
     /** Best stocked counter for any enemy carrier currently in launch-ready state. */
-    public String getCounterWeaponForPreparedThreat(int defenderId) {
+    public WeaponId getCounterWeaponForPreparedThreat(int defenderId) {
         for (int attackerId : getPreparedThreatPlayerIds(defenderId)) {
-            String counter = getCounterWeaponForThreat(defenderId, attackerId);
+            WeaponId counter = getCounterWeaponForThreat(defenderId, attackerId);
             if (counter != null) {
                 return counter;
             }
@@ -2492,7 +2540,7 @@ public final class GameState {
     }
 
     /** Counter weapon for one specific prepared enemy, or null if no counter is ready. */
-    public String getCounterWeaponForThreat(int defenderId, int attackerId) {
+    public WeaponId getCounterWeaponForThreat(int defenderId, int attackerId) {
         if (attackerId < 0 || attackerId >= players.length) {
             return null;
         }
@@ -2504,12 +2552,12 @@ public final class GameState {
             return null;
         }
         WeaponState carrier = attacker.weapons.get(attacker.preparedCarrierName);
-        if (carrier == null || carrier.definition.counteredBy.isEmpty()) {
+        if (carrier == null || carrier.definition.counteredBy == null) {
             return null;
         }
         WeaponState counter = defender.weapons.get(carrier.definition.counteredBy);
         return counter != null && counter.active && counter.inStock > 0
-                ? counter.definition.name : null;
+                ? counter.definition.id : null;
     }
 
     /** Living, non-ceasefire opponents with a carrier currently prepared to launch. */
@@ -2526,8 +2574,8 @@ public final class GameState {
         return Collections.unmodifiableList(threats);
     }
 
-    private void addAvailableDefense(PlayerState player, String name,
-                                     List<String> destination) {
+    private void addAvailableDefense(PlayerState player, WeaponId name,
+                                     List<WeaponId> destination) {
         WeaponState weapon = player.weapons.get(name);
         if (weapon != null && weapon.active
                 && availableWeaponStock(player.id, weapon) > 0) {
@@ -2535,13 +2583,14 @@ public final class GameState {
         }
     }
 
-    private String firstAvailableDefenseWeapon() {
-        List<String> available = getAvailableDefenseWeapons(0);
-        return available.isEmpty() ? "" : available.get(0);
+    private void resetSelectedDefenseWeapon() {
+        List<WeaponId> available = getAvailableDefenseWeapons(0);
+        checkpointEmptyDefenseWeapon = available.isEmpty();
+        selectedDefenseWeapon = checkpointEmptyDefenseWeapon ? null : available.get(0);
     }
 
     /** Selects a carrier for the first half of a strike. */
-    public boolean configurePreparedCarrier(String carrierName) {
+    public boolean configurePreparedCarrier(WeaponId carrierName) {
         if (selectedAction != Action.PREPARED_ATTACK || getHuman().preparedCarrierName != null
                 || !getAvailablePreparedCarrierStock(0).contains(carrierName)) {
             return false;
@@ -2554,7 +2603,7 @@ public final class GameState {
 
     /** Selects the target and payload for a previously prepared strike. */
     public boolean configurePreparedLaunch(int targetPlayerId, int cityIndex,
-                                           String payloadName) {
+                                           WeaponId payloadName) {
         if (selectedAction != Action.PREPARED_ATTACK
                 || getHuman().preparedCarrierName == null
                 || targetPlayerId <= 0 || targetPlayerId >= players.length
@@ -2567,7 +2616,7 @@ public final class GameState {
         WeaponState payload = getHuman().weapons.get(payloadName);
         if (!target.alive || city == null || city.populationMillions <= 0
                 || target.hasCeasefireWith(0)
-                || carrier == null || "ship".equals(carrier.definition.type)
+                || carrier == null || carrier.definition.id == WeaponId.SHIP
                 || !isCompatiblePayload(carrier, payload) || !payload.active
                 || availableWeaponStock(0, payload) <= 0) {
             return false;
@@ -2582,7 +2631,7 @@ public final class GameState {
 
     /** Adds one same-nation payload/city pair for a prepared carrier ship. */
     public boolean configurePreparedShipStrike(int targetPlayerId, int cityIndex,
-                                                String payloadName) {
+                                                WeaponId payloadName) {
         if (selectedAction != Action.PREPARED_ATTACK
                 || getHuman().preparedCarrierName == null
                 || targetPlayerId <= 0 || targetPlayerId >= players.length
@@ -2593,7 +2642,7 @@ public final class GameState {
         CityState city = target.getCity(cityIndex);
         WeaponState carrier = getHuman().weapons.get(getHuman().preparedCarrierName);
         WeaponState payload = getHuman().weapons.get(payloadName);
-        if (carrier == null || !"ship".equals(carrier.definition.type)
+        if (carrier == null || carrier.definition.id != WeaponId.SHIP
                 || !target.alive || city == null || city.populationMillions <= 0
                 || target.hasCeasefireWith(0)
                 || !selectedShipStrikes.isEmpty()
@@ -2614,7 +2663,7 @@ public final class GameState {
         return true;
     }
 
-    private int availableShipPayloadStock(String payloadName, boolean replacingOldest) {
+    private int availableShipPayloadStock(WeaponId payloadName, boolean replacingOldest) {
         WeaponState payload = getHuman().weapons.get(payloadName);
         if (payload == null) {
             return 0;
@@ -2651,7 +2700,7 @@ public final class GameState {
     }
 
     /** Current preview reservations for one ship payload, without a list wrapper. */
-    public int getSelectedShipPayloadUseCount(String payloadName) {
+    public int getSelectedShipPayloadUseCount(WeaponId payloadName) {
         int count = 0;
         for (int index = 0; index < selectedShipStrikes.size(); index++) {
             if (selectedShipStrikes.get(index).payloadName.equals(payloadName)) count++;
@@ -2664,12 +2713,13 @@ public final class GameState {
     }
 
     /** Chooses an anti-air or anti-rocket device for this turn's defense slot. */
-    public boolean configureDefense(String weaponName) {
+    public boolean configureDefense(WeaponId weaponName) {
         if (selectedAction != Action.DEFENSE
                 || !getAvailableDefenseWeapons(0).contains(weaponName)) {
             return false;
         }
         selectedDefenseWeapon = weaponName;
+        checkpointEmptyDefenseWeapon = false;
         return true;
     }
 
@@ -2682,7 +2732,7 @@ public final class GameState {
                     && getAvailablePreparedCarrierStock(0).contains(selectedPreparedCarrier);
         }
         WeaponState carrier = getHuman().weapons.get(getHuman().preparedCarrierName);
-        if (carrier != null && "ship".equals(carrier.definition.type)) {
+        if (carrier != null && carrier.definition.id == WeaponId.SHIP) {
             return canAcceptPreparedShipAttack();
         }
         PlayerState target = selectedTargetPlayer > 0 && selectedTargetPlayer < players.length
@@ -2705,7 +2755,7 @@ public final class GameState {
         if (!target.alive || target.hasCeasefireWith(0) || carrier == null) {
             return false;
         }
-        Map<String, Integer> selectedPayloads = new LinkedHashMap<>();
+        Map<WeaponId, Integer> selectedPayloads = new LinkedHashMap<>();
         for (ShipStrike strike : selectedShipStrikes) {
             CityState city = target.getCity(strike.cityIndex);
             WeaponState payload = getHuman().weapons.get(strike.payloadName);
@@ -2718,7 +2768,7 @@ public final class GameState {
             Integer count = selectedPayloads.get(strike.payloadName);
             selectedPayloads.put(strike.payloadName, count == null ? 1 : count + 1);
         }
-        for (Map.Entry<String, Integer> selected : selectedPayloads.entrySet()) {
+        for (Map.Entry<WeaponId, Integer> selected : selectedPayloads.entrySet()) {
             WeaponState payload = getHuman().weapons.get(selected.getKey());
             if (availableWeaponStock(0, payload) < selected.getValue()) {
                 return false;
@@ -2736,20 +2786,17 @@ public final class GameState {
         if (weapon == null) {
             return false;
         }
-        String type = weapon.definition.type;
-        return "rocket".equals(type) || "plane".equals(type) || "sub".equals(type)
-                || "ship".equals(type) || "space".equals(type);
+        return weapon.definition.id.isCarrier();
     }
 
     static boolean isCompatiblePayload(WeaponState carrier, WeaponState payload) {
         if (!isCarrier(carrier) || payload == null) {
             return false;
         }
-        if ("space".equals(carrier.definition.type)) {
-            return "specialLoad".equals(payload.definition.type);
+        if (carrier.definition.id == WeaponId.SPACE) {
+            return payload.definition.id == WeaponId.SPECIAL_LOAD;
         }
-        String payloadType = payload.definition.type;
-        return "rocketload".equals(payloadType)
+        return payload.definition.id.isRocketLoad()
                 && payload.definition.level <= carrier.definition.level;
     }
 
@@ -2792,7 +2839,7 @@ public final class GameState {
         if (direction == 0 || selectedAction != Action.ATTACK) {
             return;
         }
-        List<String> available = getAvailableAttackWeapons();
+        List<WeaponId> available = getAvailableAttackWeapons();
         if (available.isEmpty()) {
             return;
         }
@@ -2821,14 +2868,15 @@ public final class GameState {
                 && city.populationMillions > 0
                 && weapon != null && weapon.active
                 && availableWeaponStock(0, weapon) > 0
-                && ("soldier".equals(weapon.definition.type)
+                && (weapon.definition.id.isSoldier()
                 ? !target.hasCeasefireWith(getHuman().id)
                 : canUseSpy(getHuman(), weapon));
     }
 
-    private String firstAvailableAttackWeapon() {
-        List<String> available = getAvailableAttackWeapons();
-        return available.isEmpty() ? "" : available.get(0);
+    private void resetSelectedAttackWeapon() {
+        List<WeaponId> available = getAvailableAttackWeapons();
+        checkpointEmptyAttackWeapon = available.isEmpty();
+        selectedAttackWeapon = checkpointEmptyAttackWeapon ? null : available.get(0);
     }
 
     /** Stock already marked in-use by queued source turn actions. */
@@ -2843,15 +2891,15 @@ public final class GameState {
             }
             if ((order.action == Action.ATTACK || order.action == Action.DEFENSE
                     || (order.action == Action.PREPARED_ATTACK && order.prepareCarrier))
-                    && weapon.definition.name.equals(order.weaponName)) {
+                    && weapon.definition.id.equals(order.weaponName)) {
                 reserved++;
             }
             if (order.action == Action.PREPARED_ATTACK) {
-                if (weapon.definition.name.equals(order.payloadName)) {
+                if (weapon.definition.id.equals(order.payloadName)) {
                     reserved++;
                 }
                 for (ShipStrike strike : order.shipStrikes) {
-                    if (weapon.definition.name.equals(strike.payloadName)) {
+                    if (weapon.definition.id.equals(strike.payloadName)) {
                         reserved++;
                     }
                 }
@@ -3042,6 +3090,11 @@ public final class GameState {
                 selectedAction == Action.PREPARED_ATTACK
                         && getHuman().preparedCarrierName == null,
                 selectedSpyBuilding, selectedDiplomacyOption, selectedShipStrikes);
+        if (selectedAction == Action.DEFENSE) {
+            order.checkpointEmptyWeapon = checkpointEmptyDefenseWeapon;
+        } else if (selectedAction != Action.PREPARED_ATTACK) {
+            order.checkpointEmptyWeapon = checkpointEmptyAttackWeapon;
+        }
         if (selectedAction == Action.PRODUCTION && selectedProductionUsesSlider) {
             order.sliderProductionBudgets = new LinkedHashMap<>();
             for (String category : STARTING_PRODUCTION_CATEGORIES) {
@@ -3060,11 +3113,11 @@ public final class GameState {
         selectedActionTargetConfirmed = false;
         selectedResearchTechnologies.clear();
         resetTargetFromMapSelection();
-        selectedAttackWeapon = firstAvailableAttackWeapon();
+        resetSelectedAttackWeapon();
         selectedPreparedCarrier = null;
         selectedPreparedPayload = null;
         selectedShipStrikes.clear();
-        selectedDefenseWeapon = firstAvailableDefenseWeapon();
+        resetSelectedDefenseWeapon();
         selectedDiplomacyOption = 0;
         resetProductionSelection();
         return true;
@@ -3075,13 +3128,14 @@ public final class GameState {
         selectedActionTargetConfirmed = false;
         selectedResearchTechnologies.clear();
         resetTargetFromMapSelection();
-        selectedAttackWeapon = firstAvailableAttackWeapon();
+        resetSelectedAttackWeapon();
         resetProductionSelection();
         selectedDiplomacyOption = 0;
         selectedPreparedCarrier = null;
         selectedPreparedPayload = null;
         selectedShipStrikes.clear();
         selectedDefenseWeapon = null;
+        checkpointEmptyDefenseWeapon = false;
         selectedSpyBuilding = "spyCenter";
     }
 
@@ -3157,7 +3211,7 @@ public final class GameState {
         return order == null ? -1 : order.targetCityIndex;
     }
 
-    public String getQueuedWeaponName(int slot) {
+    public WeaponId getQueuedWeaponName(int slot) {
         ActionOrder order = queuedOrderAt(slot);
         return order == null ? null : order.weaponName;
     }
@@ -3234,32 +3288,32 @@ public final class GameState {
                 [difficulty];
     }
 
-    public int getWeaponStock(int playerId, String name) {
+    public int getWeaponStock(int playerId, WeaponId name) {
         PlayerState player = playerById(playerId);
         WeaponState weapon = player.weapons.get(name);
         return weapon == null ? 0 : weapon.inStock;
     }
 
-    public boolean isWeaponActive(int playerId, String name) {
+    public boolean isWeaponActive(int playerId, WeaponId name) {
         PlayerState player = playerById(playerId);
         WeaponState weapon = player.weapons.get(name);
         return weapon != null && weapon.active;
     }
 
     /** Returns whether a weapon is temporarily unavailable due to biological contamination. */
-    public boolean isWeaponBioloaded(int playerId, String name) {
+    public boolean isWeaponBioloaded(int playerId, WeaponId name) {
         WeaponState weapon = playerById(playerId).weapons.get(name);
         return weapon != null && weapon.bioloaded;
     }
 
     /** Available human stock excludes already queued orders, as source inUse does. */
-    public int getAvailableWeaponStock(int playerId, String name) {
+    public int getAvailableWeaponStock(int playerId, WeaponId name) {
         PlayerState player = playerById(playerId);
         WeaponState weapon = player.weapons.get(name);
         return weapon == null ? 0 : Math.max(0, availableWeaponStock(playerId, weapon));
     }
 
-    public int getWeaponStock(String name) {
+    public int getWeaponStock(WeaponId name) {
         return getWeaponStock(0, name);
     }
 
@@ -3554,12 +3608,12 @@ public final class GameState {
         updateTurnUpkeep();
         clearPreviousBiologicalEffects();
         long[] spyMoneyBases = new long[players.length];
-        Map<Integer, Map<String, Integer>> spyWeaponStockBases = new LinkedHashMap<>();
+        Map<Integer, Map<WeaponId, Integer>> spyWeaponStockBases = new LinkedHashMap<>();
         for (PlayerState player : players) {
             spyMoneyBases[player.id] = player.moneyMillions;
-            Map<String, Integer> weaponStocks = new LinkedHashMap<>();
+            Map<WeaponId, Integer> weaponStocks = new LinkedHashMap<>();
             for (WeaponState weapon : player.weapons.values()) {
-                weaponStocks.put(weapon.definition.name, weapon.inStock);
+                weaponStocks.put(weapon.definition.id, weapon.inStock);
             }
             spyWeaponStockBases.put(player.id, weaponStocks);
         }
@@ -4224,7 +4278,7 @@ public final class GameState {
             if (researcher.id == 0) {
                 invalidateResearchChoices();
             }
-            WeaponState weapon = researcher.weapons.get(technology.name);
+            WeaponState weapon = researcher.weaponForTechnology(technology.name);
             if (weapon != null) {
                 weapon.active = true;
             }
@@ -4237,7 +4291,7 @@ public final class GameState {
     private void resolveAttack(ActionOrder order, List<ActionOrder> turnOrders,
                                TurnPopulationChanges populationChanges,
                                long[] spyMoneyBases,
-                               Map<Integer, Map<String, Integer>> spyWeaponStockBases,
+                               Map<Integer, Map<WeaponId, Integer>> spyWeaponStockBases,
                                List<SpyOutcome> spyOutcomes) {
         PlayerState attacker = playerById(order.playerId);
         PlayerState defender = playerById(order.targetPlayerId);
@@ -4254,7 +4308,7 @@ public final class GameState {
             order.hasBattleRegardResult = true;
             return;
         }
-        boolean spyMission = weapon != null && "spy".equals(weapon.definition.type);
+        boolean spyMission = weapon != null && weapon.definition.id.isSpy();
         // Readiness constrains mission selection. The source's high-cash spy-alert
         // override can dispatch the highest stocked spy regardless of readiness, and
         // the battle result handler does not revalidate readiness for queued missions.
@@ -4287,15 +4341,16 @@ public final class GameState {
             return;
         }
         int casualties = 0;
-        if ("soldier".equals(weapon.definition.type)) {
+        if (weapon.definition.id.isSoldier()) {
             int rolledCasualties = sourceDirectAttackCasualties(
                     weapon.definition.maxKillsMillions, random);
             casualties = populationChanges.addBattleCasualties(city,
                     rolledCasualties);
-            lastTurnCombatEvents.add(new CombatEvent(CombatEventType.DIRECT_ATTACK,
-                    attacker.id, defender.id, city.index, weapon.definition.name, null,
-                    casualties, null, order.actionBuildingSlot, -1, -1,
-                    order.battleStartNum));
+            lastTurnCombatEvents.add(CombatEvent.directAttack(attacker.id, defender.id,
+                            city.index, weapon.definition.id, casualties)
+                    .launchSlot(order.actionBuildingSlot)
+                    .battleStartNum(order.battleStartNum)
+                    .build());
             recordLargestBattle(attacker, defender, casualties);
             order.battleRegardLoss = casualties;
             order.hasBattleRegardResult = true;
@@ -4414,34 +4469,34 @@ public final class GameState {
                 if (weapon == null) {
                     return null;
                 }
-                if ("spy".equals(weapon.definition.type)) {
+                if (weapon.definition.id.isSpy()) {
                     return order.spyBuilding == null ? "spyCenter" : order.spyBuilding;
                 }
-                return "soldier".equals(weapon.definition.type)
-                        ? sourceDirectAttackBuildingFrame(weapon.definition.name) : null;
+                return weapon.definition.id.isSoldier()
+                        ? sourceDirectAttackBuildingFrame(weapon.definition.id) : null;
             case PREPARED_ATTACK:
                 if (weapon == null) {
                     return null;
                 }
-                if ("rocket".equals(weapon.definition.type)) {
+                if (weapon.definition.id.isRocket()) {
                     return "silo";
                 }
-                if ("plane".equals(weapon.definition.type)) {
+                if (weapon.definition.id.isPlane()) {
                     return "airfield";
                 }
-                if ("sub".equals(weapon.definition.type)) {
+                if (weapon.definition.id == WeaponId.SUB) {
                     return "sub";
                 }
-                if ("ship".equals(weapon.definition.type)) {
+                if (weapon.definition.id == WeaponId.SHIP) {
                     return "ship";
                 }
-                if ("space".equals(weapon.definition.type)) {
+                if (weapon.definition.id == WeaponId.SPACE) {
                     return "space";
                 }
                 return null;
             case DEFENSE:
                 return weapon == null ? null
-                        : sourceDefenseBuildingFrame(weapon.definition.name);
+                        : sourceDefenseBuildingFrame(weapon.definition.id);
             default:
                 return null;
         }
@@ -4449,7 +4504,7 @@ public final class GameState {
 
     private boolean isSpyWeapon(ActionOrder order) {
         WeaponState weapon = playerById(order.playerId).weapons.get(order.weaponName);
-        return weapon != null && "spy".equals(weapon.definition.type);
+        return weapon != null && weapon.definition.id.isSpy();
     }
 
     /** Battle.createBattleScriptVars groups eligible records, then retains player/slot order. */
@@ -4484,8 +4539,8 @@ public final class GameState {
             case PREPARED_ATTACK:
                 if (!order.prepareCarrier) return 2;
                 WeaponState carrier = playerById(order.playerId).weapons.get(order.weaponName);
-                return carrier != null && ("sub".equals(carrier.definition.type)
-                        || "ship".equals(carrier.definition.type)) ? 2 : -1;
+                return carrier != null && (carrier.definition.id == WeaponId.SUB
+                        || carrier.definition.id == WeaponId.SHIP) ? 2 : -1;
             case PROPAGANDA:
                 return 3;
             case DIPLOMACY:
@@ -4503,7 +4558,7 @@ public final class GameState {
         if (order.action == Action.ATTACK) return isSpyWeapon(order);
         if (order.action == Action.PREPARED_ATTACK) {
             WeaponState carrier = playerById(order.playerId).weapons.get(order.weaponName);
-            return carrier != null && "sub".equals(carrier.definition.type);
+            return carrier != null && carrier.definition.id == WeaponId.SUB;
         }
         return false;
     }
@@ -4543,8 +4598,8 @@ public final class GameState {
         }
         // fireDefense changes a matched counter's still clip to its fire clip.
         // An unused defense retains the source label-bearing still artwork.
-        if ("antiAir".equals(order.weaponName)) return "antiAir_still";
-        if ("antiRocket".equals(order.weaponName)) return "antiRocket_still";
+        if (order.weaponName == WeaponId.ANTI_AIR) return "antiAir_still";
+        if (order.weaponName == WeaponId.ANTI_ROCKET) return "antiRocket_still";
         return order.actionBuildingFrameName;
     }
 
@@ -4590,8 +4645,8 @@ public final class GameState {
 
     private static ActionOrder findCounterDefense(List<ActionOrder> defenses,
                                                    int defenderId,
-                                                   String counterName) {
-        if (counterName == null || counterName.isEmpty()) {
+                                                   WeaponId counterName) {
+        if (counterName == null) {
             return null;
         }
         for (ActionOrder defense : defenses) {
@@ -4602,24 +4657,24 @@ public final class GameState {
         return null;
     }
 
-    private static String sourceDirectAttackBuildingFrame(String weaponName) {
-        if ("soldier1".equals(weaponName)) {
+    private static String sourceDirectAttackBuildingFrame(WeaponId weaponName) {
+        if (weaponName == WeaponId.SOLDIER1) {
             return "base";
         }
-        if ("soldier2".equals(weaponName) || "soldier3".equals(weaponName)) {
+        if (weaponName == WeaponId.SOLDIER2 || weaponName == WeaponId.SOLDIER3) {
             return "helipad";
         }
-        if ("soldier4".equals(weaponName)) {
+        if (weaponName == WeaponId.SOLDIER4) {
             return "hatch";
         }
         return null;
     }
 
-    static String sourceDefenseBuildingFrame(String weaponName) {
-        if ("antiAir".equals(weaponName)) {
+    static String sourceDefenseBuildingFrame(WeaponId weaponName) {
+        if (weaponName == WeaponId.ANTI_AIR) {
             return "antiAir_fire";
         }
-        if ("antiRocket".equals(weaponName)) {
+        if (weaponName == WeaponId.ANTI_ROCKET) {
             return "antiRocket_fire";
         }
         return null;
@@ -4629,7 +4684,7 @@ public final class GameState {
         PlayerState defender = playerById(order.playerId);
         WeaponState counter = defender.weapons.get(order.weaponName);
         if (counter == null || !counter.active || counter.inStock <= 0
-                || !"anti".equals(counter.definition.type)) {
+                || !counter.definition.id.isCounter()) {
             addMessage(defender, "Defense cancelled: counter stock is no longer available.");
             return;
         }
@@ -4657,7 +4712,7 @@ public final class GameState {
 
         PlayerState defender = playerById(order.targetPlayerId);
         WeaponState carrier = attacker.weapons.get(order.weaponName);
-        if (carrier != null && "ship".equals(carrier.definition.type)) {
+        if (carrier != null && carrier.definition.id == WeaponId.SHIP) {
             resolveShipPreparedAttack(order, attacker, defender, carrier,
                     resolvedDefenses, biologicalEffects, populationChanges);
             return;
@@ -4676,13 +4731,13 @@ public final class GameState {
         attacker.preparedCarrierName = null;
         attacker.preparedLaunchSlot = -1;
         battleStockUses.add(payload);
-        if ("space".equals(carrier.definition.type)) {
+        if (carrier.definition.id == WeaponId.SPACE) {
             battleSatelliteLaunches[attacker.id]++;
         }
         int rolledCasualties = sourceStrikeCasualties(payload.definition.maxKillsMillions,
                 attacker.human, defender.human);
         boolean intercepted = false;
-        String counterName = carrier.definition.counteredBy;
+        WeaponId counterName = carrier.definition.counteredBy;
         ActionOrder counterDefense = findCounterDefense(resolvedDefenses, defender.id,
                 counterName);
         if (counterDefense != null) {
@@ -4693,24 +4748,27 @@ public final class GameState {
             // callback applies special-leader hostility even after interception.
             order.battleRegardLoss = attacker.human ? 40 : 0;
             order.hasBattleRegardResult = true;
-            lastTurnCombatEvents.add(new CombatEvent(CombatEventType.STRIKE_INTERCEPTED,
-                    attacker.id, defender.id, city.index, carrier.definition.name,
-                    payload.definition.name, 0, counterName, order.actionBuildingSlot,
-                    counterDefense.actionBuildingSlot, -1, order.battleStartNum));
+            lastTurnCombatEvents.add(CombatEvent.interceptedStrike(attacker.id, defender.id,
+                            city.index, carrier.definition.id, payload.definition.id)
+                    .launchSlot(order.actionBuildingSlot)
+                    .counter(counterName, counterDefense.actionBuildingSlot)
+                    .battleStartNum(order.battleStartNum)
+                    .build());
             return;
         }
 
-        if (order.payloadName.startsWith("bioload")) {
-            int bioLevel = order.payloadName.charAt(order.payloadName.length() - 1) - '0';
+        if (order.payloadName.isBioload()) {
+            int bioLevel = payload.definition.level;
             biologicalEffects.add(createBiologicalEffect(defender, city, bioLevel));
         }
         int casualties = populationChanges.addBattleCasualties(city, rolledCasualties);
-        lastTurnCombatEvents.add(new CombatEvent(CombatEventType.STRIKE_IMPACT,
-                attacker.id, defender.id, city.index, carrier.definition.name,
-                payload.definition.name, casualties,
-                counterDefense == null ? null : counterName, order.actionBuildingSlot,
-                counterDefense == null ? -1 : counterDefense.actionBuildingSlot,
-                -1, order.battleStartNum, order.payloadName.startsWith("bioload")));
+        CombatEvent.Builder strike = CombatEvent.strikeImpact(attacker.id, defender.id,
+                        city.index, carrier.definition.id, payload.definition.id, casualties)
+                .launchSlot(order.actionBuildingSlot)
+                .battleStartNum(order.battleStartNum)
+                .bioload(payload.definition.id.isBioload());
+        if (counterDefense != null) strike.counter(counterName, counterDefense.actionBuildingSlot);
+        lastTurnCombatEvents.add(strike.build());
         recordLargestBattle(attacker, defender, casualties);
         // Human orders retain an empty source ship_attack_arr. The presenter's
         // missing three casualty entries produce its 40-point regard fallback.
@@ -4733,7 +4791,7 @@ public final class GameState {
             addMessage(attacker, "Ship strike cancelled: target or payload sequence is unavailable.");
             return;
         }
-        Map<String, Integer> payloadUse = new LinkedHashMap<>();
+        Map<WeaponId, Integer> payloadUse = new LinkedHashMap<>();
         for (ShipStrike strike : order.shipStrikes) {
             CityState city = defender.getCity(strike.cityIndex);
             WeaponState payload = attacker.weapons.get(strike.payloadName);
@@ -4746,7 +4804,7 @@ public final class GameState {
             Integer count = payloadUse.get(strike.payloadName);
             payloadUse.put(strike.payloadName, count == null ? 1 : count + 1);
         }
-        for (Map.Entry<String, Integer> used : payloadUse.entrySet()) {
+        for (Map.Entry<WeaponId, Integer> used : payloadUse.entrySet()) {
             WeaponState payload = attacker.weapons.get(used.getKey());
             if (payload.inStock < used.getValue()) {
                 addMessage(attacker, "Ship strike cancelled: selected payload stock is unavailable.");
@@ -4754,7 +4812,7 @@ public final class GameState {
             }
         }
 
-        String counterName = carrier.definition.counteredBy;
+        WeaponId counterName = carrier.definition.counteredBy;
         ActionOrder counterDefense = findCounterDefense(resolvedDefenses, defender.id,
                 counterName);
         boolean hasMatchingDefense = counterDefense != null;
@@ -4766,13 +4824,12 @@ public final class GameState {
                     payload.definition.maxKillsMillions, random);
             boolean counterRollIntercepts = shipCounterRollIntercepts(random);
             boolean intercepted = hasMatchingDefense && counterRollIntercepts;
-            if (!intercepted && payload.definition.name.startsWith("bioload")) {
-                int level = payload.definition.name.charAt(
-                        payload.definition.name.length() - 1) - '0';
+            if (!intercepted && payload.definition.id.isBioload()) {
+                int level = payload.definition.level;
                 biologicalEffects.add(createBiologicalEffect(defender,
                         defender.getCity(strike.cityIndex), level));
             }
-            results.add(new ShipStrikeResult(strike, payload.definition.name,
+            results.add(new ShipStrikeResult(strike, payload.definition.id,
                     rolledCasualties, intercepted,
                     order.shipStrikes.size() - 1 - strikeIndex));
         }
@@ -4782,11 +4839,10 @@ public final class GameState {
         // backward, so mixed payload levels consume different slices of RNG.
         for (int index = order.shipStrikes.size() - 1; index >= 0; index--) {
             ShipStrike strike = order.shipStrikes.get(index);
-            if (!strike.payloadName.startsWith("bioload")) {
+            if (!strike.payloadName.isBioload()) {
                 continue;
             }
-            int level = strike.payloadName.charAt(
-                    strike.payloadName.length() - 1) - '0';
+            int level = WeaponCatalog.byId(strike.payloadName).level;
             biologicalEffects.add(createBiologicalEffect(defender,
                     defender.getCity(strike.cityIndex), level));
         }
@@ -4803,22 +4859,23 @@ public final class GameState {
             int casualties;
             if (result.intercepted) {
                 casualties = 0;
-                lastTurnCombatEvents.add(new CombatEvent(
-                        CombatEventType.STRIKE_INTERCEPTED, attacker.id, defender.id,
-                        city.index, carrier.definition.name, result.payloadName, 0,
-                        counterName, -1, counterDefense.actionBuildingSlot,
-                        result.sourcePlaneIndex, order.battleStartNum,
-                        result.payloadName.startsWith("bioload")));
+                lastTurnCombatEvents.add(CombatEvent.interceptedStrike(attacker.id, defender.id,
+                                city.index, carrier.definition.id, result.payloadName)
+                        .counter(counterName, counterDefense.actionBuildingSlot)
+                        .shipPayloadIndex(result.sourcePlaneIndex)
+                        .battleStartNum(order.battleStartNum)
+                        .bioload(result.payloadName.isBioload())
+                        .build());
             } else {
                 casualties = populationChanges.addBattleCasualties(city,
                         result.rolledCasualties);
-                lastTurnCombatEvents.add(new CombatEvent(CombatEventType.STRIKE_IMPACT,
-                        attacker.id, defender.id, city.index, carrier.definition.name,
-                        result.payloadName, casualties,
-                        hasMatchingDefense ? counterName : null, -1,
-                        hasMatchingDefense ? counterDefense.actionBuildingSlot : -1,
-                        result.sourcePlaneIndex, order.battleStartNum,
-                        result.payloadName.startsWith("bioload")));
+                CombatEvent.Builder impact = CombatEvent.strikeImpact(attacker.id, defender.id,
+                                city.index, carrier.definition.id, result.payloadName, casualties)
+                        .shipPayloadIndex(result.sourcePlaneIndex)
+                        .battleStartNum(order.battleStartNum)
+                        .bioload(result.payloadName.isBioload());
+                if (hasMatchingDefense) impact.counter(counterName, counterDefense.actionBuildingSlot);
+                lastTurnCombatEvents.add(impact.build());
                 totalCasualties += casualties;
                 recordLargestBattle(attacker, defender, casualties);
                 // The source checks the un-clamped ship result before applying
@@ -4903,7 +4960,7 @@ public final class GameState {
         for (int i = 0; i < attempts && !sourceWeaponArray.isEmpty(); i++) {
             WeaponState weapon = sourceWeaponArray.get(random.nextInt(sourceWeaponArray.size()));
             if (weapon.active) {
-                effect.disabledWeapons.add(weapon.definition.name);
+                effect.disabledWeapons.add(weapon.definition.id);
             }
         }
         return effect;
@@ -4914,12 +4971,12 @@ public final class GameState {
             PlayerState target = playerById(effect.targetPlayerId);
             target.bioloaded = true;
             target.bioloadedActions.addAll(effect.disabledActions);
-            for (String weaponName : effect.disabledWeapons) {
+            for (WeaponId weaponName : effect.disabledWeapons) {
                 WeaponState weapon = target.weapons.get(weaponName);
                 // Presenter.deactivateAfterBio tests the numeric _stock field's
                 // truthiness. rocket1 has source weaponID 0, so its sampled
                 // entry consumes RNG but does not disable the target's stock.
-                if (weapon != null && !"rocket1".equals(weaponName)) {
+                if (weapon != null && weaponName != WeaponId.ROCKET1) {
                     weapon.active = false;
                     weapon.bioloaded = true;
                 }
@@ -4972,7 +5029,7 @@ public final class GameState {
             }
             // Sub_presenter.turnResults cancels an unused carrier by changing
             // its status. A completed launch has already cleared the ready slot.
-            player.expiredShipPreparation = "ship".equals(player.preparedCarrierName);
+            player.expiredShipPreparation = player.preparedCarrierName == WeaponId.SHIP;
             player.preparedCarrierName = null;
             player.preparedLaunchSlot = -1;
         }
@@ -4981,7 +5038,7 @@ public final class GameState {
     private void resolveSpyAttack(PlayerState attacker, PlayerState defender,
                                   WeaponState spy, List<ActionOrder> turnOrders,
                                   long sourceMoneyBase,
-                                  Map<String, Integer> sourceWeaponStock,
+                                  Map<WeaponId, Integer> sourceWeaponStock,
                                   List<SpyOutcome> outcomes) {
         int level = spy.definition.level;
         int[] statistics = SPY_STATISTICS[level - 1];
@@ -5023,13 +5080,13 @@ public final class GameState {
         for (int index = defenderWeapons.size() - 1; index >= 0; index--) {
             WeaponState targetWeapon = defenderWeapons.get(index);
             int maximumTargetLevel = defender.specialPerson ? 1 : level;
-            Integer sourceStock = sourceWeaponStock.get(targetWeapon.definition.name);
+            Integer sourceStock = sourceWeaponStock.get(targetWeapon.definition.id);
             if (sourceStock != null && sourceStock > 0
                     && targetWeapon.definition.level <= maximumTargetLevel
-                    && !"spy".equals(targetWeapon.definition.type)
+                    && !targetWeapon.definition.id.isSpy()
                     // Source counter weapons live in WeaponStock.counterArr,
                     // outside the weaponArr searched by createSpyStealArray.
-                    && !"anti".equals(targetWeapon.definition.type)) {
+                    && !targetWeapon.definition.id.isCounter()) {
                 availableTargets.add(targetWeapon);
             }
         }
@@ -5051,7 +5108,7 @@ public final class GameState {
         StringBuilder attackerDetails = new StringBuilder();
         StringBuilder defenderDetails = new StringBuilder();
         for (WeaponState targetWeapon : outcome.weapons) {
-            WeaponState matchingWeapon = attacker.weapons.get(targetWeapon.definition.name);
+            WeaponState matchingWeapon = attacker.weapons.get(targetWeapon.definition.id);
             String prettyName = targetWeapon.definition.sourceDisplayName();
             if (matchingWeapon.active) {
                 matchingWeapon.inStock++;
@@ -5113,7 +5170,7 @@ public final class GameState {
     }
 
     static boolean canUseSpy(PlayerState player, WeaponState weapon) {
-        return "spy".equals(weapon.definition.type)
+        return weapon.definition.id.isSpy()
                 && weapon.definition.level <= player.spyReadiness / 25;
     }
 
@@ -5412,8 +5469,8 @@ public final class GameState {
                     appendProductionPurchase(summary, result.purchases, weapon);
                 }
             }
-            appendProductionPurchase(summary, result.purchases, WeaponCatalog.byName("antiAir"));
-            appendProductionPurchase(summary, result.purchases, WeaponCatalog.byName("antiRocket"));
+            appendProductionPurchase(summary, result.purchases, WeaponCatalog.byId(WeaponId.ANTI_AIR));
+            appendProductionPurchase(summary, result.purchases, WeaponCatalog.byId(WeaponId.ANTI_ROCKET));
             addMessage(producer, summary.toString());
         }
         if (result.refundMillions > 0) {
@@ -5421,9 +5478,9 @@ public final class GameState {
         }
     }
 
-    private static void appendProductionPurchase(StringBuilder summary, Map<String, Integer> purchases,
+    private static void appendProductionPurchase(StringBuilder summary, Map<WeaponId, Integer> purchases,
                                                   WeaponCatalog.Definition weapon) {
-        Integer count = purchases.get(weapon.name);
+        Integer count = purchases.get(weapon.id);
         if (count != null) {
             summary.append(" -- ").append(weapon.productionLabel()).append(" x").append(count).append(" <br />");
         }
@@ -5444,7 +5501,7 @@ public final class GameState {
     }
 
     private long resolveProductionInvestment(PlayerState producer, String category, double budget,
-                                             Map<String, Integer> purchases) {
+                                             Map<WeaponId, Integer> purchases) {
         int group = productionGroup(category);
         // A positive allocation visits the source candidate loop even when
         // its budget floors to zero. Its empty draw still advances the RNG.
@@ -5502,20 +5559,20 @@ public final class GameState {
                             && unitsBought < 15) {
                         weapon.inStock++;
                         weapon.investmentMillions -= weapon.definition.costMillions;
-                        purchases.merge(weapon.definition.name, 1, Integer::sum);
+                        purchases.merge(weapon.definition.id, 1, Integer::sum);
                         unitsBought++;
                     }
                 } else if (weapon.definition.costMillions <= remaining) {
                     // Source Easy AI scores selections of spy3/spy4 but does
                     // not purchase them or spend their production budget.
                     boolean blockedEasyAiSpy = !producer.human && difficulty == 0
-                            && ("spy3".equals(weapon.definition.name)
-                            || "spy4".equals(weapon.definition.name));
+                            && (weapon.definition.id == WeaponId.SPY3
+                            || weapon.definition.id == WeaponId.SPY4);
                     if (!blockedEasyAiSpy) {
                         weapon.inStock++;
                         producer.moneyMillions -= weapon.definition.costMillions;
                         remaining -= weapon.definition.costMillions;
-                        purchases.merge(weapon.definition.name, 1, Integer::sum);
+                        purchases.merge(weapon.definition.id, 1, Integer::sum);
                     }
                     addToHighscore(producer, 3, weapon.definition.level);
                 }

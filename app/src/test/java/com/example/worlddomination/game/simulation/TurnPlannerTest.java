@@ -52,7 +52,7 @@ public class TurnPlannerTest {
         GameState altered = new GameState(2, secondRandom);
         altered.getPlayerState(2).moneyMillions = 7654321;
         altered.getPlayerState(2).religion = 1;
-        altered.getPlayerState(2).getWeapons().get("soldier4").inStock = 973147;
+        altered.getPlayerState(2).getWeapons().get(WeaponId.SOLDIER4).inStock = 973147;
         secondRandom.nextDouble();
         queue(original, Action.RESOURCES);
         queue(original, Action.MASS_MEDIA);
@@ -84,8 +84,8 @@ public class TurnPlannerTest {
                 TurnPlan.Order.research(Collections.singletonList("soldier3"), 15));
         assertFalse(TurnPlanner.isLegal(game, actor.id, fundsAndResearch));
         TurnPlan prepareAndLaunch = new TurnPlan(game, actor.id,
-                TurnPlan.Order.prepare("rocket2"),
-                TurnPlan.Order.targeted(Action.PREPARED_ATTACK, 0, 0, "rocket2", "warhead2", null));
+                TurnPlan.Order.prepare(WeaponId.ROCKET2),
+                TurnPlan.Order.targeted(Action.PREPARED_ATTACK, 0, 0, WeaponId.ROCKET2, WeaponId.WARHEAD2, null));
         assertFalse(TurnPlanner.isLegal(game, actor.id, prepareAndLaunch));
 
         List<TurnPlan> candidates = TurnPlanner.candidates(game, actor.id, DecisionRequest.VERSION);
@@ -105,12 +105,12 @@ public class TurnPlannerTest {
     @Test public void revalidationRejectsDoubleUseOfAStockWithOneUnit() {
         GameState game = new GameState(2, 931L);
         GameState.PlayerState actor = game.getPlayerState(1);
-        actor.getWeapons().get("soldier2").inStock = 1;
+        actor.getWeapons().get(WeaponId.SOLDIER2).inStock = 1;
         queue(game, Action.RESOURCES);
         queue(game, Action.MASS_MEDIA);
         game.beginOpponentPlanning();
         TurnPlan.Order attack = TurnPlan.Order.targeted(Action.ATTACK, 0, 0,
-                "soldier2", null, null);
+                WeaponId.SOLDIER2, null, null);
         TurnPlan illegal = new TurnPlan(game, actor.id, attack, attack);
         assertFalse(TurnPlanner.isLegal(game, actor.id, illegal));
         assertTrue(game.finishOpponentPlanning(Collections.singletonMap(actor.id, illegal)).isEmpty());

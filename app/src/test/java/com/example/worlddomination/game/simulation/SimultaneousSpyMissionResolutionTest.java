@@ -16,12 +16,12 @@ public final class SimultaneousSpyMissionResolutionTest {
             city.populationMillions = 0;
         }
         human.populationMillions = 0;
-        GameState.WeaponState spy = human.getWeapons().get("spy1");
+        GameState.WeaponState spy = human.getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
 
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "spy1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SPY1));
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());
@@ -47,18 +47,18 @@ public final class SimultaneousSpyMissionResolutionTest {
             weapon.inStock = 0;
         }
 
-        GameState.WeaponState spy = attacker.getWeapons().get("spy1");
+        GameState.WeaponState spy = attacker.getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 2;
-        GameState.WeaponState acquiredWeapon = attacker.getWeapons().get("soldier1");
+        GameState.WeaponState acquiredWeapon = attacker.getWeapons().get(WeaponId.SOLDIER1);
         acquiredWeapon.active = true;
-        GameState.WeaponState onlyDefenderStock = defender.getWeapons().get("soldier1");
+        GameState.WeaponState onlyDefenderStock = defender.getWeapons().get(WeaponId.SOLDIER1);
         onlyDefenderStock.active = true;
         onlyDefenderStock.inStock = 1;
 
         for (int mission = 0; mission < 2; mission++) {
             state.selectAction(GameState.Action.ATTACK);
-            assertTrue(state.configureAttack(defender.id, 0, "spy1"));
+            assertTrue(state.configureAttack(defender.id, 0, WeaponId.SPY1));
             assertTrue(state.acceptSelectedAction());
         }
 

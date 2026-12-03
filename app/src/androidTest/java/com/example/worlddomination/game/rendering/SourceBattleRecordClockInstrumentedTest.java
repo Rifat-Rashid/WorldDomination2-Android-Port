@@ -12,6 +12,7 @@ import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import java.lang.reflect.Constructor;
@@ -203,7 +204,7 @@ public final class SourceBattleRecordClockInstrumentedTest {
                     assertTrue(setup.toggleOpponent(1));
                     GameState game = new GameState(setup);
                     // The source fixture enables/stocks only soldier3 before queuing.
-                    GameState.WeaponState tankStock = game.getHuman().getWeapons().get("soldier3");
+                    GameState.WeaponState tankStock = game.getHuman().getWeapons().get(WeaponId.SOLDIER3);
                     tankStock.active = true;
                     tankStock.inStock = 1;
                     field(WorldDominationGame.class, "game").set(app, game);
@@ -211,7 +212,7 @@ public final class SourceBattleRecordClockInstrumentedTest {
                             "cityRenderer").get(app)).reset(game);
                     queueAttack(game);
                     game.selectAction(GameState.Action.ATTACK);
-                    assertTrue(game.configureAttack(2, 0, "soldier3"));
+                    assertTrue(game.configureAttack(2, 0, WeaponId.SOLDIER3));
                     assertTrue(game.acceptSelectedAction());
                     invoke(app, "confirmTurnAndPreparePlayback");
                     assertEquals(1, boats(app).size());
@@ -322,14 +323,14 @@ public final class SourceBattleRecordClockInstrumentedTest {
     }
 
     private static void stockSoldiers(GameState state, int count) {
-        GameState.WeaponState soldier = state.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState soldier = state.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         soldier.active = true;
         soldier.inStock = count;
     }
 
     private static void queueAttack(GameState state) {
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "soldier1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SOLDIER1));
         assertTrue(state.acceptSelectedAction());
     }
 

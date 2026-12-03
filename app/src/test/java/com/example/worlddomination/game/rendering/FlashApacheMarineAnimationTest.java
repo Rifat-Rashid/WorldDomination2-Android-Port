@@ -4,6 +4,7 @@ import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 import org.junit.Test;
 
@@ -187,7 +188,7 @@ public final class FlashApacheMarineAnimationTest {
         queueResources(game);
         game.confirmTurn();
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "soldier2"));
+        assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER2));
         assertTrue(game.acceptSelectedAction());
         queueResources(game);
         game.confirmTurn();
@@ -195,7 +196,7 @@ public final class FlashApacheMarineAnimationTest {
         GameState.CombatEvent event = null;
         for (GameState.CombatEvent candidate
                 : game.getLastTurnCombatEventsInSourcePresentationOrder()) {
-            if (candidate.attackerPlayerId == 0 && "soldier2".equals(candidate.weaponName)) {
+            if (candidate.attackerPlayerId == 0 && candidate.weaponName == WeaponId.SOLDIER2) {
                 event = candidate;
             }
         }

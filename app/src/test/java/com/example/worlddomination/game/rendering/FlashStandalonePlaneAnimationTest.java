@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 
@@ -14,7 +15,7 @@ public final class FlashStandalonePlaneAnimationTest {
     public void startsOnSourceTickAndSelectsTheOriginalAircraftCues() {
         FlashBattleRoutes.StandalonePlaneStrike fighterRoute =
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 2, 0, 1,
-                        "plane1", false);
+                        WeaponId.PLANE1, false);
         FlashStandalonePlaneAnimation fighter = new FlashStandalonePlaneAnimation(
                 fighterRoute, 3, 2, "explosion_warhead_1",
                 OriginalAudio.Cue.EXPLOSION_MEDIUM);
@@ -33,7 +34,7 @@ public final class FlashStandalonePlaneAnimationTest {
 
         FlashStandalonePlaneAnimation bomber = new FlashStandalonePlaneAnimation(
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 2, 0, 1,
-                        "plane2", false), 1, 0, "explosion_bioload_2",
+                        WeaponId.PLANE2, false), 1, 0, "explosion_bioload_2",
                 OriginalAudio.Cue.EXPLOSION_MEDIUM3);
         assertTrue(bomber.loopsFlightCue());
         assertEquals(OriginalAudio.Cue.CARRIERJET_TAKEOFF, bomber.getTakeoffCue());
@@ -44,7 +45,7 @@ public final class FlashStandalonePlaneAnimationTest {
     public void reproducesSourceLiftOffAlphaScaleAndShadowTiming() {
         FlashStandalonePlaneAnimation animation = new FlashStandalonePlaneAnimation(
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 2, 0, 1,
-                        "plane1", false), 2, 0, "explosion_warhead_1",
+                        WeaponId.PLANE1, false), 2, 0, "explosion_warhead_1",
                 OriginalAudio.Cue.EXPLOSION_MEDIUM);
         FlashStandalonePlaneAnimation.Actor actor = animation.getActor();
 
@@ -76,7 +77,7 @@ public final class FlashStandalonePlaneAnimationTest {
             int target = (attacker + 1) % BattlefieldCityLayout.PLAYER_COUNT;
             FlashBattleRoutes.StandalonePlaneStrike route =
                     FlashBattleRoutes.createStandalonePlaneStrike(attacker, target,
-                            attacker, 1, attacker % 2 == 0 ? "plane1" : "plane2", false);
+                            attacker, 1, attacker % 2 == 0 ? WeaponId.PLANE1 : WeaponId.PLANE2, false);
             FlashStandalonePlaneAnimation animation = new FlashStandalonePlaneAnimation(
                     route, attacker + 1, 0, "explosion_warhead_3",
                     OriginalAudio.Cue.EXPLOSION_LARGE);
@@ -118,7 +119,7 @@ public final class FlashStandalonePlaneAnimationTest {
     public void emitsSourceSizedFighterAndBomberTrailsFromOriginalTickThresholds() {
         FlashBattleRoutes.StandalonePlaneStrike fighterRoute =
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 2, 0, 1,
-                        "plane1", false);
+                        WeaponId.PLANE1, false);
         FlashStandalonePlaneAnimation fighter = new FlashStandalonePlaneAnimation(
                 fighterRoute, 3, 0, "explosion_warhead_1",
                 OriginalAudio.Cue.EXPLOSION_MEDIUM);
@@ -136,7 +137,7 @@ public final class FlashStandalonePlaneAnimationTest {
 
         FlashBattleRoutes.StandalonePlaneStrike bomberRoute =
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 2, 0, 1,
-                        "plane2", false);
+                        WeaponId.PLANE2, false);
         FlashStandalonePlaneAnimation bomber = new FlashStandalonePlaneAnimation(
                 bomberRoute, 1, 0, "explosion_bioload_2",
                 OriginalAudio.Cue.EXPLOSION_MEDIUM3);
@@ -153,7 +154,7 @@ public final class FlashStandalonePlaneAnimationTest {
     public void standaloneTrailRandomnessIsRepeatableAndDoesNotControlGameState() {
         FlashBattleRoutes.StandalonePlaneStrike route =
                 FlashBattleRoutes.createStandalonePlaneStrike(4, 1, 2, 2,
-                        "plane2", false);
+                        WeaponId.PLANE2, false);
         FlashStandalonePlaneAnimation first = new FlashStandalonePlaneAnimation(
                 route, 4, 3, "explosion_warhead_2",
                 OriginalAudio.Cue.EXPLOSION_MEDIUM);
@@ -177,7 +178,7 @@ public final class FlashStandalonePlaneAnimationTest {
     public void successfulBombUsesTheFlashFlyOffWindowAndRemovesItsSmoke() {
         FlashBattleRoutes.StandalonePlaneStrike route =
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 2, 1, 1,
-                        "plane1", false);
+                        WeaponId.PLANE1, false);
         FlashStandalonePlaneAnimation animation = new FlashStandalonePlaneAnimation(
                 route, 3, 0, "explosion_warhead_1",
                 OriginalAudio.Cue.EXPLOSION_MEDIUM);
@@ -208,7 +209,7 @@ public final class FlashStandalonePlaneAnimationTest {
     public void interceptedAircraftResolvesAtTheCityAndImpactSignalIsOneShot() {
         FlashBattleRoutes.StandalonePlaneStrike route =
                 FlashBattleRoutes.createStandalonePlaneStrike(3, 1, 4, 2,
-                        "plane2", true);
+                        WeaponId.PLANE2, true);
         FlashStandalonePlaneAnimation animation = new FlashStandalonePlaneAnimation(
                 route, 4, 0, "explosion003", OriginalAudio.Cue.EXPLOSION_SMALL3);
         int impacts = 0;
@@ -228,7 +229,7 @@ public final class FlashStandalonePlaneAnimationTest {
     public void rejectsInvalidAnimationInputs() {
         FlashBattleRoutes.StandalonePlaneStrike route =
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 0, 1,
-                        "plane1", false);
+                        WeaponId.PLANE1, false);
         org.junit.Assert.assertThrows(IllegalArgumentException.class,
                 () -> new FlashStandalonePlaneAnimation(null, 1, 0, null, null));
         org.junit.Assert.assertThrows(IllegalArgumentException.class,

@@ -4,12 +4,12 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.CityState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
 import java.lang.reflect.Field;
-import java.util.Collections;
 import java.util.Random;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -25,7 +25,7 @@ public final class SourcePreparedTargetOrderTest {
         assertEquals(GameState.Action.PREPARED_ATTACK, decision.action);
         assertEquals(s.target.id, decision.targetPlayerId);
         assertEquals("descending keys overwrite until lowest eligible slot", 2, decision.targetCityIndex);
-        assertEquals("warhead1", decision.payloadName);
+        assertEquals(WeaponId.WARHEAD1, decision.payloadName);
     }
 
     @Test public void noEligibleCityUsesRandomPopulatedFallbackAndOneExtraDraw() throws Exception {
@@ -99,14 +99,14 @@ public final class SourcePreparedTargetOrderTest {
             }
             target.moneyMillions = 0;
             for (GameState.WeaponState weapon : actor.getWeapons().values()) weapon.inStock = 0;
-            GameState.WeaponState carrier = actor.getWeapons().get("rocket1");
+            GameState.WeaponState carrier = actor.getWeapons().get(WeaponId.ROCKET1);
             carrier.active = true;
-            GameState.WeaponState payload = actor.getWeapons().get("warhead1");
+            GameState.WeaponState payload = actor.getWeapons().get(WeaponId.WARHEAD1);
             payload.active = true; payload.inStock = 1;
             kills = payload.definition.maxKillsMillions;
             assertTrue(kills > 0);
             Field f = GameState.PlayerState.class.getDeclaredField("preparedCarrierName");
-            f.setAccessible(true); f.set(actor, "rocket1");
+            f.setAccessible(true); f.set(actor, WeaponId.ROCKET1);
         }
         void populations(int... values) {
             assertEquals(5, values.length);
@@ -114,7 +114,7 @@ public final class SourcePreparedTargetOrderTest {
         }
         OpponentAI.Decision plan(Random random) {
             return OpponentAI.planAction(game, actor, GameState.Action.ATTACK, random, 1,
-                    Collections.<String, Integer>emptyMap());
+                    new OpponentAI.PlannedWeaponUse());
         }
     }
     private static final class CountingRandom extends Random {

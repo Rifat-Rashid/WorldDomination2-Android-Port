@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.audio;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 
 import java.io.File;
@@ -152,24 +153,24 @@ public final class OriginalAudioTest {
                         GameState.CombatEventType.DIRECT_ATTACK, null));
         assertEquals(OriginalAudio.Cue.EXPLOSION_SMALL3,
                 OriginalAudio.cueForCombatEvent(
-                        GameState.CombatEventType.STRIKE_INTERCEPTED, "warhead4"));
+                        GameState.CombatEventType.STRIKE_INTERCEPTED, WeaponId.WARHEAD4));
         assertEquals(OriginalAudio.Cue.EXPLOSION_SMALL3,
                 OriginalAudio.cueForCombatEvent(
-                        GameState.CombatEventType.STRIKE_IMPACT, "warhead1"));
+                        GameState.CombatEventType.STRIKE_IMPACT, WeaponId.WARHEAD1));
         assertEquals(OriginalAudio.Cue.EXPLOSION_MEDIUM3,
                 OriginalAudio.cueForCombatEvent(
-                        GameState.CombatEventType.STRIKE_IMPACT, "bioload2"));
+                        GameState.CombatEventType.STRIKE_IMPACT, WeaponId.BIOLOAD2));
         assertEquals(OriginalAudio.Cue.EXPLOSION_MEDIUM,
                 OriginalAudio.cueForCombatEvent(
-                        GameState.CombatEventType.STRIKE_IMPACT, "warhead3"));
+                        GameState.CombatEventType.STRIKE_IMPACT, WeaponId.WARHEAD3));
         assertEquals(OriginalAudio.Cue.EXPLOSION_LARGE2,
                 OriginalAudio.cueForCombatEvent(
-                        GameState.CombatEventType.STRIKE_IMPACT, "warhead4"));
+                        GameState.CombatEventType.STRIKE_IMPACT, WeaponId.WARHEAD4));
         assertEquals(OriginalAudio.Cue.EXPLOSION_LARGE,
                 OriginalAudio.cueForCombatEvent(
-                        GameState.CombatEventType.STRIKE_IMPACT, "bioload4"));
+                        GameState.CombatEventType.STRIKE_IMPACT, WeaponId.BIOLOAD4));
         assertNull(OriginalAudio.cueForCombatEvent(
-                GameState.CombatEventType.STRIKE_IMPACT, "unmapped-payload"));
+                GameState.CombatEventType.STRIKE_IMPACT, WeaponId.ROCKET1));
         assertNull(OriginalAudio.cueForCombatEvent(null, null));
         assertNull(OriginalAudio.cueForCombatEvent((GameState.CombatEvent) null));
     }

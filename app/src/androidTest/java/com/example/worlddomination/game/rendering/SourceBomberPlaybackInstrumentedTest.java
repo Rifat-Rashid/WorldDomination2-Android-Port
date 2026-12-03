@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
 import org.junit.Test;
@@ -308,7 +309,7 @@ public final class SourceBomberPlaybackInstrumentedTest {
                     break;
                 case "preAttack":
                     game.selectAction(GameState.Action.PREPARED_ATTACK);
-                    assertTrue(game.configurePreparedCarrier(options.getString("weapon")));
+                    assertTrue(game.configurePreparedCarrier(WeaponId.fromSourceId(options.getString("weapon"))));
                     break;
                 default: throw new AssertionError("Unexpected legal source action");
             }
@@ -321,7 +322,7 @@ public final class SourceBomberPlaybackInstrumentedTest {
             assertTrue(game.respondToDiplomacyProposal(false));
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertEquals("preAttack", schedule.get(schedule.size - 1).getString("action"));
-        assertTrue(game.configurePreparedLaunch(1, 2, "warhead1"));
+        assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.WARHEAD1));
         assertTrue(game.acceptSelectedAction());
         game.selectAction(GameState.Action.RESOURCES);
         assertTrue(game.acceptSelectedAction());
@@ -332,7 +333,7 @@ public final class SourceBomberPlaybackInstrumentedTest {
     private static void assertPlaneEvent(GameState game, JsonValue source) {
         GameState.CombatEvent found = null;
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
-            if (event.attackerPlayerId != 0 || !"plane2".equals(event.weaponName))
+            if (event.attackerPlayerId != 0 || event.weaponName != WeaponId.PLANE2)
                 continue;
             assertNull("one human bomber event", found);
             found = event;

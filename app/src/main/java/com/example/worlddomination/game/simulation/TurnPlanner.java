@@ -9,7 +9,7 @@ import com.example.worlddomination.game.simulation.TurnPlan.Order;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -42,9 +42,9 @@ public final class TurnPlanner {
         List<Order> influence = propagandaChoices(state, actor);
         List<Order> diplomacy = diplomacyChoices(state, actor);
         List<Order> defense = new ArrayList<>();
-        for (String counter : state.getAvailableDefenseWeapons(actorId)) {
+        for (WeaponId counter : state.getAvailableDefenseWeapons(actorId)) {
             if (actor.human || state.getPreparedThreatPlayerIds(actorId).stream().anyMatch(
-                    threat -> counter.equals(state.getCounterWeaponForThreat(actorId, threat)))) {
+                    threat -> counter == state.getCounterWeaponForThreat(actorId, threat))) {
                 defense.add(Order.targeted(Action.DEFENSE, -1, -1, counter, null, null));
             }
         }
@@ -106,7 +106,7 @@ public final class TurnPlanner {
     private static List<Order> launchCompanions(Order launch, List<Order> attacks, GameState state) {
         if (launch.payloadName == null) return attacks;
         CityState target = state.getPlayerState(launch.targetPlayerId).getCity(launch.targetCityIndex);
-        int minimumDamage = WeaponCatalog.byName(launch.payloadName).maxKillsMillions * 2 / 3;
+        int minimumDamage = WeaponCatalog.byId(launch.payloadName).maxKillsMillions * 2 / 3;
         if (target.populationMillions > minimumDamage) return attacks;
         List<Order> companions = new ArrayList<>(attacks);
         companions.removeIf(attack -> attack.targetPlayerId == launch.targetPlayerId
@@ -159,15 +159,15 @@ public final class TurnPlanner {
                 || left.prepareCarrier != right.prepareCarrier
                 || !left.technologies.equals(right.technologies)
                 || !left.productionBudgets.equals(right.productionBudgets)
-                || !Objects.equals(left.weaponName, right.weaponName)
-                || !Objects.equals(left.payloadName, right.payloadName)
+                || left.weaponName != right.weaponName
+                || left.payloadName != right.payloadName
                 || !Objects.equals(left.spyBuilding, right.spyBuilding)
                 || left.shipStrikes.size() != right.shipStrikes.size()) return false;
         for (int i = 0; i < left.shipStrikes.size(); i++) {
             ShipStrike a = left.shipStrikes.get(i);
             ShipStrike b = right.shipStrikes.get(i);
             if (a.targetPlayerId != b.targetPlayerId || a.cityIndex != b.cityIndex
-                    || !a.payloadName.equals(b.payloadName)) return false;
+                    || a.payloadName != b.payloadName) return false;
         }
         return true;
     }
@@ -180,12 +180,12 @@ public final class TurnPlanner {
             }
             for (WeaponState weapon : actor.getWeapons().values()) {
                 if (!weapon.active || weapon.inStock <= 0 || (spy
-                        ? !GameState.canUseSpy(actor, weapon) : !"soldier".equals(weapon.definition.type))) {
+                        ? !GameState.canUseSpy(actor, weapon) : !weapon.definition.id.isSoldier())) {
                     continue;
                 }
                 for (CityState city : target.getCities()) {
                     if (city.populationMillions <= 0) continue;
-                    String weaponName = weapon.definition.name;
+                    WeaponId weaponName = weapon.definition.id;
                     double value = spy ? weapon.definition.level * 10 + city.populationMillions / 20d
                             : battleValue(actor, target, city, weapon.definition.maxKillsMillions);
                     choices.add(new RankedOrder(Order.targeted(Action.ATTACK, target.id, city.index,
@@ -207,32 +207,32 @@ public final class TurnPlanner {
     }
 
     private static List<Order> preparedAttacks(GameState state, PlayerState actor) {
-        String carrierName = actor.getPreparedCarrierName();
+        WeaponId carrierName = actor.getPreparedCarrierName();
         List<RankedOrder> choices = new ArrayList<>();
         if (carrierName == null) {
-            List<String> carriers = actor.human ? state.getAvailablePreparedCarrierStock(actor.id)
+            List<WeaponId> carriers = actor.human ? state.getAvailablePreparedCarrierStock(actor.id)
                     : state.getAvailablePreparedCarriers(actor.id);
-            for (String carrier : carriers) {
+            for (WeaponId carrier : carriers) {
                 int power = 0;
-                for (String payload : state.getAvailablePreparedPayloads(actor.id, carrier)) {
-                    power = Math.max(power, WeaponCatalog.byName(payload).maxKillsMillions);
+                for (WeaponId payload : state.getAvailablePreparedPayloads(actor.id, carrier)) {
+                    power = Math.max(power, WeaponCatalog.byId(payload).maxKillsMillions);
                 }
                 choices.add(new RankedOrder(Order.prepare(carrier), power));
             }
             return ranked(choices);
         }
 
-        List<String> payloads = state.getAvailablePreparedPayloads(actor.id, carrierName);
+        List<WeaponId> payloads = state.getAvailablePreparedPayloads(actor.id, carrierName);
         for (PlayerState target : state.getPlayers()) {
             if (!isHostile(actor, target)) continue;
-            if ("ship".equals(carrierName)) {
+            if (carrierName == WeaponId.SHIP) {
                 addShipPlan(actor, target, carrierName, payloads, choices);
                 continue;
             }
             for (CityState city : target.getCities()) {
                 if (city.populationMillions <= 0) continue;
-                for (String payload : payloads) {
-                    int power = WeaponCatalog.byName(payload).maxKillsMillions;
+                for (WeaponId payload : payloads) {
+                    int power = WeaponCatalog.byId(payload).maxKillsMillions;
                     choices.add(new RankedOrder(Order.targeted(Action.PREPARED_ATTACK,
                             target.id, city.index, carrierName, payload, null),
                             battleValue(actor, target, city, power)));
@@ -242,24 +242,24 @@ public final class TurnPlanner {
         return ranked(choices);
     }
 
-    private static void addShipPlan(PlayerState actor, PlayerState target, String carrier,
-                                    List<String> payloads, List<RankedOrder> choices) {
+    private static void addShipPlan(PlayerState actor, PlayerState target, WeaponId carrier,
+                                    List<WeaponId> payloads, List<RankedOrder> choices) {
         List<CityState> cities = new ArrayList<>(target.getCities());
         cities.sort(Comparator.comparingInt((CityState city) -> city.populationMillions).reversed());
-        List<String> strongest = new ArrayList<>(payloads);
-        strongest.sort(Comparator.comparingInt((String payload) ->
-                WeaponCatalog.byName(payload).maxKillsMillions).reversed());
+        List<WeaponId> strongest = new ArrayList<>(payloads);
+        strongest.sort(Comparator.comparingInt((WeaponId payload) ->
+                WeaponCatalog.byId(payload).maxKillsMillions).reversed());
         List<ShipStrike> strikes = new ArrayList<>();
         int index = 0;
         double value = 0;
-        for (String payload : strongest) {
+        for (WeaponId payload : strongest) {
             for (int copy = 0; copy < actor.getWeaponStockByName(payload) && index < 3; copy++) {
                 CityState city = cities.get(index);
                 if (city.populationMillions <= 0) city = cities.get(0);
                 if (city.populationMillions <= 0) continue;
                 strikes.add(new ShipStrike(target.id, city.index, payload));
                 value += battleValue(actor, target, city,
-                        WeaponCatalog.byName(payload).maxKillsMillions);
+                        WeaponCatalog.byId(payload).maxKillsMillions);
                 index++;
             }
         }
@@ -292,7 +292,9 @@ public final class TurnPlanner {
     }
 
     private static double researchValue(PlayerState actor, TechnologyCatalog.Definition technology) {
-        return 6 + technology.strengthWeight + actor.getDesiredStock(technology.name) / 4d
+        WeaponCatalog.Definition equipment = WeaponCatalog.byTechnology(technology.name);
+        int desiredStock = equipment == null ? 0 : actor.getDesiredStock(equipment.id);
+        return 6 + technology.strengthWeight + desiredStock / 4d
                 + (technology.group == 4 ? 8 : 0)
                 + (technology.group == 2 && actor.hasTechnology("rocket1") ? 6 : 0)
                 + (technology.group == 1 && actor.hasTechnology("warhead1") ? 5 : 0);
@@ -315,7 +317,7 @@ public final class TurnPlanner {
             for (WeaponState weapon : actor.getWeapons().values()) {
                 if (weapon.definition.productionGroup == group && weapon.active && weapon.inStock < 4
                         && allocation > weapon.definition.costMillions) {
-                    double shortage = Math.max(0, actor.getDesiredStock(weapon.definition.name)
+                    double shortage = Math.max(0, actor.getDesiredStock(weapon.definition.id)
                             - weapon.inStock) / 10d;
                     value = Math.max(value, (4 - weapon.inStock) * 2 + shortage
                             + weapon.definition.level + (group == 4 ? 6 : 0));
@@ -400,7 +402,7 @@ public final class TurnPlanner {
         int budget = actor.turnMoneyMillions;
         int offerCost = 0;
         Set<String> research = new HashSet<>();
-        Map<String, Integer> stockUses = new HashMap<>();
+        Map<WeaponId, Integer> stockUses = new EnumMap<>(WeaponId.class);
         Order first = plan.orders.get(0);
         Order second = plan.orders.get(1);
         if (first.action == second.action && (first.action == Action.PREPARED_ATTACK
@@ -422,7 +424,7 @@ public final class TurnPlanner {
     }
 
     private static boolean validateOrder(GameState state, PlayerState actor, Order order, int budget,
-                                         Set<String> research, Map<String, Integer> stockUses) {
+                                         Set<String> research, Map<WeaponId, Integer> stockUses) {
         PlayerState target = order.targetPlayerId < 0 ? null : state.getPlayerState(order.targetPlayerId);
         boolean other = target != null && target.alive && target.id != actor.id;
         boolean hostile = other && isHostile(actor, target);
@@ -453,12 +455,12 @@ public final class TurnPlanner {
                 }
                 return total > 0 && total <= order.reservedMillions;
             case ATTACK:
-                return city && weapon != null && ((hostile && "soldier".equals(weapon.definition.type))
+                return city && weapon != null && ((hostile && weapon.definition.id.isSoldier())
                         || GameState.canUseSpy(actor, weapon)) && reserve(weapon, stockUses);
             case DEFENSE:
-                return weapon != null && "anti".equals(weapon.definition.type)
+                return weapon != null && weapon.definition.id.isCounter()
                         && (actor.human || state.getPreparedThreatPlayerIds(actor.id).stream().anyMatch(
-                        threat -> order.weaponName.equals(state.getCounterWeaponForThreat(actor.id, threat))))
+                        threat -> order.weaponName == state.getCounterWeaponForThreat(actor.id, threat)))
                         && reserve(weapon, stockUses);
             case PROPAGANDA:
                 return hostile && city;
@@ -473,8 +475,8 @@ public final class TurnPlanner {
                 if (order.prepareCarrier) return actor.getPreparedCarrierName() == null
                         && (actor.human || !state.getAvailablePreparedPayloads(actor.id, order.weaponName).isEmpty())
                         && reserve(weapon, stockUses);
-                if (!hostile || !city || !order.weaponName.equals(actor.getPreparedCarrierName())) return false;
-                if ("ship".equals(weapon.definition.type)) {
+                if (!hostile || !city || order.weaponName != actor.getPreparedCarrierName()) return false;
+                if (weapon.definition.id == WeaponId.SHIP) {
                     if (order.shipStrikes.isEmpty() || order.shipStrikes.size() > 3) return false;
                     for (ShipStrike strike : order.shipStrikes) {
                         if (strike.targetPlayerId != target.id || !populated(target, strike.cityIndex)
@@ -493,13 +495,13 @@ public final class TurnPlanner {
         return city != null && city.populationMillions > 0;
     }
 
-    private static boolean reservePayload(PlayerState actor, Map<String, Integer> stockUses,
-                                          WeaponState carrier, String payloadName) {
+    private static boolean reservePayload(PlayerState actor, Map<WeaponId, Integer> stockUses,
+                                          WeaponState carrier, WeaponId payloadName) {
         WeaponState payload = actor.getWeapons().get(payloadName);
         return GameState.isCompatiblePayload(carrier, payload) && reserve(payload, stockUses);
     }
 
-    private static boolean reserve(WeaponState weapon, Map<String, Integer> stockUses) {
-        return weapon.active && stockUses.merge(weapon.definition.name, 1, Integer::sum) <= weapon.inStock;
+    private static boolean reserve(WeaponState weapon, Map<WeaponId, Integer> stockUses) {
+        return weapon.active && stockUses.merge(weapon.definition.id, 1, Integer::sum) <= weapon.inStock;
     }
 }

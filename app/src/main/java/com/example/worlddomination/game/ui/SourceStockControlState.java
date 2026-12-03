@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.ui;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.WeaponCatalog;
 
 /** Source Btn_stock switch state and number, independent of drawing. */
@@ -17,31 +18,31 @@ public final class SourceStockControlState {
     private SourceStockControlState() { }
 
     /** Mirrors Sub_Presenter_interface.updateView's stock state order. */
-    public static int state(GameState game, SourceActionMenuState menu, String weaponName) {
+    public static int state(GameState game, SourceActionMenuState menu, WeaponId weaponName) {
         GameState.WeaponState weapon = weapon(game, weaponName);
         if (weapon == null) return UNAVAILABLE;
         GameState.Action action = game.getSelectedAction();
         int result = isStockAction(action) && !weapon.active ? INACTIVE : eligible(game, weapon, action)
                 ? ELIGIBLE : UNAVAILABLE;
         if (isStockAction(action) && menu != null
-                && weaponName.equals(menu.getSelectedEquipment())) result = SELECTED;
+                && weaponName == menu.getSelectedEquipment()) result = SELECTED;
         // Presenter forcibly resets Satellite outside a selected Space Rocket.
-        if ("specialLoad".equals(weaponName)
-                && !"space".equals(selectedCarrier(game))) result = UNAVAILABLE;
+        if (weaponName == WeaponId.SPECIAL_LOAD
+                && selectedCarrier(game) != WeaponId.SPACE) result = UNAVAILABLE;
         return result;
     }
 
     /** The source's -1 means a dash; queued and preview use consume the visible count. */
     public static int displayedCount(GameState game, SourceActionMenuState menu,
-                                     String weaponName) {
+                                     WeaponId weaponName) {
         GameState.WeaponState weapon = weapon(game, weaponName);
         if (weapon == null || !weapon.active) return -1;
         int count = game.getAvailableWeaponStock(0, weaponName);
         if (game.getSelectedAction() == GameState.Action.PREPARED_ATTACK
-                && "ship".equals(game.getPreparedCarrierName(0))) {
+                && game.getPreparedCarrierName(0) == WeaponId.SHIP) {
             count -= game.getSelectedShipPayloadUseCount(weaponName);
         } else if (isStockAction(game.getSelectedAction()) && menu != null
-                && weaponName.equals(menu.getSelectedEquipment())) {
+                && weaponName == menu.getSelectedEquipment()) {
             count--;
         }
         return Math.max(0, count);
@@ -70,13 +71,13 @@ public final class SourceStockControlState {
 
     public static boolean usesGrayLabel(int state) { return state == INACTIVE; }
 
-    private static GameState.WeaponState weapon(GameState game, String name) {
+    private static GameState.WeaponState weapon(GameState game, WeaponId name) {
         if (game == null || name == null) return null;
         return game.getHuman().getWeapons().get(name);
     }
 
-    private static String selectedCarrier(GameState game) {
-        String prepared = game.getPreparedCarrierName(0);
+    private static WeaponId selectedCarrier(GameState game) {
+        WeaponId prepared = game.getPreparedCarrierName(0);
         return prepared == null ? game.getSelectedPreparedCarrier() : prepared;
     }
 
@@ -84,26 +85,20 @@ public final class SourceStockControlState {
                                     GameState.Action action) {
         if (weapon.inStock <= 0) return false; // Source weaponInStock is raw stock.
         WeaponCatalog.Definition definition = weapon.definition;
-        String type = definition.type;
+        WeaponId id = definition.id;
         if (action == GameState.Action.ATTACK) {
-            return ("soldier".equals(type) || "spy".equals(type))
-                    && (!"spy".equals(type)
+            return (id.isSoldier() || id.isSpy())
+                    && (!id.isSpy()
                     || game.getSpyReadiness() >= definition.level * 25);
         }
-        if (action == GameState.Action.DEFENSE) return "anti".equals(type);
+        if (action == GameState.Action.DEFENSE) return id.isCounter();
         if (action != GameState.Action.PREPARED_ATTACK) return false;
-        String carrierName = game.getPreparedCarrierName(0);
-        if (carrierName == null) return isCarrier(type);
-        if ("specialLoad".equals(type)) return "space".equals(carrierName);
-        if (!"rocketload".equals(type)) return false;
+        WeaponId carrierName = game.getPreparedCarrierName(0);
+        if (carrierName == null) return id.isCarrier();
+        if (definition.id == WeaponId.SPECIAL_LOAD) return carrierName == WeaponId.SPACE;
+        if (!id.isRocketLoad()) return false;
         GameState.WeaponState carrier = weapon(game, carrierName);
         return carrier != null && definition.level <= carrier.definition.level;
-    }
-
-    private static boolean isCarrier(String type) {
-        return "rocket".equals(type) || "plane".equals(type)
-                || "sub".equals(type) || "ship".equals(type)
-                || "space".equals(type);
     }
 
     private static boolean isStockAction(GameState.Action action) {

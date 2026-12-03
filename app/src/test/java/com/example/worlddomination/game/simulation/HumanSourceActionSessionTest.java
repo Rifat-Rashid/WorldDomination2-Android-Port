@@ -64,7 +64,7 @@ public final class HumanSourceActionSessionTest {
                 break;
             case 3:
                 game.selectAction(GameState.Action.ATTACK);
-                assertTrue(game.configureAttack(1, 0, "soldier1"));
+                assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER1));
                 break;
             case 4:
                 game.selectAction(GameState.Action.MASS_MEDIA);
@@ -74,7 +74,7 @@ public final class HumanSourceActionSessionTest {
                 break;
             case 5:
                 game.selectAction(GameState.Action.DEFENSE);
-                assertTrue(game.configureDefense("antiAir"));
+                assertTrue(game.configureDefense(WeaponId.ANTI_AIR));
                 break;
             case 6:
                 game.selectAction(GameState.Action.DIPLOMACY);
@@ -85,15 +85,15 @@ public final class HumanSourceActionSessionTest {
                 break;
             case 7:
                 game.selectAction(GameState.Action.ATTACK);
-                assertTrue(game.configureAttack(2, 0, "spy1"));
+                assertTrue(game.configureAttack(2, 0, WeaponId.SPY1));
                 break;
             case 8:
                 game.selectAction(GameState.Action.PREPARED_ATTACK);
-                assertTrue(game.configurePreparedCarrier("rocket1"));
+                assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
                 break;
             case 9:
                 game.selectAction(GameState.Action.PREPARED_ATTACK);
-                assertTrue(game.configurePreparedLaunch(2, 0, "warhead1"));
+                assertTrue(game.configurePreparedLaunch(2, 0, WeaponId.WARHEAD1));
                 break;
             case 10:
                 game.selectAction(GameState.Action.RESEARCH);
@@ -122,8 +122,8 @@ public final class HumanSourceActionSessionTest {
                     .collect(Collectors.joining(","));
             Map<String, Integer> stocks = new TreeMap<>();
             player.getWeapons().forEach((name, weapon) -> {
-                if (!"anti".equals(weapon.definition.type)) {
-                    stocks.put(name, weapon.inStock);
+                if (!weapon.definition.id.isCounter()) {
+                    stocks.put(name.sourceId(), weapon.inStock);
                 }
             });
             String stock = stocks.entrySet().stream()

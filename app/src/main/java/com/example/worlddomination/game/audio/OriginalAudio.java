@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.audio;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
@@ -628,16 +629,16 @@ public final class OriginalAudio {
             return null;
         }
         if (event.type == GameState.CombatEventType.DIRECT_ATTACK
-                && "soldier2".equals(event.weaponName)) {
+                && event.weaponName == WeaponId.SOLDIER2) {
             // Unit.soundAction('marine_shoot') attaches the original Seal gun asset.
             return Cue.SEAL_GUN;
         }
         if (event.type == GameState.CombatEventType.DIRECT_ATTACK
-                && "soldier3".equals(event.weaponName)) {
+                && event.weaponName == WeaponId.SOLDIER3) {
             return Cue.TANK_CHOPPER;
         }
         if (event.type == GameState.CombatEventType.DIRECT_ATTACK
-                && "soldier4".equals(event.weaponName)) {
+                && event.weaponName == WeaponId.SOLDIER4) {
             // Unit.soundAction('suicide_scream') starts as its first source waypoint resolves.
             return Cue.SUICIDE_SCREAM;
         }
@@ -646,7 +647,7 @@ public final class OriginalAudio {
 
     /** Maps the source event kind and Flash payload identifier to an original cue. */
     public static Cue cueForCombatEvent(GameState.CombatEventType type,
-                                        String payloadName) {
+                                        WeaponId payloadName) {
         if (type == null) {
             return null;
         }
@@ -664,23 +665,23 @@ public final class OriginalAudio {
         }
     }
 
-    private static Cue explosionForPayload(String payloadName) {
+    private static Cue explosionForPayload(WeaponId payloadName) {
         if (payloadName == null) {
             return null;
         }
         switch (payloadName) {
-            case "warhead1":
-            case "bioload1":
+            case WARHEAD1:
+            case BIOLOAD1:
                 return Cue.EXPLOSION_SMALL3;
-            case "warhead2":
-            case "bioload2":
+            case WARHEAD2:
+            case BIOLOAD2:
                 return Cue.EXPLOSION_MEDIUM3;
-            case "warhead3":
-            case "bioload3":
+            case WARHEAD3:
+            case BIOLOAD3:
                 return Cue.EXPLOSION_MEDIUM;
-            case "warhead4":
+            case WARHEAD4:
                 return Cue.EXPLOSION_LARGE2;
-            case "bioload4":
+            case BIOLOAD4:
                 return Cue.EXPLOSION_LARGE;
             default:
                 return null;

@@ -3,6 +3,7 @@ package com.example.worlddomination.game.rendering;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
 import org.junit.Test;
@@ -288,7 +289,7 @@ public final class FlashSoldierOneSourceTraceTest {
             }
             game = new GameState(setup);
             game.selectAction(GameState.Action.ATTACK);
-            assertTrue(game.configureAttack(target, city, "soldier1"));
+            assertTrue(game.configureAttack(target, city, WeaponId.SOLDIER1));
             assertTrue(game.acceptSelectedAction());
             game.selectAction(GameState.Action.RESOURCES);
             assertTrue(game.acceptSelectedAction());
@@ -314,7 +315,7 @@ public final class FlashSoldierOneSourceTraceTest {
             int soldierStartNum = 0;
             for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
                 if (event.attackerPlayerId == 0 && event.defenderPlayerId == target
-                        && event.cityIndex == city && "soldier1".equals(event.weaponName)
+                        && event.cityIndex == city && event.weaponName == WeaponId.SOLDIER1
                         && FlashBattleRoutes.supports(event)) {
                     assertEquals("Only one human soldier1 battle record is expected",
                             0, soldierStartNum);

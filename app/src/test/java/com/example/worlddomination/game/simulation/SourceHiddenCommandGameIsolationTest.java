@@ -56,8 +56,8 @@ public final class SourceHiddenCommandGameIsolationTest {
             for (CityState city : player.getCities()) {
                 value.append(':').append(city.populationMillions);
             }
-            for (Map.Entry<String, GameState.WeaponState> weapon : player.getWeapons().entrySet()) {
-                value.append(':').append(weapon.getKey()).append('=')
+            for (Map.Entry<WeaponId, GameState.WeaponState> weapon : player.getWeapons().entrySet()) {
+                value.append(':').append(weapon.getKey().sourceId()).append('=')
                         .append(weapon.getValue().inStock).append('/')
                         .append(weapon.getValue().active);
             }

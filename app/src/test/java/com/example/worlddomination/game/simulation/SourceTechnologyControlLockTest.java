@@ -60,7 +60,7 @@ public final class SourceTechnologyControlLockTest {
             case "attack":
                 game.selectAction(Action.ATTACK);
                 assertTrue(game.configureAttack(control.getInt("target"), control.getInt("city"),
-                        control.getString("weapon")));
+                        WeaponId.fromSourceId(control.getString("weapon"))));
                 break;
             case "propaganda":
                 game.selectAction(Action.PROPAGANDA);

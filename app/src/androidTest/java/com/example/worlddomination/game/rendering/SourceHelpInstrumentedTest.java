@@ -19,6 +19,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.ProductionScreenLayout;
 import com.example.worlddomination.game.ui.SourceHelpState;
 import java.io.File;
@@ -129,7 +130,7 @@ public final class SourceHelpInstrumentedTest {
             tap(app,(Rectangle)field("confirmButton").get(app));
             assertFalse(help.isOpen());assertEquals(0,game.getTurn());
             for(int i=0;i<22;i++)update.invoke(app,1f/24f);
-            assertEquals(1,game.getTurn());assertEquals(5,game.getWeaponStock("rocket1"));
+            assertEquals(1,game.getTurn());assertEquals(5,game.getWeaponStock(WeaponId.ROCKET1));
             assertEquals(86,game.getHuman().moneyMillions);assertEquals(17181,game.getHuman().score);
         });
     }

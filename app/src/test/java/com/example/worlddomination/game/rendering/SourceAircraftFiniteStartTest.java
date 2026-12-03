@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 import com.badlogic.gdx.math.Rectangle;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
@@ -31,7 +32,7 @@ public final class SourceAircraftFiniteStartTest {
                                 String fixtureHash, String provenanceHash) throws Exception {
         FlashBattleRoutes.StandalonePlaneStrike route =
                 FlashBattleRoutes.createStandalonePlaneStrike(0,1,intercepted ? 0 : 2,1,
-                        "plane1",intercepted);
+                        WeaponId.PLANE1,intercepted);
         SourceAircraftPlayback core=SourceAircraftPlayback.forPreparedLaunch(route,null);
         byte[] fixture=resource("source-aircraft-finite-"+name+".tsv");
         assertEquals(fixtureHash,sha256(fixture));
@@ -92,7 +93,7 @@ public final class SourceAircraftFiniteStartTest {
 
     @Test public void slotTwoStartsFromPreparedLocationAndPublishesWaitingPose() {
         FlashBattleRoutes.StandalonePlaneStrike route =
-                FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,2,"plane1",false);
+                FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,2,WeaponId.PLANE1,false);
         SourceAircraftPlayback core=SourceAircraftPlayback.forPreparedLaunch(route,null);
         assertEquals(442.25,core.getX(),0d); assertEquals(296.75,core.getY(),0d);
         assertEquals(0d,core.getRenderX(),0d); assertEquals(0d,core.getRenderY(),0d);
@@ -119,7 +120,7 @@ public final class SourceAircraftFiniteStartTest {
         Rectangle phone = new Rectangle(0f,0f,1194f,552f);
         for(String name:new String[]{"plane1","plane2"}) {
             FlashBattleRoutes.StandalonePlaneStrike route =
-                    FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,name,false);
+                    FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,WeaponId.fromSourceId(name),false);
             ReferenceRandom random=new ReferenceRandom(42);
             FlashStandalonePlaneAnimation plane=FlashStandalonePlaneAnimation.forPreparedLaunch(
                     route,1,0,null,null,random);
@@ -141,7 +142,7 @@ public final class SourceAircraftFiniteStartTest {
     @Test public void firstActiveVisitCountsOnlyRealFighterAndBomberMotion() {
         for(String name:new String[]{"plane1","plane2"}) {
             FlashBattleRoutes.StandalonePlaneStrike route =
-                    FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,name,false);
+                    FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,WeaponId.fromSourceId(name),false);
             FlashStandalonePlaneAnimation plane=FlashStandalonePlaneAnimation.forPreparedLaunch(
                     route,1,0,null,null,new ReferenceRandom(42));
             plane.tickSourceFrame(true);
@@ -156,7 +157,7 @@ public final class SourceAircraftFiniteStartTest {
 
     @Test public void legacyConstructorRepresentsMissingAdapterPreStart() {
         FlashBattleRoutes.StandalonePlaneStrike route =
-                FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,"plane1",false);
+                FlashBattleRoutes.createStandalonePlaneStrike(0,1,2,1,WeaponId.PLANE1,false);
         SourceAircraftPlayback core=new SourceAircraftPlayback(route,null);
         assertTrue(Double.isNaN(core.getX())); assertTrue(Double.isNaN(core.getY()));
         core.presentWaitingFrame(); assertTrue(Double.isNaN(core.getAngle()));

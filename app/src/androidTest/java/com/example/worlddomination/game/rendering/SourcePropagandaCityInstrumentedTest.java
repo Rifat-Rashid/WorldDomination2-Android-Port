@@ -5,6 +5,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -150,41 +151,41 @@ public final class SourcePropagandaCityInstrumentedTest {
         resourcesAndConfirm(game); // 1
 
         production(game, 50, 50, 0);
-        defenseAndConfirm(game, "antiAir"); // 2
+        defenseAndConfirm(game, WeaponId.ANTI_AIR); // 2
         answer(game, 3, 1, true);
-        prepare(game, "plane2");
+        prepare(game, WeaponId.PLANE2);
         resourcesAndConfirm(game); // 3
-        launch(game, 2, "warhead2");
-        defenseAndConfirm(game, "antiAir"); // 4
-        prepare(game, "plane2");
+        launch(game, 2, WeaponId.WARHEAD2);
+        defenseAndConfirm(game, WeaponId.ANTI_AIR); // 4
+        prepare(game, WeaponId.PLANE2);
         resourcesAndConfirm(game); // 5
-        launch(game, 2, "warhead2");
+        launch(game, 2, WeaponId.WARHEAD2);
         resourcesAndConfirm(game); // 6
-        prepare(game, "plane1");
+        prepare(game, WeaponId.PLANE1);
         resourcesAndConfirm(game); // 7
         answer(game, 2, 5, true);
-        launch(game, 4, "warhead1");
+        launch(game, 4, WeaponId.WARHEAD1);
         resourcesAndConfirm(game); // 8
         production(game, 30, 30, 40);
         resourcesAndConfirm(game); // 9
-        prepare(game, "plane2");
+        prepare(game, WeaponId.PLANE2);
         resourcesAndConfirm(game); // 10
-        launch(game, 4, "warhead2");
-        defenseAndConfirm(game, "antiRocket"); // 11
-        prepare(game, "plane1");
-        defenseAndConfirm(game, "antiAir"); // 12
-        launch(game, 4, "warhead1");
+        launch(game, 4, WeaponId.WARHEAD2);
+        defenseAndConfirm(game, WeaponId.ANTI_ROCKET); // 11
+        prepare(game, WeaponId.PLANE1);
+        defenseAndConfirm(game, WeaponId.ANTI_AIR); // 12
+        launch(game, 4, WeaponId.WARHEAD1);
         resourcesAndConfirm(game); // 13
-        prepare(game, "plane1");
-        defenseAndConfirm(game, "antiRocket"); // 14
-        launch(game, 4, "warhead1");
+        prepare(game, WeaponId.PLANE1);
+        defenseAndConfirm(game, WeaponId.ANTI_ROCKET); // 14
+        launch(game, 4, WeaponId.WARHEAD1);
         resourcesAndConfirm(game); // 15
         answer(game, 3, 5, false);
         production(game, 50, 50, 0);
         resourcesAndConfirm(game); // 16
 
         assertEquals(16, game.getTurn());
-        prepare(game, "plane2");
+        prepare(game, WeaponId.PLANE2);
         resources(game); // Turn 17 is resolved through the native game above.
         assertEquals(2, game.getQueuedActionCount());
         return game;
@@ -206,13 +207,13 @@ public final class SourcePropagandaCityInstrumentedTest {
         assertTrue(game.respondToDiplomacyProposal(accept));
     }
 
-    private static void prepare(GameState game, String carrier) {
+    private static void prepare(GameState game, WeaponId carrier) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedCarrier(carrier));
         assertTrue(game.acceptSelectedAction());
     }
 
-    private static void launch(GameState game, int city, String payload) {
+    private static void launch(GameState game, int city, WeaponId payload) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedLaunch(1, city, payload));
         assertTrue(game.acceptSelectedAction());
@@ -228,7 +229,7 @@ public final class SourcePropagandaCityInstrumentedTest {
         assertTrue(game.acceptSelectedAction());
     }
 
-    private static void defenseAndConfirm(GameState game, String counter) {
+    private static void defenseAndConfirm(GameState game, WeaponId counter) {
         game.selectAction(GameState.Action.DEFENSE);
         assertTrue(game.configureDefense(counter));
         assertTrue(game.acceptSelectedAction());

@@ -71,7 +71,7 @@ public final class SourceCarrierFallbackCampaignTest {
             case "attack":
                 game.selectAction(GameState.Action.ATTACK);
                 assertTrue(context, game.configureAttack(control.getInt("target"),
-                        control.getInt("city"), control.getString("weapon")));
+                        control.getInt("city"), WeaponId.fromSourceId(control.getString("weapon"))));
                 break;
             case "propaganda":
                 game.selectAction(GameState.Action.PROPAGANDA);

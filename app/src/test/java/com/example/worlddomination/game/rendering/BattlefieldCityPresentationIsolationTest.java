@@ -2,6 +2,7 @@ package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 import org.junit.Test;
 
@@ -156,7 +157,7 @@ public final class BattlefieldCityPresentationIsolationTest {
         assertTrue(game.acceptSelectedAction());
         game.confirmTurn();
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 2, "soldier4"));
+        assertTrue(game.configureAttack(1, 2, WeaponId.SOLDIER4));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         return game;

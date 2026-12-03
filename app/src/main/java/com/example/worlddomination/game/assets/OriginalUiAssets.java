@@ -1,5 +1,7 @@
 package com.example.worlddomination.game.assets;
 
+import com.example.worlddomination.game.ui.EquipmentCatalog;
+
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
@@ -22,8 +24,8 @@ public final class OriginalUiAssets implements Disposable {
     public final TextureRegion informationPanel;
     private final Texture[] phonePanelTextures = new Texture[3];
     public final TextureRegion[] phonePanel = new TextureRegion[3];
-    private final Texture[] equipmentCardTextures = new Texture[8];
-    public final TextureRegion[] equipmentCards = new TextureRegion[8];
+    private final Texture[] equipmentCardTextures = new Texture[EquipmentCatalog.groups().size()];
+    public final TextureRegion[] equipmentCards = new TextureRegion[EquipmentCatalog.groups().size()];
     private final Texture[] scoreTextures = new Texture[8];
     public final TextureRegion scoreBacking;
     public final TextureRegion scoreWindow;
@@ -94,11 +96,10 @@ public final class OriginalUiAssets implements Disposable {
                 Gdx.files.internal("original/ui/information-panel.png"), true);
         informationPanelTexture.setFilter(TextureFilter.MipMapLinearLinear, TextureFilter.Linear);
         informationPanel = new TextureRegion(informationPanelTexture);
-        String[] equipmentNames = {"rockets", "aircraft", "special", "warheads",
-                "bioloads", "infantry", "intelligence", "defense"};
-        for (int group = 0; group < equipmentNames.length; group++) {
+        for (int group = 0; group < equipmentCards.length; group++) {
+            String asset = EquipmentCatalog.groups().get(group).cardAsset;
             Texture texture = new Texture(Gdx.files.internal(
-                    "original/ui/equipment-cards/" + equipmentNames[group] + ".png"), true);
+                    "original/ui/equipment-cards/" + asset + ".png"), true);
             texture.setFilter(TextureFilter.MipMapLinearLinear, TextureFilter.Linear);
             equipmentCardTextures[group] = texture;
             equipmentCards[group] = new TextureRegion(texture);

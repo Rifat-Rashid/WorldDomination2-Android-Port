@@ -20,6 +20,8 @@ import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
+import com.example.worlddomination.game.ui.EquipmentCatalog;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.MessageHistoryScrollState;
@@ -315,14 +317,14 @@ public final class SourceActionInstructionsInstrumentedTest {
                     sourceTap(app, 55, 258);
                     assertEquals(GameState.Action.DEFENSE, state.getSelectedAction());
                     assertEquals("defenseSelect", menu(app).getKey());
-                    GameState.WeaponState antiAir = state.getHuman().getWeapons().get("antiAir");
+                    GameState.WeaponState antiAir = state.getHuman().getWeapons().get(WeaponId.ANTI_AIR);
                     antiAir.active = true;
                     antiAir.inStock = 1;
                     equipment(app, "antiAir");
                     assertEquals("defense-antiAir", menu(app).getKey());
                     sourceTap(app, 55, 258);
                     assertNull(state.getSelectedAction());
-                    GameState.WeaponState soldier = state.getHuman().getWeapons().get("soldier1");
+                    GameState.WeaponState soldier = state.getHuman().getWeapons().get(WeaponId.SOLDIER1);
                     assertNotNull(soldier);
                     soldier.active = true;
                     // The source stock handler requires inStock - inUse > 0 even
@@ -370,7 +372,7 @@ public final class SourceActionInstructionsInstrumentedTest {
             GameState game = new GameState(setup);
             SettingsSaveLoadInstrumentedTest.installMatch(app, game);
             game.selectAction(GameState.Action.ATTACK);
-            assertTrue(game.configureAttack(1, 4, "spy1"));
+            assertTrue(game.configureAttack(1, 4, WeaponId.SPY1));
             assertTrue(game.selectSpyBuilding("factory"));
             assertTrue(game.acceptSelectedAction());
             game.selectAction(GameState.Action.RESEARCH);
@@ -481,13 +483,13 @@ public final class SourceActionInstructionsInstrumentedTest {
             queueResources(game);
             game.confirmTurn();
 
-            queuePreparation(game, "plane2");
+            queuePreparation(game, WeaponId.PLANE2);
             queueResources(game);
             game.confirmTurn();
-            assertEquals("plane2", game.getHuman().getPreparedCarrierName());
+            assertEquals(WeaponId.PLANE2, game.getHuman().getPreparedCarrierName());
             assertEquals("You GAINED $ 56.000.000 from resources", game.getMessages().get(0));
 
-            queueLaunch(game, 3, 0, "warhead2");
+            queueLaunch(game, 3, 0, WeaponId.WARHEAD2);
             queueResources(game);
             game.confirmTurn();
             GameState.DiplomacyProposal offer = game.getPendingHumanDiplomacyProposal();
@@ -496,13 +498,13 @@ public final class SourceActionInstructionsInstrumentedTest {
             assertEquals(2, offer.optionIndex);
             assertTrue(game.respondToDiplomacyProposal(false));
 
-            queuePreparation(game, "plane1");
-            queueDefense(game, "antiAir");
+            queuePreparation(game, WeaponId.PLANE1);
+            queueDefense(game, WeaponId.ANTI_AIR);
             game.confirmTurn();
-            assertEquals("plane1", game.getHuman().getPreparedCarrierName());
+            assertEquals(WeaponId.PLANE1, game.getHuman().getPreparedCarrierName());
 
-            queueLaunch(game, 1, 1, "warhead1");
-            queueDefense(game, "antiRocket");
+            queueLaunch(game, 1, 1, WeaponId.WARHEAD1);
+            queueDefense(game, WeaponId.ANTI_ROCKET);
             SettingsSaveLoadInstrumentedTest.installMatch(app, game);
             advance(app, 11);
             tap(app, (Rectangle) field("confirmButton").get(app));
@@ -528,19 +530,19 @@ public final class SourceActionInstructionsInstrumentedTest {
         assertTrue(game.acceptSelectedAction());
     }
 
-    private static void queuePreparation(GameState game, String weapon) {
+    private static void queuePreparation(GameState game, WeaponId weapon) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedCarrier(weapon));
         assertTrue(game.acceptSelectedAction());
     }
 
-    private static void queueLaunch(GameState game, int target, int city, String payload) {
+    private static void queueLaunch(GameState game, int target, int city, WeaponId payload) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedLaunch(target, city, payload));
         assertTrue(game.acceptSelectedAction());
     }
 
-    private static void queueDefense(GameState game, String counter) {
+    private static void queueDefense(GameState game, WeaponId counter) {
         game.selectAction(GameState.Action.DEFENSE);
         assertTrue(game.configureDefense(counter));
         assertTrue(game.acceptSelectedAction());
@@ -558,7 +560,7 @@ public final class SourceActionInstructionsInstrumentedTest {
                 SettingsSaveLoadInstrumentedTest.installMatch(app, game);
                 if (propagandaFirst) queueMixedReportPropaganda(app);
                 game.selectAction(GameState.Action.ATTACK);
-                assertTrue(game.configureAttack(1, 4, "spy1"));
+                assertTrue(game.configureAttack(1, 4, WeaponId.SPY1));
                 assertTrue(game.selectSpyBuilding("factory"));
                 assertTrue(game.acceptSelectedAction());
                 if (!propagandaFirst) queueMixedReportPropaganda(app);
@@ -681,9 +683,7 @@ public final class SourceActionInstructionsInstrumentedTest {
     }
 
     private static void equipment(WorldDominationGame app, String name) throws Exception {
-        String[] names = (String[]) field("EQUIPMENT_WEAPON_NAMES").get(null);
-        int index = -1;
-        for (int i = 0; i < names.length; i++) if (name.equals(names[i])) index = i;
+        int index = EquipmentCatalog.rowIndex(WeaponId.fromSourceId(name));
         assertTrue("Fixture weapon must have a stock row", index >= 0);
         ScrollPaneState scroll = (ScrollPaneState) field("equipmentScroll").get(app);
         scroll.moveBy(-scroll.getOffset());

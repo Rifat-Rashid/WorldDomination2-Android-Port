@@ -17,6 +17,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import org.junit.Test;
@@ -108,8 +109,8 @@ public final class SourcePreparedRocketSlotTwoInstrumentedTest {
         BattlefieldCityRenderer cities=(BattlefieldCityRenderer)field(WorldDominationGame.class,"cityRenderer").get(app);
         cities.reset(g);((SourceBattleRecordClock)field(WorldDominationGame.class,"battleRecordClock").get(app)).reset();
         Method step=WorldDominationGame.class.getDeclaredMethod("fixedUpdate",float.class);step.setAccessible(true);
-        decline(g);g.selectAction(GameState.Action.ATTACK);assertTrue(g.configureAttack(1,2,"soldier1"));assertTrue(g.acceptSelectedAction());
-        g.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(g.configurePreparedCarrier("rocket1"));assertTrue(g.acceptSelectedAction());
+        decline(g);g.selectAction(GameState.Action.ATTACK);assertTrue(g.configureAttack(1,2,WeaponId.SOLDIER1));assertTrue(g.acceptSelectedAction());
+        g.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(g.configurePreparedCarrier(WeaponId.ROCKET1));assertTrue(g.acceptSelectedAction());
         call(app,"confirmTurnAndPreparePlayback");
         @SuppressWarnings("unchecked") List<FlashActionBuildingAnimation> buildings=(List<FlashActionBuildingAnimation>)field(WorldDominationGame.class,"actionBuildingAnimations").get(app);
         FlashActionBuildingAnimation prep=null;for(FlashActionBuildingAnimation a:buildings)if(a.playerId==0&&a.slot==2&&"silo".equals(a.frameName))prep=a;
@@ -117,12 +118,12 @@ public final class SourcePreparedRocketSlotTwoInstrumentedTest {
         assertEquals(432.25f,FlashBattleRoutes.actionBuildingPosition(0,2).x,0f);
         assertEquals(296.75f,FlashBattleRoutes.actionBuildingPosition(0,2).y,0f);
         for(int i=0;i<1200&&cities.isBattleActive();i++)step.invoke(app,1f/24f);assertFalse(cities.isBattleActive());
-        decline(g);g.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(g.configurePreparedLaunch(1,2,"bioload1"));assertTrue(g.acceptSelectedAction());
+        decline(g);g.selectAction(GameState.Action.PREPARED_ATTACK);assertTrue(g.configurePreparedLaunch(1,2,WeaponId.BIOLOAD1));assertTrue(g.acceptSelectedAction());
         g.selectAction(GameState.Action.RESOURCES);assertTrue(g.acceptSelectedAction());call(app,"confirmTurnAndPreparePlayback");
         assertEquals(5,g.getTurn());
         GameState.CombatEvent event=null;
         for(GameState.CombatEvent candidate:g.getLastTurnCombatEvents())
-            if(candidate.attackerPlayerId==0 && "rocket1".equals(candidate.weaponName))event=candidate;
+            if(candidate.attackerPlayerId==0 && candidate.weaponName == WeaponId.ROCKET1)event=candidate;
         assertNotNull("source rocket event",event);assertEquals(5,event.battleStartNum);
         assertEquals(2,event.actionBuildingSlot);
         @SuppressWarnings("unchecked") List<SourceRocketDisplayDepths> depths=(List<SourceRocketDisplayDepths>)field(WorldDominationGame.class,"sourceRocketBindings").get(app);

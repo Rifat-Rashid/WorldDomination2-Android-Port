@@ -736,11 +736,11 @@ public final class AiSourceTurnResolutionTraceTest {
             }
         }
 
-        assertEquals(0, game.getPlayerState(1).getWeaponStockByName("plane1"));
-        assertEquals(5, game.getPlayerState(3).getWeaponStockByName("soldier1"));
-        assertEquals(3, game.getPlayerState(3).getWeaponStockByName("soldier2"));
-        assertEquals(4, game.getPlayerState(4).getWeaponStockByName("warhead1"));
-        assertEquals(2, game.getPlayerState(4).getWeaponStockByName("warhead2"));
+        assertEquals(0, game.getPlayerState(1).getWeaponStockByName(WeaponId.PLANE1));
+        assertEquals(5, game.getPlayerState(3).getWeaponStockByName(WeaponId.SOLDIER1));
+        assertEquals(3, game.getPlayerState(3).getWeaponStockByName(WeaponId.SOLDIER2));
+        assertEquals(4, game.getPlayerState(4).getWeaponStockByName(WeaponId.WARHEAD1));
+        assertEquals(2, game.getPlayerState(4).getWeaponStockByName(WeaponId.WARHEAD2));
         assertEquals(Arrays.asList(GameState.Action.RESOURCES,
                         GameState.Action.PREPARED_ATTACK),
                 game.getPlayerState(1).getLastTurnActions());
@@ -778,7 +778,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(1, strike.attackerPlayerId);
         assertEquals(0, strike.defenderPlayerId);
         assertEquals(3, strike.cityIndex);
-        assertEquals("warhead2", strike.payloadName);
+        assertEquals(WeaponId.WARHEAD2, strike.payloadName);
         assertEquals("turn-two strike " + strike.attackerPlayerId + "->"
                         + strike.defenderPlayerId + " city=" + strike.cityIndex
                         + " weapon=" + strike.weaponName + " payload=" + strike.payloadName,
@@ -797,10 +797,10 @@ public final class AiSourceTurnResolutionTraceTest {
                 game.getPlayerState(3).getLastTurnActions());
         assertEquals(Arrays.asList(GameState.Action.RESEARCH, GameState.Action.DIPLOMACY),
                 game.getPlayerState(4).getLastTurnActions());
-        assertEquals(2, game.getPlayerState(1).getWeaponStockByName("warhead1"));
-        assertEquals(0, game.getPlayerState(1).getWeaponStockByName("warhead2"));
-        assertEquals(5, game.getPlayerState(3).getWeaponStockByName("soldier1"));
-        assertEquals(4, game.getPlayerState(3).getWeaponStockByName("soldier2"));
+        assertEquals(2, game.getPlayerState(1).getWeaponStockByName(WeaponId.WARHEAD1));
+        assertEquals(0, game.getPlayerState(1).getWeaponStockByName(WeaponId.WARHEAD2));
+        assertEquals(5, game.getPlayerState(3).getWeaponStockByName(WeaponId.SOLDIER1));
+        assertEquals(4, game.getPlayerState(3).getWeaponStockByName(WeaponId.SOLDIER2));
         assertTrue(game.getPlayerState(4).hasTechnology("warhead3"));
     }
 
@@ -836,7 +836,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertSeededState(game, EXPECTED_THIRD_TURN_PLAYER_STATE,
                 EXPECTED_THIRD_TURN_CITY_POPULATIONS);
         assertEquals("source production buys the available second soldier tier",
-                5, game.getPlayerState(3).getWeaponStockByName("soldier2"));
+                5, game.getPlayerState(3).getWeaponStockByName(WeaponId.SOLDIER2));
         assertEquals("third turn AI, upkeep, score, and production draws match source",
                 EXPECTED_THIRD_TURN_RANDOM_DRAWS, random.draws);
     }
@@ -871,7 +871,7 @@ public final class AiSourceTurnResolutionTraceTest {
                 game.getPlayerState(4).getLastTurnActions());
         assertSeededState(game, EXPECTED_FOURTH_TURN_PLAYER_STATE,
                 EXPECTED_FOURTH_TURN_CITY_POPULATIONS);
-        assertEquals(0, game.getPlayerState(1).getWeaponStockByName("spy3"));
+        assertEquals(0, game.getPlayerState(1).getWeaponStockByName(WeaponId.SPY3));
         assertEquals("fourth-turn spy and settlement draws match source",
                 EXPECTED_FOURTH_TURN_RANDOM_DRAWS, random.draws);
     }
@@ -992,16 +992,16 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(Arrays.asList(GameState.Action.PREPARED_ATTACK,
                         GameState.Action.PRODUCTION),
                 game.getPlayerState(4).getLastTurnActions());
-        assertEquals("seventh-turn source carrier choice is preserved", "rocket1",
+        assertEquals("seventh-turn source carrier choice is preserved", WeaponId.ROCKET1,
                 game.getPreparedCarrierName(4));
         assertEquals("carrier stock is consumed when it is prepared", 1,
-                game.getPlayerState(4).getWeaponStockByName("rocket1"));
+                game.getPlayerState(4).getWeaponStockByName(WeaponId.ROCKET1));
         assertEquals("source production fills warhead tier two", 4,
-                game.getPlayerState(4).getWeaponStockByName("warhead2"));
+                game.getPlayerState(4).getWeaponStockByName(WeaponId.WARHEAD2));
         assertEquals("source production fills soldier tier one", 5,
-                game.getPlayerState(4).getWeaponStockByName("soldier1"));
+                game.getPlayerState(4).getWeaponStockByName(WeaponId.SOLDIER1));
         assertEquals("source production buys one additional spy", 3,
-                game.getPlayerState(4).getWeaponStockByName("spy1"));
+                game.getPlayerState(4).getWeaponStockByName(WeaponId.SPY1));
         assertEquals("seventh-turn AI and settlement draws match source",
                 EXPECTED_SEVENTH_TURN_RANDOM_DRAWS, random.draws);
         assertSeededState(game, EXPECTED_SEVENTH_TURN_PLAYER_STATE,
@@ -1027,7 +1027,7 @@ public final class AiSourceTurnResolutionTraceTest {
             random.clear();
         }
         assertEquals("turn seven leaves the source-selected rocket ready",
-                "rocket1", game.getPreparedCarrierName(4));
+                WeaponId.ROCKET1, game.getPreparedCarrierName(4));
 
         queueHumanTurn(game);
         game.confirmTurn();
@@ -1062,7 +1062,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(4, strike.attackerPlayerId);
         assertEquals(0, strike.defenderPlayerId);
         assertEquals("prepared strike city: " + combatSummary, 1, strike.cityIndex);
-        assertEquals("warhead1", strike.payloadName);
+        assertEquals(WeaponId.WARHEAD1, strike.payloadName);
         assertEquals(18, strike.casualtiesMillions);
         assertSeededState(game, EXPECTED_EIGHTH_TURN_PLAYER_STATE,
                 EXPECTED_EIGHTH_TURN_CITY_POPULATIONS);
@@ -1086,7 +1086,7 @@ public final class AiSourceTurnResolutionTraceTest {
             game.confirmTurn();
             random.clear();
         }
-        int spyStockBefore = game.getPlayerState(4).getWeaponStockByName("spy2");
+        int spyStockBefore = game.getPlayerState(4).getWeaponStockByName(WeaponId.SPY2);
 
         queueHumanTurn(game);
         game.confirmTurn();
@@ -1112,7 +1112,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(0, spy.defenderPlayerId);
         assertEquals("religion", spy.actionBuildingFrame);
         assertEquals("source consumes one ready spy", spyStockBefore - 1,
-                game.getPlayerState(4).getWeaponStockByName("spy2"));
+                game.getPlayerState(4).getWeaponStockByName(WeaponId.SPY2));
         assertEquals("a resolved spy becomes unready", 0,
                 game.getPlayerState(4).spyReadiness);
 
@@ -1139,8 +1139,8 @@ public final class AiSourceTurnResolutionTraceTest {
             game.confirmTurn();
             random.clear();
         }
-        int firstSpyStock = game.getPlayerState(1).getWeaponStockByName("spy2");
-        int fourthSpyStock = game.getPlayerState(4).getWeaponStockByName("spy1");
+        int firstSpyStock = game.getPlayerState(1).getWeaponStockByName(WeaponId.SPY2);
+        int fourthSpyStock = game.getPlayerState(4).getWeaponStockByName(WeaponId.SPY1);
         assertTrue("source readies player one's second-tier spy", firstSpyStock > 0);
         assertTrue("source readies player four's first-tier spy", fourthSpyStock > 0);
 
@@ -1172,12 +1172,12 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(0, fourthSpy.defenderPlayerId);
         assertEquals("religion", fourthSpy.actionBuildingFrame);
         assertEquals("player one consumes its second-tier spy", firstSpyStock - 1,
-                game.getPlayerState(1).getWeaponStockByName("spy2"));
+                game.getPlayerState(1).getWeaponStockByName(WeaponId.SPY2));
         assertEquals("player four produces a replacement first-tier spy after its mission",
                 fourthSpyStock,
-                game.getPlayerState(4).getWeaponStockByName("spy1"));
+                game.getPlayerState(4).getWeaponStockByName(WeaponId.SPY1));
         assertEquals("source production adds the unlocked third-tier spy", 1,
-                game.getPlayerState(4).getWeaponStockByName("spy3"));
+                game.getPlayerState(4).getWeaponStockByName(WeaponId.SPY3));
         assertEquals(0, game.getPlayerState(1).spyReadiness);
         assertEquals(0, game.getPlayerState(4).spyReadiness);
 
@@ -1219,7 +1219,7 @@ public final class AiSourceTurnResolutionTraceTest {
                 game.getPlayerState(4).getLastTurnActions());
         assertTrue("source turn eleven researches submarine technology",
                 game.getPlayerState(1).hasTechnology("sub"));
-        assertEquals("source prepares a rocket for the next turn", "rocket1",
+        assertEquals("source prepares a rocket for the next turn", WeaponId.ROCKET1,
                 game.getPreparedCarrierName(4));
         assertEquals("turn-eleven AI and settlement draws match source; actual=" + random.draws,
                 EXPECTED_ELEVENTH_TURN_RANDOM_DRAWS, random.draws);
@@ -1244,15 +1244,15 @@ public final class AiSourceTurnResolutionTraceTest {
             game.confirmTurn();
             random.clear();
         }
-        int spyStockBefore = game.getPlayerState(1).getWeaponStockByName("spy3");
+        int spyStockBefore = game.getPlayerState(1).getWeaponStockByName(WeaponId.SPY3);
         assertTrue("source readies a third-tier spy before turn twelve", spyStockBefore > 0);
-        assertEquals("turn eleven prepares the source rocket", "rocket1",
+        assertEquals("turn eleven prepares the source rocket", WeaponId.ROCKET1,
                 game.getPreparedCarrierName(4));
         assertEquals("source turn eleven has one plane1", 1,
-                game.getPlayerState(3).getWeaponStockByName("plane1"));
+                game.getPlayerState(3).getWeaponStockByName(WeaponId.PLANE1));
         assertTrue("plane1 carrier should be available: "
                         + game.getAvailablePreparedCarriers(3),
-                game.getAvailablePreparedCarriers(3).contains("plane1"));
+                game.getAvailablePreparedCarriers(3).contains(WeaponId.PLANE1));
         assertFalse("source still ranks the research action for player three",
                 game.getPlayerState(3).isActionBioloaded(GameState.Action.RESEARCH));
 
@@ -1273,7 +1273,7 @@ public final class AiSourceTurnResolutionTraceTest {
                         GameState.Action.MASS_MEDIA),
                 game.getPlayerState(4).getLastTurnActions());
         assertEquals("source mission consumes one spy3", spyStockBefore - 1,
-                game.getPlayerState(1).getWeaponStockByName("spy3"));
+                game.getPlayerState(1).getWeaponStockByName(WeaponId.SPY3));
         assertEquals("source mission becomes unready", 0,
                 game.getPlayerState(1).spyReadiness);
         assertEquals("spy mission targets the source factory", 1,
@@ -1283,7 +1283,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(0, spy.defenderPlayerId);
         assertEquals("factory", spy.actionBuildingFrame);
         assertEquals("source prepares its plane after rejecting research twice",
-                "plane1", game.getPreparedCarrierName(3));
+                WeaponId.PLANE1, game.getPreparedCarrierName(3));
         assertEquals("turn twelve strike consumes the prepared rocket", null,
                 game.getPreparedCarrierName(4));
         assertEquals("prepared strike casualty draw", 1, random.rawDraws);
@@ -1308,10 +1308,10 @@ public final class AiSourceTurnResolutionTraceTest {
             random.clear();
         }
         assertEquals("source turn-twelve P2 sub investment",
-                10, game.getPlayerState(2).getWeapons().get("sub").investmentMillions);
+                10, game.getPlayerState(2).getWeapons().get(WeaponId.SUB).investmentMillions);
         assertEquals("source turn-twelve P2 ship investment",
-                38, game.getPlayerState(2).getWeapons().get("ship").investmentMillions);
-        assertEquals("turn twelve prepares the source airfield carrier", "plane1",
+                38, game.getPlayerState(2).getWeapons().get(WeaponId.SHIP).investmentMillions);
+        assertEquals("turn twelve prepares the source airfield carrier", WeaponId.PLANE1,
                 game.getPreparedCarrierName(3));
 
         queueHumanTurn(game);
@@ -1344,9 +1344,9 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(5, proposal.optionIndex);
         GameState.PlayerState secondOpponent = game.getPlayerState(2);
         assertEquals("source P2 accumulates sub investment",
-                43, secondOpponent.getWeapons().get("sub").investmentMillions);
+                43, secondOpponent.getWeapons().get(WeaponId.SUB).investmentMillions);
         assertEquals("source P2 accumulates ship investment",
-                61, secondOpponent.getWeapons().get("ship").investmentMillions);
+                61, secondOpponent.getWeapons().get(WeaponId.SHIP).investmentMillions);
         assertSeededState(game, EXPECTED_THIRTEENTH_TURN_PLAYER_STATE,
                 EXPECTED_THIRTEENTH_TURN_CITY_POPULATIONS);
     }
@@ -1370,7 +1370,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertSeededState(game, EXPECTED_THIRTEENTH_TURN_PLAYER_STATE,
                 EXPECTED_THIRTEENTH_TURN_CITY_POPULATIONS);
         assertEquals("turn thirteen leaves P2's source ship investment", 61,
-                game.getPlayerState(2).getWeapons().get("ship").investmentMillions);
+                game.getPlayerState(2).getWeapons().get(WeaponId.SHIP).investmentMillions);
 
         queueHumanTurn(game);
         game.confirmTurn();
@@ -1395,16 +1395,16 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(3, spy.attackerPlayerId);
         assertEquals(0, spy.defenderPlayerId);
         assertEquals("resources", spy.actionBuildingFrame);
-        assertEquals("source prepares P4's airfield carrier", "plane1",
+        assertEquals("source prepares P4's airfield carrier", WeaponId.PLANE1,
                 game.getPreparedCarrierName(4));
 
         GameState.PlayerState secondOpponent = game.getPlayerState(2);
         assertEquals("source P2 produces one submarine", 2,
-                secondOpponent.getWeaponStockByName("sub"));
+                secondOpponent.getWeaponStockByName(WeaponId.SUB));
         assertEquals("source P2 produces one ship", 1,
-                secondOpponent.getWeaponStockByName("ship"));
+                secondOpponent.getWeaponStockByName(WeaponId.SHIP));
         assertEquals("source P2 retains ship investment", 16,
-                secondOpponent.getWeapons().get("ship").investmentMillions);
+                secondOpponent.getWeapons().get(WeaponId.SHIP).investmentMillions);
         assertSeededState(game, EXPECTED_FOURTEENTH_TURN_PLAYER_STATE,
                 EXPECTED_FOURTEENTH_TURN_CITY_POPULATIONS);
     }
@@ -1427,7 +1427,7 @@ public final class AiSourceTurnResolutionTraceTest {
         }
         assertSeededState(game, EXPECTED_FOURTEENTH_TURN_PLAYER_STATE,
                 EXPECTED_FOURTEENTH_TURN_CITY_POPULATIONS);
-        assertEquals("turn fourteen prepares P4's carrier", "plane1",
+        assertEquals("turn fourteen prepares P4's carrier", WeaponId.PLANE1,
                 game.getPreparedCarrierName(4));
 
         queueHumanTurn(game);
@@ -1456,11 +1456,11 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals("resources", spy.actionBuildingFrame);
         assertEquals(0, game.getPlayerState(1).spyReadiness);
         assertEquals("source P1 consumes its second-tier spy", 0,
-                game.getPlayerState(1).getWeaponStockByName("spy2"));
+                game.getPlayerState(1).getWeaponStockByName(WeaponId.SPY2));
 
         assertEquals("source P2 leaves its demand to the human pending", 5,
                 game.getPendingDiplomacyProposal(0, 2).optionIndex);
-        assertEquals("source P3 prepares a silo carrier", "rocket1",
+        assertEquals("source P3 prepares a silo carrier", WeaponId.ROCKET1,
                 game.getPreparedCarrierName(3));
         assertEquals("source P4 consumes its prepared airfield carrier", null,
                 game.getPreparedCarrierName(4));
@@ -1472,14 +1472,14 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(4, strike.attackerPlayerId);
         assertEquals(0, strike.defenderPlayerId);
         assertEquals(2, strike.cityIndex);
-        assertEquals("plane1", strike.weaponName);
-        assertEquals("warhead2", strike.payloadName);
+        assertEquals(WeaponId.PLANE1, strike.weaponName);
+        assertEquals(WeaponId.WARHEAD2, strike.payloadName);
         assertEquals(43, strike.casualtiesMillions);
 
         GameState.PlayerState firstOpponent = game.getPlayerState(1);
-        assertEquals(17, firstOpponent.getWeapons().get("sub").investmentMillions);
-        assertEquals(40, firstOpponent.getWeapons().get("ship").investmentMillions);
-        assertEquals(22, firstOpponent.getWeapons().get("space").investmentMillions);
+        assertEquals(17, firstOpponent.getWeapons().get(WeaponId.SUB).investmentMillions);
+        assertEquals(40, firstOpponent.getWeapons().get(WeaponId.SHIP).investmentMillions);
+        assertEquals(22, firstOpponent.getWeapons().get(WeaponId.SPACE).investmentMillions);
         assertSeededState(game, EXPECTED_FIFTEENTH_TURN_PLAYER_STATE,
                 EXPECTED_FIFTEENTH_TURN_CITY_POPULATIONS);
     }
@@ -1537,7 +1537,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(Arrays.asList(GameState.Action.MASS_MEDIA, GameState.Action.ATTACK),
                 game.getPlayerState(4).getLastTurnActions());
 
-        assertEquals("source P2 prepares its ship carrier", "ship",
+        assertEquals("source P2 prepares its ship carrier", WeaponId.SHIP,
                 game.getPreparedCarrierName(2));
         assertEquals("source P3 consumes its prepared rocket", null,
                 game.getPreparedCarrierName(3));
@@ -1553,7 +1553,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(4, firstAttack.attackerPlayerId);
         assertEquals(0, firstAttack.defenderPlayerId);
         assertEquals(0, firstAttack.cityIndex);
-        assertEquals("soldier2", firstAttack.weaponName);
+        assertEquals(WeaponId.SOLDIER2, firstAttack.weaponName);
         assertEquals("source P4 casualty event weapon=" + firstAttack.weaponName,
                 8, firstAttack.casualtiesMillions);
 
@@ -1562,7 +1562,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(3, secondAttack.attackerPlayerId);
         assertEquals(0, secondAttack.defenderPlayerId);
         assertEquals(3, secondAttack.cityIndex);
-        assertEquals("soldier4", secondAttack.weaponName);
+        assertEquals(WeaponId.SOLDIER4, secondAttack.weaponName);
         assertEquals(18, secondAttack.casualtiesMillions);
 
         GameState.CombatEvent rocketStrike = presentationEvents.get(2);
@@ -1570,8 +1570,8 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(3, rocketStrike.attackerPlayerId);
         assertEquals(0, rocketStrike.defenderPlayerId);
         assertEquals(3, rocketStrike.cityIndex);
-        assertEquals("rocket1", rocketStrike.weaponName);
-        assertEquals("warhead1", rocketStrike.payloadName);
+        assertEquals(WeaponId.ROCKET1, rocketStrike.weaponName);
+        assertEquals(WeaponId.WARHEAD1, rocketStrike.payloadName);
         assertEquals(16, rocketStrike.casualtiesMillions);
 
         int[][] expectedPlayers = {
@@ -1648,7 +1648,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(Arrays.asList(GameState.Action.ATTACK, GameState.Action.PRODUCTION),
                 game.getPlayerState(4).getLastTurnActions());
 
-        assertEquals("P3 prepares the next silo rocket", "rocket1",
+        assertEquals("P3 prepares the next silo rocket", WeaponId.ROCKET1,
                 game.getPreparedCarrierName(3));
         assertEquals("P2 consumes its three-payload ship", null,
                 game.getPreparedCarrierName(2));
@@ -1663,7 +1663,7 @@ public final class AiSourceTurnResolutionTraceTest {
             assertEquals(2, strike.attackerPlayerId);
             assertEquals(0, strike.defenderPlayerId);
             assertEquals(expectedShipCities[strikeIndex], strike.cityIndex);
-            assertEquals("warhead3", strike.payloadName);
+            assertEquals(WeaponId.WARHEAD3, strike.payloadName);
             assertEquals(expectedShipCasualties[strikeIndex], strike.casualtiesMillions);
         }
         GameState.CombatEvent directAttack = resolvedEvents.get(3);
@@ -1671,7 +1671,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(4, directAttack.attackerPlayerId);
         assertEquals(0, directAttack.defenderPlayerId);
         assertEquals(3, directAttack.cityIndex);
-        assertEquals("soldier2", directAttack.weaponName);
+        assertEquals(WeaponId.SOLDIER2, directAttack.weaponName);
         assertEquals(0, directAttack.casualtiesMillions);
         assertSeededState(game,
                 new int[][]{
@@ -1724,7 +1724,7 @@ public final class AiSourceTurnResolutionTraceTest {
                 game.getPlayerState(3).getLastTurnActions());
         assertEquals(Arrays.asList(GameState.Action.PREPARED_ATTACK, GameState.Action.DIPLOMACY),
                 game.getPlayerState(4).getLastTurnActions());
-        assertEquals("the fourth opponent stages its level-two rocket", "rocket2",
+        assertEquals("the fourth opponent stages its level-two rocket", WeaponId.ROCKET2,
                 game.getPreparedCarrierName(4));
         assertTrue(game.isActionBioloaded(0, GameState.Action.PROPAGANDA));
         assertFalse(game.isActionBioloaded(0, GameState.Action.DIPLOMACY));
@@ -1737,8 +1737,8 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(3, strike.attackerPlayerId);
         assertEquals(0, strike.defenderPlayerId);
         assertEquals(0, strike.cityIndex);
-        assertEquals("rocket1", strike.weaponName);
-        assertEquals("bioload1", strike.payloadName);
+        assertEquals(WeaponId.ROCKET1, strike.weaponName);
+        assertEquals(WeaponId.BIOLOAD1, strike.payloadName);
         assertEquals(8, strike.casualtiesMillions);
 
         assertSeededState(game,
@@ -1856,7 +1856,7 @@ public final class AiSourceTurnResolutionTraceTest {
         int shipCasualties = 0;
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
             if (event.attackerPlayerId == 2 && event.defenderPlayerId == 0
-                    && "ship".equals(event.weaponName)
+                    && (WeaponId.SHIP == event.weaponName)
                     && event.type == GameState.CombatEventType.STRIKE_IMPACT) {
                 shipCasualties += event.casualtiesMillions;
             }
@@ -1963,9 +1963,9 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(Arrays.asList(GameState.Action.PREPARED_ATTACK,
                         GameState.Action.DIPLOMACY),
                 game.getPlayerState(4).getLastTurnActions());
-        assertEquals("the third opponent prepares its rocket carrier", "rocket2",
+        assertEquals("the third opponent prepares its rocket carrier", WeaponId.ROCKET2,
                 game.getPreparedCarrierName(3));
-        assertEquals("the fourth opponent prepares its aircraft carrier", "plane1",
+        assertEquals("the fourth opponent prepares its aircraft carrier", WeaponId.PLANE1,
                 game.getPreparedCarrierName(4));
         assertTrue("prepared attacks do not resolve until the next turn",
                 game.getLastTurnCombatEvents().isEmpty());
@@ -2042,16 +2042,16 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(GameState.CombatEventType.STRIKE_IMPACT, rocketStrike.type);
         assertEquals(0, rocketStrike.defenderPlayerId);
         assertEquals(2, rocketStrike.cityIndex);
-        assertEquals("rocket2", rocketStrike.weaponName);
-        assertEquals("bioload2", rocketStrike.payloadName);
+        assertEquals(WeaponId.ROCKET2, rocketStrike.weaponName);
+        assertEquals(WeaponId.BIOLOAD2, rocketStrike.payloadName);
         assertEquals(37, rocketStrike.casualtiesMillions);
         assertTrue("the fourth opponent resolves its aircraft strike",
                 aircraftStrike != null);
         assertEquals(GameState.CombatEventType.STRIKE_IMPACT, aircraftStrike.type);
         assertEquals(0, aircraftStrike.defenderPlayerId);
         assertEquals(2, aircraftStrike.cityIndex);
-        assertEquals("plane1", aircraftStrike.weaponName);
-        assertEquals("warhead2", aircraftStrike.payloadName);
+        assertEquals(WeaponId.PLANE1, aircraftStrike.weaponName);
+        assertEquals(WeaponId.WARHEAD2, aircraftStrike.payloadName);
         assertEquals(0, aircraftStrike.casualtiesMillions);
 
         List<GameState.SpyMissionEvent> spyMissions = game.getLastTurnSpyMissions();
@@ -2123,8 +2123,8 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(Arrays.asList(GameState.Action.PREPARED_ATTACK,
                         GameState.Action.PRODUCTION),
                 game.getPlayerState(4).getLastTurnActions());
-        assertEquals("rocket1", game.getPreparedCarrierName(2));
-        assertEquals("plane1", game.getPreparedCarrierName(4));
+        assertEquals(WeaponId.ROCKET1, game.getPreparedCarrierName(2));
+        assertEquals(WeaponId.PLANE1, game.getPreparedCarrierName(4));
 
         List<GameState.CombatEvent> combatEvents = game.getLastTurnCombatEvents();
         assertEquals("one direct city strike resolves on source turn twenty-three", 1,
@@ -2134,7 +2134,7 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals(3, attack.attackerPlayerId);
         assertEquals(0, attack.defenderPlayerId);
         assertEquals(4, attack.cityIndex);
-        assertEquals("soldier2", attack.weaponName);
+        assertEquals(WeaponId.SOLDIER2, attack.weaponName);
         assertEquals(8, attack.casualtiesMillions);
 
         assertSeededState(game,
@@ -2206,11 +2206,11 @@ public final class AiSourceTurnResolutionTraceTest {
         assertEquals("source turn 24 resolves two prepared strikes and a direct attack", 3,
                 combatEvents.size());
         assertCombatEvent(combatEvents.get(0), GameState.CombatEventType.STRIKE_IMPACT,
-                4, 0, 4, "plane1", "warhead2", 43);
+                4, 0, 4, WeaponId.PLANE1, WeaponId.WARHEAD2, 43);
         assertCombatEvent(combatEvents.get(1), GameState.CombatEventType.DIRECT_ATTACK,
-                3, 0, 4, "soldier2", null, 6);
+                3, 0, 4, WeaponId.SOLDIER2, null, 6);
         assertCombatEvent(combatEvents.get(2), GameState.CombatEventType.STRIKE_IMPACT,
-                2, 0, 4, "rocket1", "warhead1", 18);
+                2, 0, 4, WeaponId.ROCKET1, WeaponId.WARHEAD1, 18);
 
         assertSeededState(game,
                 new int[][]{
@@ -2277,9 +2277,9 @@ public final class AiSourceTurnResolutionTraceTest {
                 game.getLastTurnCombatEventsInSourcePresentationOrder();
         assertEquals(2, combatEvents.size());
         assertCombatEvent(combatEvents.get(0), GameState.CombatEventType.DIRECT_ATTACK,
-                3, 0, 4, "soldier4", null, 28);
+                3, 0, 4, WeaponId.SOLDIER4, null, 28);
         assertCombatEvent(combatEvents.get(1), GameState.CombatEventType.DIRECT_ATTACK,
-                2, 0, 4, "soldier1", null, 2);
+                2, 0, 4, WeaponId.SOLDIER1, null, 2);
 
         assertSeededState(game,
                 new int[][]{
@@ -2297,7 +2297,7 @@ public final class AiSourceTurnResolutionTraceTest {
                         {107, 41, 67, 43, 167}
                 });
         assertEquals("production results are not applied after the defeat transition",
-                1, game.getPlayerState(1).getWeaponStockByName("spy2"));
+                1, game.getPlayerState(1).getWeaponStockByName(WeaponId.SPY2));
         assertFalse(game.getMessages(1).toString().contains("produced:"));
     }
 
@@ -2364,7 +2364,7 @@ public final class AiSourceTurnResolutionTraceTest {
     private static void assertCombatEvent(GameState.CombatEvent event,
                                          GameState.CombatEventType type,
                                          int attacker, int defender, int city,
-                                         String weapon, String payload, int casualties) {
+                                         WeaponId weapon, WeaponId payload, int casualties) {
         assertEquals(type, event.type);
         assertEquals(attacker, event.attackerPlayerId);
         assertEquals(defender, event.defenderPlayerId);

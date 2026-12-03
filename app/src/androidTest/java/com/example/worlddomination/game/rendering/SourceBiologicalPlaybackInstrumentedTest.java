@@ -26,6 +26,7 @@ import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
@@ -241,7 +242,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             try {
                 invoke(app, "confirmTurnAndPreparePlayback");
                 assertEquals("legal source preparation turn", 16, game.getTurn());
-                assertEquals("sub", game.getHuman().getPreparedCarrierName());
+                assertEquals(WeaponId.SUB, game.getHuman().getPreparedCarrierName());
                 assertTrue("No projectile was fabricated for the preparation",
                         game.getLastTurnCombatEvents().stream()
                                 .noneMatch(FlashBattleRoutes::supportsSubmarineRocketStrike));
@@ -642,7 +643,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
 
             rejectDiplomacy(game);
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedCarrier("sub"));
+            assertTrue(game.configurePreparedCarrier(WeaponId.SUB));
             assertTrue(game.acceptSelectedAction());
             resources(game);
             game.confirmTurn();
@@ -651,7 +652,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
             assertEquals(19, game.getTurn());
             assertEquals("The second launch can still target this city", 7, target.populationMillions);
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedLaunch(1, 2, "bioload3"));
+            assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD3));
             assertTrue(game.acceptSelectedAction());
             resources(game);
 
@@ -666,8 +667,8 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                     game.getLastTurnCombatEvents().stream().anyMatch(event ->
                             event.type == GameState.CombatEventType.STRIKE_IMPACT
                             && event.attackerPlayerId == 0 && event.defenderPlayerId == 1
-                            && event.cityIndex == 2 && "sub".equals(event.weaponName)
-                            && "bioload3".equals(event.payloadName) && event.bioload
+                            && event.cityIndex == 2 && event.weaponName == WeaponId.SUB
+                            && event.payloadName == WeaponId.BIOLOAD3 && event.bioload
                             && event.casualtiesMillions == 7));
 
             ReferenceRandom random = (ReferenceRandom) field(WorldDominationGame.class,
@@ -742,8 +743,8 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
                 game.getLastTurnCombatEvents().stream().anyMatch(event ->
                         event.type == GameState.CombatEventType.STRIKE_IMPACT
                         && event.attackerPlayerId == 4 && event.defenderPlayerId == 0
-                        && event.cityIndex == address && "sub".equals(event.weaponName)
-                        && "bioload2".equals(event.payloadName) && event.bioload
+                        && event.cityIndex == address && event.weaponName == WeaponId.SUB
+                        && event.payloadName == WeaponId.BIOLOAD2 && event.bioload
                         && event.casualtiesMillions == 28));
         ReferenceRandom random = (ReferenceRandom) field(WorldDominationGame.class,
                 "battlePresentationRandom").get(app);
@@ -1138,9 +1139,9 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
         game.confirmTurn();
         rejectDiplomacy(game);
         assertEquals(16, game.getTurn());
-        assertEquals("sub", game.getHuman().getPreparedCarrierName());
+        assertEquals(WeaponId.SUB, game.getHuman().getPreparedCarrierName());
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 2, "bioload3"));
+        assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD3));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         assertEquals(2, game.getQueuedActionCount());
@@ -1167,7 +1168,7 @@ public final class SourceBiologicalPlaybackInstrumentedTest {
         produce(game, "bioload"); resources(game); game.confirmTurn();
         rejectDiplomacy(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("sub"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SUB));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         return game;

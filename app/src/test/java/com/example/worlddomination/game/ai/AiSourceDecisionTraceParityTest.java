@@ -187,17 +187,17 @@ public final class AiSourceDecisionTraceParityTest {
 
     private static String attackWeapon(OpponentAI.Decision decision) {
         return decision != null && decision.action != GameState.Action.PREPARED_ATTACK
-                && decision.weaponName != null ? decision.weaponName : "undefined";
+                && decision.weaponName != null ? decision.weaponName.sourceId() : "undefined";
     }
 
     private static String carrier(OpponentAI.Decision decision) {
         return decision != null && decision.action == GameState.Action.PREPARED_ATTACK
-                && decision.weaponName != null ? decision.weaponName : "undefined";
+                && decision.weaponName != null ? decision.weaponName.sourceId() : "undefined";
     }
 
     private static String payload(OpponentAI.Decision decision) {
         return decision != null && decision.action == GameState.Action.PREPARED_ATTACK
-                && decision.payloadName != null ? decision.payloadName : "undefined";
+                && decision.payloadName != null ? decision.payloadName.sourceId() : "undefined";
     }
 
     private static String diplomacyLeader(OpponentAI.Decision decision) {

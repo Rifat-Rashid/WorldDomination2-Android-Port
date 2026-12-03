@@ -18,6 +18,7 @@ import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.assets.OriginalCityAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -70,7 +71,7 @@ public final class BattlefieldCitySelectionInstrumentedTest {
                     ceasefires.setAccessible(true);
                     ((int[]) ceasefires.get(game.getHuman()))[1] = 2;
                     game.selectAction(GameState.Action.ATTACK);
-                    spy = render(buffer, batch, renderer, game, bounds, "spy1");
+                    spy = render(buffer, batch, renderer, game, bounds, WeaponId.SPY1);
                     assertSourceColor(original, spy, game, assets, bounds, 1, FlashColorTransform.CITY_GREEN);
                     assertEquals(GL20.GL_NO_ERROR, Gdx.gl.glGetError());
                 } catch (Throwable error) { failure.set(error); }
@@ -93,7 +94,7 @@ public final class BattlefieldCitySelectionInstrumentedTest {
 
     private static Pixmap render(FrameBuffer buffer, SpriteBatch batch,
                                  BattlefieldCityRenderer renderer, GameState game,
-                                 Rectangle bounds, String equipment) {
+                                 Rectangle bounds, WeaponId equipment) {
         buffer.begin(); Gdx.gl.glClearColor(0, 0, 0, 0); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         batch.setColor(Color.WHITE);
         ShaderProgram shader = batch.getShader();

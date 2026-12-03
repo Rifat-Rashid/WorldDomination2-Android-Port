@@ -11,6 +11,7 @@ import com.example.worlddomination.game.assets.OriginalCityAssets;
 import com.example.worlddomination.game.assets.OriginalCityAssets.Frame;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.BattlefieldCitySelection;
@@ -581,7 +582,7 @@ public final class BattlefieldCityRenderer {
     }
 
     public void draw(SpriteBatch batch, Rectangle mapBounds, GameState game,
-                     String selectedEquipment) {
+                     WeaponId selectedEquipment) {
         if (game == null) {
             return;
         }
@@ -602,12 +603,12 @@ public final class BattlefieldCityRenderer {
 
     /** Draws one city root, including its retained child overlays and clouds. */
     public void drawCityBody(SpriteBatch batch, Rectangle mapBounds, GameState game,
-                             String selectedEquipment, int address) {
+                             WeaponId selectedEquipment, int address) {
         drawCityBody(batch, mapBounds, game, selectedEquipment, address, false);
     }
 
     public void drawCityBody(SpriteBatch batch, Rectangle mapBounds, GameState game,
-                             String selectedEquipment, int address, boolean showPopulation) {
+                             WeaponId selectedEquipment, int address, boolean showPopulation) {
         if (game == null || address < 0 || address >= CITY_COUNT) return;
         int playerId = address / BattlefieldCityLayout.CITIES_PER_PLAYER;
         int cityIndex = address % BattlefieldCityLayout.CITIES_PER_PLAYER;

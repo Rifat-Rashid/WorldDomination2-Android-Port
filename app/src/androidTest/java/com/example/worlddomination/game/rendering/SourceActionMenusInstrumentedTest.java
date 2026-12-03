@@ -22,7 +22,9 @@ import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.GameSetup;
+import com.example.worlddomination.game.ui.EquipmentCatalog;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
 import com.example.worlddomination.game.ui.ScrollPaneState;
@@ -195,8 +197,8 @@ public final class SourceActionMenusInstrumentedTest {
             assertTrue(navigation.contains(technology.x + technology.width / 2f,
                     technology.y + technology.height / 2f));
             tap(app, technology);
-            String preview = (String) field("selectedEquipment").get(app);
-            assertTrue("Test with stocked equipment", state.getAvailableWeaponStock(0, "rocket1") > 0);
+            WeaponId preview = (WeaponId) field("selectedEquipment").get(app);
+            assertTrue("Test with stocked equipment", state.getAvailableWeaponStock(0, WeaponId.ROCKET1) > 0);
             equipment(app, "rocket1");
             assertEquals(preview, field("selectedEquipment").get(app));
             assertNull(state.getSelectedAction());
@@ -455,7 +457,7 @@ public final class SourceActionMenusInstrumentedTest {
             assertTrue(field("modalOpen").getBoolean(app));
 
             state = fresh(app);
-            stock(state, "soldier1", 1);
+            stock(state, WeaponId.SOLDIER1, 1);
             begin(app, GameState.Action.ATTACK);
             equipment(app, "soldier1");
             assertAutomaticCityTargeting(app, "attack1");
@@ -476,7 +478,7 @@ public final class SourceActionMenusInstrumentedTest {
             assertEquals(1, state.getSelectedTargetPlayer());
             sourceTap(app, 55, 258);
             assertNull(state.getSelectedAction());
-            assertEquals(1, state.getAvailableWeaponStock(0, "soldier1"));
+            assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.SOLDIER1));
             assertEquals(0, state.getQueuedActionCount());
         });
     }
@@ -488,14 +490,15 @@ public final class SourceActionMenusInstrumentedTest {
             source = new JsonReader().parse(fixture);
         }
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
-            retargetFromStock(app, source.get("direct"), GameState.Action.ATTACK, "soldier1");
+            retargetFromStock(app, source.get("direct"), GameState.Action.ATTACK, WeaponId.SOLDIER1);
             JsonValue prepared = source.get("prepared");
-            retargetFromStock(app, prepared, GameState.Action.PREPARED_ATTACK, prepared.getString("weapon"));
+            retargetFromStock(app, prepared, GameState.Action.PREPARED_ATTACK,
+                    WeaponId.fromSourceId(prepared.getString("weapon")));
         });
     }
 
     private static void retargetFromStock(WorldDominationGame app, JsonValue trace,
-                                          GameState.Action action, String stockName) throws Exception {
+                                          GameState.Action action, WeaponId stockName) throws Exception {
         GameSetup setup = new GameSetup(trace.getLong("seed"));
         setup.setDifficulty(trace.getInt("difficulty"));
         for (JsonValue leader : trace.get("opponents")) assertTrue(setup.toggleOpponent(leader.asInt()));
@@ -516,7 +519,7 @@ public final class SourceActionMenusInstrumentedTest {
         if (prepared) {
             rejectStockTraceOffers(state, trace.get("priorOffers"));
             state.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(state.configurePreparedCarrier("rocket1"));
+            assertTrue(state.configurePreparedCarrier(WeaponId.ROCKET1));
             assertTrue(state.acceptSelectedAction());
             state.selectAction(GameState.Action.RESOURCES);
             assertTrue(state.acceptSelectedAction());
@@ -530,7 +533,7 @@ public final class SourceActionMenusInstrumentedTest {
 
         int target = trace.getInt("target");
         int firstCity = trace.get("cities").getInt(0);
-        equipment(app, stockName);
+        equipment(app, stockName.sourceId());
         assertAutomaticCityTargeting(app, prepared ? "preAttack4" : "attack1");
         cityTap(app, target, firstCity);
         assertTrue(field("modalOpen").getBoolean(app));
@@ -539,13 +542,13 @@ public final class SourceActionMenusInstrumentedTest {
         assertEquals(target, state.getQueuedTargetPlayer(0));
         assertEquals(firstCity, state.getQueuedTargetCity(0));
 
-        equipment(app, stockName);
+        equipment(app, stockName.sourceId());
         assertStockTrace(app, state, trace.get("reselected"), stockName, action, null);
         assertEquals(stockName, menu(app).getSelectedEquipment());
         assertEquals(-1, state.getSelectedMapCityIndex());
         assertFalse(state.hasSelectedActionCityTarget());
         assertFalse(menu(app).isAcceptVisible());
-        if (prepared) assertEquals("rocket1", state.getPreparedCarrierName(0));
+        if (prepared) assertEquals(WeaponId.ROCKET1, state.getPreparedCarrierName(0));
 
         int newCity = trace.get("cities").getInt(1);
         assertAutomaticCityTargeting(app, prepared ? "preAttack4" : "attack1");
@@ -569,7 +572,7 @@ public final class SourceActionMenusInstrumentedTest {
     }
 
     private static void assertStockTrace(WorldDominationGame app, GameState state, JsonValue frame,
-                                         String equipment, GameState.Action draft, GameState.Action firstSlot)
+                                         WeaponId equipment, GameState.Action draft, GameState.Action firstSlot)
             throws Exception {
         assertEquals(frame.name, draft, state.getSelectedAction());
         assertEquals(frame.name, firstSlot, state.getQueuedAction(0));
@@ -583,8 +586,8 @@ public final class SourceActionMenusInstrumentedTest {
     @Test public void readyPlaneQueuesBiologicalPayloadForTheTouchedCity() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState state = activateMenuVariantGame(app);
-            stock(state, "plane1", 1);
-            stock(state, "bioload1", 1);
+            stock(state, WeaponId.PLANE1, 1);
+            stock(state, WeaponId.BIOLOAD1, 1);
             begin(app, GameState.Action.PREPARED_ATTACK);
             equipment(app, "plane1");
             sourceControlTap(app, "preAttack-plane1", "btnAccept");
@@ -593,19 +596,19 @@ public final class SourceActionMenusInstrumentedTest {
             tap(app, (Rectangle) field("modalAccept").get(app));
             assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(1));
             state.confirmTurn();
-            assertEquals("plane1", state.getPreparedCarrierName(0));
+            assertEquals(WeaponId.PLANE1, state.getPreparedCarrierName(0));
             assertNull(state.getPendingHumanDiplomacyProposal());
 
             begin(app, GameState.Action.PREPARED_ATTACK);
             equipment(app, "bioload1");
             assertAutomaticCityTargeting(app, "preAttack4");
-            assertEquals("bioload1", menu(app).getSelectedEquipment());
+            assertEquals(WeaponId.BIOLOAD1, menu(app).getSelectedEquipment());
             assertEquals(0, state.getQueuedActionCount());
-            assertEquals(1, state.getAvailableWeaponStock(0, "bioload1"));
+            assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.BIOLOAD1));
 
             cityTap(app, 1, 1);
             assertEquals("preAttack3-bioload", menu(app).getKey());
-            assertEquals("bioload1", state.getSelectedPreparedPayload());
+            assertEquals(WeaponId.BIOLOAD1, state.getSelectedPreparedPayload());
             assertEquals(1, state.getSelectedTargetPlayer());
             assertEquals(1, state.getSelectedTargetCity());
             assertEquals(0, state.getQueuedActionCount());
@@ -616,21 +619,21 @@ public final class SourceActionMenusInstrumentedTest {
             assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(0));
             assertEquals(1, state.getQueuedTargetPlayer(0));
             assertEquals(1, state.getQueuedTargetCity(0));
-            assertEquals("plane1", state.getQueuedWeaponName(0));
+            assertEquals(WeaponId.PLANE1, state.getQueuedWeaponName(0));
             assertFalse(state.isQueuedCarrierPreparation(0));
-            assertEquals(0, state.getAvailableWeaponStock(0, "bioload1"));
-            assertEquals(1, state.getWeaponStock(0, "bioload1"));
+            assertEquals(0, state.getAvailableWeaponStock(0, WeaponId.BIOLOAD1));
+            assertEquals(1, state.getWeaponStock(0, WeaponId.BIOLOAD1));
         });
     }
 
     @Test public void selectedAntiRocketPaintsTheTwoSourceDefenseIcons() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState state = activateMenuVariantGame(app);
-            stock(state, "antiRocket", 1);
-            stock(state, "antiAir", 1);
+            stock(state, WeaponId.ANTI_ROCKET, 1);
+            stock(state, WeaponId.ANTI_AIR, 1);
             begin(app, GameState.Action.DEFENSE);
             equipment(app, "antiRocket");
-            assertEquals("antiRocket", state.getSelectedDefenseWeapon());
+            assertEquals(WeaponId.ANTI_ROCKET, state.getSelectedDefenseWeapon());
             assertEquals("defense-antiRocket", menu(app).getKey());
             capture(app, "source-defense-antiRocket.png");
             try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
@@ -748,8 +751,8 @@ public final class SourceActionMenusInstrumentedTest {
                     capture(app, "source-propaganda.png"); accept(app, state, GameState.Action.PROPAGANDA);
 
                     state = fresh(app);
-                    stock(state, "antiAir", 1);
-                    stock(state, "antiRocket", 1);
+                    stock(state, WeaponId.ANTI_AIR, 1);
+                    stock(state, WeaponId.ANTI_ROCKET, 1);
                     begin(app, GameState.Action.DEFENSE);
                     assertEquals("defenseSelect", menu(app).getKey());
                     sourceTap(app, 55, 258);
@@ -762,25 +765,25 @@ public final class SourceActionMenusInstrumentedTest {
                     assertTrue(field("modalOpen").getBoolean(app));
                     sourceTap(app, 55, 258);
                     assertNull(state.getSelectedAction());
-                    assertEquals(1, state.getAvailableWeaponStock(0, "antiRocket"));
+                    assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.ANTI_ROCKET));
                     assertEquals(0, state.getQueuedActionCount());
 
                     begin(app, GameState.Action.DEFENSE);
                     equipment(app, "antiAir");
                     assertEquals("defense-antiAir", menu(app).getKey());
                     showMap(app);
-                    assertEquals("antiAir", state.getSelectedDefenseWeapon());
+                    assertEquals(WeaponId.ANTI_AIR, state.getSelectedDefenseWeapon());
                     showDetails(app);
                     assertTrue(field("modalOpen").getBoolean(app));
-                    assertEquals("antiAir", state.getSelectedDefenseWeapon());
+                    assertEquals(WeaponId.ANTI_AIR, state.getSelectedDefenseWeapon());
                     capture(app, "source-defense.png");
                     sourceTap(app, 307, 258);
                     assertEquals(GameState.Action.DEFENSE, state.getQueuedAction(0));
-                    assertEquals(1, state.getWeaponStock(0, "antiAir"));
-                    assertEquals(0, state.getAvailableWeaponStock(0, "antiAir"));
-                    assertEquals(1, state.getAvailableWeaponStock(0, "antiRocket"));
+                    assertEquals(1, state.getWeaponStock(0, WeaponId.ANTI_AIR));
+                    assertEquals(0, state.getAvailableWeaponStock(0, WeaponId.ANTI_AIR));
+                    assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.ANTI_ROCKET));
 
-                    state = fresh(app); stock(state, "soldier1", 1); begin(app, GameState.Action.ATTACK);
+                    state = fresh(app); stock(state, WeaponId.SOLDIER1, 1); begin(app, GameState.Action.ATTACK);
                     assertEquals("attackSelect", menu(app).getKey()); equipment(app, "soldier1");
                     assertAutomaticCityTargeting(app, "attack1");
                     capture(app, "source-direct-attack-targeting.png");
@@ -799,7 +802,7 @@ public final class SourceActionMenusInstrumentedTest {
                     assertTrue(menu(app).getKey().startsWith("attack-spy-"));
                     capture(app, "source-spy.png");
 
-                    state = fresh(app); stock(state, "rocket1", 1); stock(state, "warhead1", 1);
+                    state = fresh(app); stock(state, WeaponId.ROCKET1, 1); stock(state, WeaponId.WARHEAD1, 1);
                     begin(app, GameState.Action.PREPARED_ATTACK); equipment(app, "rocket1");
                     assertEquals("preAttack-rocket1", menu(app).getKey());
                     showDetails(app);
@@ -816,7 +819,7 @@ public final class SourceActionMenusInstrumentedTest {
                     assertTrue(field("modalOpen").getBoolean(app));
                     sourceTap(app, 55, 258);
                     assertNull(state.getSelectedAction());
-                    assertEquals("rocket1", state.getPreparedCarrierName(0));
+                    assertEquals(WeaponId.ROCKET1, state.getPreparedCarrierName(0));
                     begin(app, GameState.Action.PREPARED_ATTACK);
                     equipment(app, "warhead1");
                     assertAutomaticCityTargeting(app, "preAttack4");
@@ -826,19 +829,19 @@ public final class SourceActionMenusInstrumentedTest {
                     capture(app, "source-prepared-step-two.png");
                     accept(app, state, GameState.Action.PREPARED_ATTACK);
 
-                    state = fresh(app); stock(state, "soldier1", 2);
+                    state = fresh(app); stock(state, WeaponId.SOLDIER1, 2);
                     equipment(app, "soldier1");
                     assertEquals(GameState.Action.ATTACK, state.getSelectedAction());
                     assertEquals("attack1", menu(app).getKey());
                     equipment(app, "soldier1"); assertEquals("attackSelect", menu(app).getKey());
                     assertNull(menu(app).getSelectedEquipment());
-                    assertEquals("", field("selectedEquipment").get(app));
+                    assertNull(field("selectedEquipment").get(app));
                     equipment(app, "soldier1");
                     assertAutomaticCityTargeting(app, "attack1");
                     app.keyDown(com.badlogic.gdx.Input.Keys.BACK);
                     assertNull(state.getSelectedAction());
 
-                    state = fresh(app); stock(state, "ship", 1); stock(state, "warhead1", 1);
+                    state = fresh(app); stock(state, WeaponId.SHIP, 1); stock(state, WeaponId.WARHEAD1, 1);
                     begin(app, GameState.Action.PREPARED_ATTACK); equipment(app, "ship");
                     accept(app, state, GameState.Action.PREPARED_ATTACK);
                     state.selectAction(GameState.Action.RESOURCES); assertTrue(state.acceptSelectedAction());
@@ -854,7 +857,7 @@ public final class SourceActionMenusInstrumentedTest {
                     int shipTurnBudget = state.getHuman().turnMoneyMillions;
                     // Match the source callback diagnostic's injection boundaries;
                     // this exercises UI settlement, not legal stock acquisition.
-                    stock(state, "warhead1", 2);
+                    stock(state, WeaponId.WARHEAD1, 2);
                     begin(app, GameState.Action.PREPARED_ATTACK);
                     showMap(app);
                     equipment(app, "warhead1");
@@ -862,8 +865,8 @@ public final class SourceActionMenusInstrumentedTest {
                     assertPaintedShipControls(app, state, false);
                     sourceTap(app, 55, 258);
                     assertNull(state.getSelectedAction());
-                    assertEquals("ship", state.getPreparedCarrierName(0));
-                    assertEquals(2, state.getAvailableWeaponStock(0, "warhead1"));
+                    assertEquals(WeaponId.SHIP, state.getPreparedCarrierName(0));
+                    assertEquals(2, state.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
                     begin(app, GameState.Action.PREPARED_ATTACK); equipment(app, "warhead1");
                     cityTap(app, 1, 0);
                     assertEquals("ship1-1", menu(app).getKey()); assertTrue(menu(app).isAcceptVisible());
@@ -878,10 +881,10 @@ public final class SourceActionMenusInstrumentedTest {
                     assertEquals(1, state.getQueuedShipStrikeCount(1));
                     assertEquals(1, state.getQueuedShipStrikePlayer(1, 0));
                     assertEquals(0, state.getQueuedShipStrikeCity(1, 0));
-                    assertEquals(1, state.getAvailableWeaponStock(0, "warhead1"));
-                    assertEquals("ship", state.getPreparedCarrierName(0));
-                    assertEquals(0, state.getWeaponStock(0, "ship"));
-                    assertEquals(2, state.getWeaponStock(0, "warhead1"));
+                    assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
+                    assertEquals(WeaponId.SHIP, state.getPreparedCarrierName(0));
+                    assertEquals(0, state.getWeaponStock(0, WeaponId.SHIP));
+                    assertEquals(2, state.getWeaponStock(0, WeaponId.WARHEAD1));
                     assertEquals(shipTurnFunds, state.getHuman().moneyMillions);
                     assertEquals(shipTurnBudget, state.getHuman().turnMoneyMillions);
 
@@ -894,17 +897,17 @@ public final class SourceActionMenusInstrumentedTest {
                     assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
                     assertNull(state.getQueuedAction(1));
                     assertEquals(1, state.getNextActionSlot());
-                    assertEquals("ship", state.getPreparedCarrierName(0));
-                    assertEquals(0, state.getWeaponStock(0, "ship"));
+                    assertEquals(WeaponId.SHIP, state.getPreparedCarrierName(0));
+                    assertEquals(0, state.getWeaponStock(0, WeaponId.SHIP));
                     assertEquals(0, state.getSelectedShipStrikeCount());
                     assertEquals(0, state.getQueuedShipStrikeCount(1));
-                    assertEquals(2, state.getWeaponStock(0, "warhead1"));
-                    assertEquals(2, state.getAvailableWeaponStock(0, "warhead1"));
+                    assertEquals(2, state.getWeaponStock(0, WeaponId.WARHEAD1));
+                    assertEquals(2, state.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
                     assertEquals(shipTurnFunds, state.getHuman().moneyMillions);
                     assertEquals(shipTurnBudget, state.getHuman().turnMoneyMillions);
 
                     begin(app, GameState.Action.PREPARED_ATTACK);
-                    stock(state, "warhead2", 1);
+                    stock(state, WeaponId.WARHEAD2, 1);
                     equipment(app, "warhead2"); cityTap(app, 2, 0);
                     assertEquals("ship1-1", menu(app).getKey());
                     assertTrue(menu(app).isAcceptVisible());
@@ -916,11 +919,11 @@ public final class SourceActionMenusInstrumentedTest {
                     assertEquals(1, state.getQueuedShipStrikeCount(1));
                     assertEquals(2, state.getQueuedShipStrikePlayer(1, 0));
                     assertEquals(0, state.getQueuedShipStrikeCity(1, 0));
-                    assertEquals("ship", state.getPreparedCarrierName(0));
-                    assertEquals(0, state.getWeaponStock(0, "ship"));
-                    assertEquals(2, state.getAvailableWeaponStock(0, "warhead1"));
-                    assertEquals(1, state.getWeaponStock(0, "warhead2"));
-                    assertEquals(0, state.getAvailableWeaponStock(0, "warhead2"));
+                    assertEquals(WeaponId.SHIP, state.getPreparedCarrierName(0));
+                    assertEquals(0, state.getWeaponStock(0, WeaponId.SHIP));
+                    assertEquals(2, state.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
+                    assertEquals(1, state.getWeaponStock(0, WeaponId.WARHEAD2));
+                    assertEquals(0, state.getAvailableWeaponStock(0, WeaponId.WARHEAD2));
                     assertEquals(shipTurnFunds, state.getHuman().moneyMillions);
                     assertEquals(shipTurnBudget, state.getHuman().turnMoneyMillions);
                     // Let the real presentation clock reveal both accepted labels.
@@ -1109,9 +1112,9 @@ public final class SourceActionMenusInstrumentedTest {
     private static void assertPreparedCancelCues(WorldDominationGame app, List<OriginalAudio.Cue> played)
             throws Exception {
         GameState game = fresh(app);
-        stock(game, "rocket1", 1);
+        stock(game, WeaponId.ROCKET1, 1);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("rocket1"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
         assertTrue(game.acceptSelectedAction());
         game.selectAction(GameState.Action.RESOURCES);
         assertTrue(game.acceptSelectedAction());
@@ -1125,12 +1128,12 @@ public final class SourceActionMenusInstrumentedTest {
         sourceTap(app, 55, 258);
         assertEquals("preCancel", menu(app).getKey());
         assertTrue(field("modalOpen").getBoolean(app));
-        assertEquals("rocket1", game.getPreparedCarrierName(0));
+        assertEquals(WeaponId.ROCKET1, game.getPreparedCarrierName(0));
         assertCancelCue("Prepared carrier discard prompt", played);
 
         sourceTap(app, 50f, 259f);
         assertNull(game.getSelectedAction());
-        assertEquals("rocket1", game.getPreparedCarrierName(0));
+        assertEquals(WeaponId.ROCKET1, game.getPreparedCarrierName(0));
         assertEquals(0, game.getQueuedActionCount());
         assertCancelCue("Decline carrier discard", played);
     }
@@ -1169,9 +1172,9 @@ public final class SourceActionMenusInstrumentedTest {
     @Test public void unusableEquipmentTapsAreSilentAndKeepTheDraft() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState state = fresh(app);
-            assertEquals(0, state.getHuman().getWeapons().get("plane1").inStock);
-            assertFalse(state.getHuman().getWeapons().get("rocket4").active);
-            assertTrue(state.getHuman().getWeapons().get("rocket1").inStock > 0);
+            assertEquals(0, state.getHuman().getWeapons().get(WeaponId.PLANE1).inStock);
+            assertFalse(state.getHuman().getWeapons().get(WeaponId.ROCKET4).active);
+            assertTrue(state.getHuman().getWeapons().get(WeaponId.ROCKET1).inStock > 0);
 
             OriginalAudio audio = (OriginalAudio) field("audio").get(app);
             Field soundField = OriginalAudio.class.getDeclaredField("sounds");
@@ -1210,7 +1213,7 @@ public final class SourceActionMenusInstrumentedTest {
                 assertNull(menu(app).getSelectedEquipment());
                 equipment(app, "rocket1");
                 assertEquals("The eligible rocket uses the source stock cue", 1, selections[0]);
-                assertEquals("rocket1", menu(app).getSelectedEquipment());
+                assertEquals(WeaponId.ROCKET1, menu(app).getSelectedEquipment());
             } finally {
                 if (original == null) sounds.remove(cue);
                 else sounds.put(cue, original);
@@ -1221,9 +1224,9 @@ public final class SourceActionMenusInstrumentedTest {
     @Test public void fullShipIgnoresSparePayloadTapsAndQueuesItsOriginalTargets() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState state = fresh(app);
-            stock(state, "ship", 1);
+            stock(state, WeaponId.SHIP, 1);
             state.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(state.configurePreparedCarrier("ship"));
+            assertTrue(state.configurePreparedCarrier(WeaponId.SHIP));
             assertTrue(state.acceptSelectedAction());
             state.selectAction(GameState.Action.RESOURCES);
             assertTrue(state.acceptSelectedAction());
@@ -1231,9 +1234,9 @@ public final class SourceActionMenusInstrumentedTest {
             while (state.getPendingHumanDiplomacyProposal() != null) {
                 assertTrue(state.respondToDiplomacyProposal(false));
             }
-            assertEquals("ship", state.getPreparedCarrierName(0));
-            stock(state, "warhead1", 4);
-            stock(state, "bioload1", 1);
+            assertEquals(WeaponId.SHIP, state.getPreparedCarrierName(0));
+            stock(state, WeaponId.WARHEAD1, 4);
+            stock(state, WeaponId.BIOLOAD1, 1);
             begin(app, GameState.Action.PREPARED_ATTACK);
 
             OriginalAudio audio = (OriginalAudio) field("audio").get(app);
@@ -1281,8 +1284,8 @@ public final class SourceActionMenusInstrumentedTest {
                     assertEquals(1, state.getQueuedShipStrikePlayer(0, city));
                     assertEquals(city, state.getQueuedShipStrikeCity(0, city));
                 }
-                assertEquals(1, state.getAvailableWeaponStock(0, "warhead1"));
-                assertEquals(1, state.getAvailableWeaponStock(0, "bioload1"));
+                assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
+                assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.BIOLOAD1));
             } finally {
                 if (original == null) sounds.remove(cue);
                 else sounds.put(cue, original);
@@ -1293,7 +1296,7 @@ public final class SourceActionMenusInstrumentedTest {
     @Test public void spyWarningKeepsMapAndSurvivesUntilItsOwnOk() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState state = fresh(app);
-            stock(state, "spy1", 1);
+            stock(state, WeaponId.SPY1, 1);
             state.getHuman().spyReadiness = 0;
 
             OriginalAudio audio = (OriginalAudio) field("audio").get(app);
@@ -1340,14 +1343,14 @@ public final class SourceActionMenusInstrumentedTest {
                 equipment(app, "spy1");
                 assertEquals(Collections.singletonList(OriginalAudio.Cue.STOCK_SELECT), played);
                 assertEquals("spy_error", menu(app).getKey());
-                assertEquals("spy1", menu(app).getSelectedEquipment());
+                assertEquals(WeaponId.SPY1, menu(app).getSelectedEquipment());
                 played.clear();
                 cityTap(app, 1, 0);
                 assertFalse(state.hasSelectedActionCityTarget());
                 showDetails(app);
                 sourceControlTap(app, "spy_error", "error_window/btnOK");
                 assertAutomaticCityTargeting(app, "attack1");
-                assertEquals("spy1", menu(app).getSelectedEquipment());
+                assertEquals(WeaponId.SPY1, menu(app).getSelectedEquipment());
                 assertTrue(played.isEmpty());
 
                 state.cancelSelection();
@@ -1371,9 +1374,9 @@ public final class SourceActionMenusInstrumentedTest {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState state = fresh(app);
             state.getHuman().spyReadiness = 0;
-            stock(state, "spy1", 1);
+            stock(state, WeaponId.SPY1, 1);
             begin(app, GameState.Action.ATTACK);
-            assertFalse(menu(app).chooseEquipment(state, "spy1"));
+            assertFalse(menu(app).chooseEquipment(state, WeaponId.SPY1));
             assertEquals("spy_error", menu(app).getKey());
             if (!field("modalOpen").getBoolean(app)) showDetails(app);
             render(app);
@@ -1430,7 +1433,7 @@ public final class SourceActionMenusInstrumentedTest {
         ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(state);
         return state;
     }
-    private static void stock(GameState game, String name, int count) {
+    private static void stock(GameState game, WeaponId name, int count) {
         GameState.WeaponState stock = game.getHuman().getWeapons().get(name);
         stock.active = true; stock.inStock = count;
     }
@@ -1471,9 +1474,7 @@ public final class SourceActionMenusInstrumentedTest {
         tap(app, row.x + row.width / 2, row.y + row.height / 2);
     }
     private static void equipment(WorldDominationGame app, String name) throws Exception {
-        String[] names = (String[]) field("EQUIPMENT_WEAPON_NAMES").get(null);
-        int index = -1;
-        for (int i = 0; i < names.length; i++) if (name.equals(names[i])) index = i;
+        int index = EquipmentCatalog.rowIndex(WeaponId.fromSourceId(name));
         assertTrue(index >= 0);
         ScrollPaneState scroll = (ScrollPaneState) field("equipmentScroll").get(app);
         scroll.moveBy(-scroll.getOffset()); render(app);

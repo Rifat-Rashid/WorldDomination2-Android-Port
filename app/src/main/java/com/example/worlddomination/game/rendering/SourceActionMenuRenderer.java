@@ -145,7 +145,7 @@ public final class SourceActionMenuRenderer implements Disposable {
         if ("propaganda2".equals(key) && "text1".equals(name))
             return "Propaganda strength: " + opinion + " %";
         if (key.startsWith("preAttack3-") && "text1".equals(name)) {
-            WeaponCatalog.Definition weapon = WeaponCatalog.byName(game.getSelectedPreparedPayload());
+            WeaponCatalog.Definition weapon = WeaponCatalog.byId(game.getSelectedPreparedPayload());
             int[] megatons = {0, 10, 25, 50, 95};
             return weapon == null ? "" : megatons[weapon.level] + " megaton";
         }

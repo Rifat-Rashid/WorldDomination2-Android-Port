@@ -44,29 +44,29 @@ public final class PreparedLaunchRegardTest {
         Field specialPerson = GameState.PlayerState.class.getDeclaredField("specialPerson");
         specialPerson.setAccessible(true);
         specialPerson.setBoolean(defender, false);
-        GameState.WeaponState rocket = attacker.getWeapons().get("rocket1");
-        GameState.WeaponState warhead = attacker.getWeapons().get("warhead1");
+        GameState.WeaponState rocket = attacker.getWeapons().get(WeaponId.ROCKET1);
+        GameState.WeaponState warhead = attacker.getWeapons().get(WeaponId.WARHEAD1);
         rocket.active = true;
         rocket.inStock = 1;
         warhead.active = true;
         warhead.inStock = 1;
         Field prepared = GameState.PlayerState.class.getDeclaredField("preparedCarrierName");
         prepared.setAccessible(true);
-        prepared.set(attacker, "rocket1");
+        prepared.set(attacker, WeaponId.ROCKET1);
 
         Class<?> orderType = Class.forName(GameState.class.getName() + "$ActionOrder");
         Constructor<?> orderConstructor = orderType.getDeclaredConstructor(int.class,
                 GameState.Action.class, Map.class, List.class, int.class, int.class,
-                int.class, String.class, String.class, boolean.class, String.class, int.class);
+                int.class, WeaponId.class, WeaponId.class, boolean.class, String.class, int.class);
         orderConstructor.setAccessible(true);
         Object launch = orderConstructor.newInstance(attackerId, GameState.Action.PREPARED_ATTACK,
                 Collections.emptyMap(), Collections.emptyList(), 0, defenderId, 0,
-                "rocket1", "warhead1", false, null, 0);
+                WeaponId.ROCKET1, WeaponId.WARHEAD1, false, null, 0);
         List<Object> defenses = new ArrayList<>();
         if (intercepted) {
             defenses.add(orderConstructor.newInstance(defenderId, GameState.Action.DEFENSE,
                     Collections.emptyMap(), Collections.emptyList(), 0, -1, -1,
-                    "antiRocket", null, false, null, 0));
+                    WeaponId.ANTI_ROCKET, null, false, null, 0));
         }
         Class<?> changesType = Class.forName(GameState.class.getName()
                 + "$TurnPopulationChanges");

@@ -111,7 +111,7 @@ public final class GameStateActionBuildingEventTest {
     public void submarinePreparationBuildsBeforeFactoryInEitherQueuePosition() {
         for (boolean prepareFirst : new boolean[]{true, false}) {
             GameState state = new GameState(0, 151L, false);
-            GameState.WeaponState submarine = state.getHuman().getWeapons().get("sub");
+            GameState.WeaponState submarine = state.getHuman().getWeapons().get(WeaponId.SUB);
             submarine.active = true;
             submarine.inStock = 1;
             if (prepareFirst) queueSubmarinePreparation(state);
@@ -125,7 +125,7 @@ public final class GameStateActionBuildingEventTest {
             assertEquals(2, buildings.size());
             assertEvent(buildings.get(0), GameState.Action.PREPARED_ATTACK, "sub", 1, 0);
             assertEvent(buildings.get(1), GameState.Action.PRODUCTION, "factory", 2, 1);
-            assertEquals("sub", state.getHuman().getPreparedCarrierName());
+            assertEquals(WeaponId.SUB, state.getHuman().getPreparedCarrierName());
         }
     }
 
@@ -138,18 +138,18 @@ public final class GameStateActionBuildingEventTest {
 
     private static void queueSubmarinePreparation(GameState state) {
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("sub"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.SUB));
         assertTrue(state.acceptSelectedAction());
     }
 
     @Test
     public void resolvedSpyMissionUsesItsSelectedFlashBuilding() {
         GameState state = new GameState(1, 31L, false);
-        GameState.WeaponState spy = state.getHuman().getWeapons().get("spy1");
+        GameState.WeaponState spy = state.getHuman().getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "spy1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SPY1));
         state.cycleSpyBuilding(1);
         assertEquals("tech", state.getSelectedSpyBuilding());
         assertTrue(state.acceptSelectedAction());
@@ -167,11 +167,11 @@ public final class GameStateActionBuildingEventTest {
     @Test
     public void unavailableSpyMissionDoesNotQueueAnActionBuilding() {
         GameState state = new GameState(1, 32L, false);
-        GameState.WeaponState spy = state.getHuman().getWeapons().get("spy1");
+        GameState.WeaponState spy = state.getHuman().getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "spy1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SPY1));
         assertTrue(state.acceptSelectedAction());
         state.selectAction(GameState.Action.RESOURCES);
         assertTrue(state.acceptSelectedAction());

@@ -31,9 +31,9 @@ public final class GameSaveValidationTest {
 
     private static byte[] directAttackSave() throws IOException {
         GameState game = new GameState(1, 8L, false);
-        game.getHuman().getWeapons().get("soldier1").inStock = 1;
+        game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "soldier1"));
+        assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER1));
         assertTrue(game.acceptSelectedAction());
         byte[] save = GameSaveCodec.encode(game);
         assertEquals(GameState.Action.ATTACK, GameSaveCodec.decode(save).getQueuedAction(0));

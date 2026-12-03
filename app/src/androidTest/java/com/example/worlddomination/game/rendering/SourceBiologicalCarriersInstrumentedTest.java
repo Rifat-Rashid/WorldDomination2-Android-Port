@@ -10,6 +10,7 @@ import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
 import org.junit.Test;
@@ -304,11 +305,11 @@ public final class SourceBiologicalCarriersInstrumentedTest {
     static GameState gameReadyForPlane(boolean biological) {
         GameState game = newGame();
         rejectDiplomacy(game); produce(game, "planes"); resources(game); game.confirmTurn();
-        rejectDiplomacy(game); prepare(game, "plane1"); resources(game); game.confirmTurn();
+        rejectDiplomacy(game); prepare(game, WeaponId.PLANE1); resources(game); game.confirmTurn();
         rejectDiplomacy(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedLaunch(1, 2,
-                biological ? "bioload1" : "warhead1"));
+                biological ? WeaponId.BIOLOAD1 : WeaponId.WARHEAD1));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         assertEquals(2, game.getQueuedActionCount());
@@ -332,13 +333,13 @@ public final class SourceBiologicalCarriersInstrumentedTest {
             rejectDiplomacy(game);
             produce(game, "bioload"); resources(game); game.confirmTurn();
         }
-        rejectDiplomacy(game); prepare(game, "ship"); resources(game); game.confirmTurn();
+        rejectDiplomacy(game); prepare(game, WeaponId.SHIP); resources(game); game.confirmTurn();
         assertEquals(20, game.getTurn());
         rejectDiplomacy(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         for (int city = 0; city < 3; city++)
             assertTrue("source ship city " + city,
-                    game.configurePreparedShipStrike(target, city, "bioload3"));
+                    game.configurePreparedShipStrike(target, city, WeaponId.BIOLOAD3));
         assertEquals(3, game.getSelectedShipStrikeCount());
         assertTrue(game.acceptSelectedAction());
         resources(game);
@@ -371,7 +372,7 @@ public final class SourceBiologicalCarriersInstrumentedTest {
         assertTrue(game.acceptSelectedAction());
     }
 
-    private static void prepare(GameState game, String carrier) {
+    private static void prepare(GameState game, WeaponId carrier) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedCarrier(carrier));
         assertTrue(game.acceptSelectedAction());

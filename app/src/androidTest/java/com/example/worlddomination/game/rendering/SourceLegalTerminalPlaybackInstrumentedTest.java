@@ -20,6 +20,8 @@ import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.persistence.PersonalBestStore;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
+import com.example.worlddomination.game.ui.EquipmentCatalog;
 import com.example.worlddomination.game.ui.ActionSlotAnimation;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
@@ -505,9 +507,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
     }
 
     static void equipment(WorldDominationGame app, String name) throws Exception {
-        String[] names = (String[]) value(app, "EQUIPMENT_WEAPON_NAMES");
-        int index = -1;
-        for (int i = 0; i < names.length; i++) if (name.equals(names[i])) index = i;
+        int index = EquipmentCatalog.rowIndex(WeaponId.fromSourceId(name));
         assertTrue("Known equipment " + name, index >= 0);
         ScrollPaneState scroll = (ScrollPaneState) value(app, "equipmentScroll");
         scroll.moveBy(-scroll.getOffset()); render(app);
@@ -618,11 +618,11 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
             Map<String, Integer> stocks = new TreeMap<>(), nativeStocks = new TreeMap<>();
             for (JsonValue stock : player.get("stocks")) stocks.put(stock.name, stock.asInt());
             actual.getWeapons().forEach((name, weapon) -> {
-                if (!"anti".equals(weapon.definition.type)) nativeStocks.put(name, weapon.inStock);
+                if (!weapon.definition.id.isCounter()) nativeStocks.put(name.sourceId(), weapon.inStock);
             });
             assertEquals(prefix + "stocks", stocks, nativeStocks);
             for (JsonValue stock : player.get("antiStocks"))
-                assertEquals(prefix + stock.name, stock.asInt(), actual.getWeaponStockByName(stock.name));
+                assertEquals(prefix + stock.name, stock.asInt(), actual.getWeaponStockByName(WeaponId.fromSourceId(stock.name)));
             List<String> technologies = new ArrayList<>(), nativeTechnologies = new ArrayList<>(actual.getInventedTechnologies());
             for (JsonValue tech : player.get("inventedTech")) technologies.add(tech.asString());
             Collections.sort(nativeTechnologies);

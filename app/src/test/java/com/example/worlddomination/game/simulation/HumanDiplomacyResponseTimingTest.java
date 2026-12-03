@@ -53,7 +53,7 @@ public final class HumanDiplomacyResponseTimingTest {
         assertEquals(regardBefore, proposer.getRegardTowardExact(0), 0d);
 
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("space"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SPACE));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
@@ -64,7 +64,7 @@ public final class HumanDiplomacyResponseTimingTest {
         assertTrue(proposer.getLastTurnActions().contains(GameState.Action.MASS_MEDIA));
 
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 0, "specialLoad"));
+        assertTrue(game.configurePreparedLaunch(1, 0, WeaponId.SPECIAL_LOAD));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
@@ -75,7 +75,7 @@ public final class HumanDiplomacyResponseTimingTest {
         GameState.CombatEvent satellite = null;
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
             if (event.type == GameState.CombatEventType.STRIKE_IMPACT
-                    && "space".equals(event.weaponName)) satellite = event;
+                    && (WeaponId.SPACE == event.weaponName)) satellite = event;
         }
         assertNotNull(satellite);
         assertEquals(93, satellite.casualtiesMillions);

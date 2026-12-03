@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.audio.OriginalAudio;
@@ -15,7 +16,7 @@ import static org.junit.Assert.*;
 public final class SourceBomberPlaybackTest {
     @Test public void waitingViewPublishesUndefinedAngleAfterConstructorZero() {
         SourceAircraftPlayback core = new SourceAircraftPlayback(
-                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, "plane2", true), null);
+                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, WeaponId.PLANE2, true), null);
         assertEquals("legal source host tick0", 0d, core.getAngle(), 0d);
         core.presentWaitingFrame();
         assertTrue("inactive direction getter reads unset movement", Double.isNaN(core.getAngle()));
@@ -25,7 +26,7 @@ public final class SourceBomberPlaybackTest {
 
     @Test public void exactWestAntiBearingPreservesSourceNegativeZero() {
         SourceAircraftPlayback core = new SourceAircraftPlayback(
-                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, "plane2", true), null);
+                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, WeaponId.PLANE2, true), null);
         core.tickSourceFrame();
         int bodyFrame = core.getSourceFrame();
         // Shared Unit.anti_direction source boundary: -1 * (curY - antiY)
@@ -38,7 +39,7 @@ public final class SourceBomberPlaybackTest {
 
     @Test public void waitingAircraftDoesNotAdvanceDefenseOrPlayRotation() {
         FlashStandalonePlaneAnimation plane = new FlashStandalonePlaneAnimation(
-                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, "plane2", true),
+                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, WeaponId.PLANE2, true),
                 5, 0, "explosion_warhead_1", OriginalAudio.Cue.EXPLOSION_SMALL3,
                 new ReferenceRandom(0L));
         FlashAntiDefenseTrackingAnimation defense = new FlashAntiDefenseTrackingAnimation(
@@ -65,7 +66,7 @@ public final class SourceBomberPlaybackTest {
         SourceAircraftTrail trail = new SourceAircraftTrail(
                 SourceAircraftTrail.Origin.PAIRED_PLANE, new ReferenceRandom(0L));
         SourceAircraftPlayback core = new SourceAircraftPlayback(
-                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, "plane2", true), trail);
+                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, WeaponId.PLANE2, true), trail);
         core.applySourceAntiDirection(130.75d, 91.75d); // Inactive target cannot acquire a bearing.
         for (int tick = 1; tick < 195; tick++) core.presentWaitingFrame();
         core.tickSourceFrame();
@@ -84,7 +85,7 @@ public final class SourceBomberPlaybackTest {
         SourceAircraftTrail trail = new SourceAircraftTrail(
                 SourceAircraftTrail.Origin.PAIRED_PLANE, new ReferenceRandom(0L));
         SourceAircraftPlayback core = new SourceAircraftPlayback(
-                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, "plane2", false), trail);
+                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, WeaponId.PLANE2, false), trail);
         for (int tick = 1; tick < 272; tick++) core.presentWaitingFrame();
         core.tickSourceFrame();
         assertEquals(2, trail.getCreatedCount());
@@ -121,7 +122,7 @@ public final class SourceBomberPlaybackTest {
         }
         assertEquals("source-plane002-compact-v1", fixture.getString("schema"));
         FlashBattleRoutes.StandalonePlaneStrike route =
-                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, "plane2", intercepted);
+                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1, WeaponId.PLANE2, intercepted);
         assertEquals("plane002", route.linkage);
         SourceAircraftPlayback core = new SourceAircraftPlayback(route, null);
         JsonValue rows = fixture.get("rows");

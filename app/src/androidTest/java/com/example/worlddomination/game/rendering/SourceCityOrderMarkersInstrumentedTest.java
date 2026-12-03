@@ -18,6 +18,7 @@ import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import java.io.File;
 import java.lang.reflect.Field;
@@ -59,7 +60,7 @@ public final class SourceCityOrderMarkersInstrumentedTest {
                         assertNotNull("Missing original shape " + shape, assets.getShape(shape));
                     GameState game = new GameState(1, 65L);
                     game.selectAction(GameState.Action.ATTACK);
-                    assertTrue(game.configureAttack(1, 0, "soldier1"));
+                    assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER1));
                     assertTrue(game.acceptSelectedAction());
                     double random = game.createPresentationRandomCopy().nextDouble();
                     buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 986, 600, false);

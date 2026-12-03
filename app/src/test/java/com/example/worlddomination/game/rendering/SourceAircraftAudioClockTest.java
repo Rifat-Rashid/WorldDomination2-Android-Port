@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
@@ -29,7 +30,7 @@ public final class SourceAircraftAudioClockTest {
         assertEquals(3, row.get("route").get("waypoints").size);
         SourceAircraftPlayback core = new SourceAircraftPlayback(
                 FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 2, 1,
-                        "plane1", false), null);
+                        WeaponId.PLANE1, false), null);
         int stopCount = 0;
         JsonValue sample = row.get("sampledChangedRows").child;
         for (int tick = 0; tick <= row.getInt("battleLastTick"); tick++) {

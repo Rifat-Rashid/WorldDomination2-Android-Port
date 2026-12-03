@@ -56,7 +56,7 @@ public final class SourceDiplomacyFeedbackTest {
 
         // Legal controls captured from the original SetupMenu for turns 1?5.
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 4, "spy1"));
+        assertTrue(game.configureAttack(1, 4, WeaponId.SPY1));
         assertTrue(game.selectSpyBuilding("factory"));
         assertTrue(game.acceptSelectedAction());
         research(game, "spy3");

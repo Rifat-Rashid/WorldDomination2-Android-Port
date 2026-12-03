@@ -261,16 +261,16 @@ public final class SourceAcceptedIncomingCampaignTest {
                                              JsonValue expected, String prefix) {
         Map<String, Integer> stocks = new TreeMap<>();
         Map<String, Integer> antiStocks = new TreeMap<>();
-        for (Map.Entry<String, GameState.WeaponState> entry : player.getWeapons().entrySet()) {
+        for (Map.Entry<WeaponId, GameState.WeaponState> entry : player.getWeapons().entrySet()) {
             GameState.WeaponState weapon = entry.getValue();
-            ("anti".equals(weapon.definition.type) ? antiStocks : stocks).put(entry.getKey(), weapon.inStock);
+            (weapon.definition.id.isCounter() ? antiStocks : stocks).put(entry.getKey().sourceId(), weapon.inStock);
         }
         assertEquals(prefix + "regular stocks", stockMap(expected.get("stocks")), stocks);
         assertEquals(prefix + "anti stocks", stockMap(expected.get("antiStocks")), antiStocks);
         JsonValue flags = expected.get("weaponsFlags");
         assertEquals(prefix + "weapon flag count", player.getWeapons().size(), flags.size);
         for (JsonValue flag : flags) {
-            GameState.WeaponState weapon = player.getWeapons().get(flag.name);
+            GameState.WeaponState weapon = player.getWeapons().get(WeaponId.fromSourceId(flag.name));
             assertNotNull(prefix + flag.name, weapon);
             assertEquals(prefix + flag.name + " active", flag.getBoolean("active"), weapon.active);
             assertEquals(prefix + flag.name + " bioloaded", flag.getBoolean("bioloaded"), weapon.bioloaded);

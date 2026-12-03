@@ -3,27 +3,26 @@ package com.example.worlddomination.game.rendering;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;
+import com.example.worlddomination.game.ui.EquipmentCatalog;
 
 /** Eight separately authored inventory frames, retaining their individual shading. */
 public final class SourceEquipmentCards {
-    private static final int[] SOURCE_HEIGHTS = {73, 42, 117, 69, 79, 69, 69, 48};
     // Include the complete corner fastener and its highlight in each fixed cap.
     private static final int EDGE = 18;
-    private final TextureRegion[][][] pieces = new TextureRegion[8][3][3];
+    private final TextureRegion[][][] pieces = new TextureRegion[EquipmentCatalog.groups().size()][3][3];
 
     public SourceEquipmentCards(TextureRegion[] sources) {
-        if (sources.length != SOURCE_HEIGHTS.length) {
+        if (sources.length != pieces.length) {
             throw new IllegalArgumentException("Expected eight original equipment frames");
         }
         for (int group = 0; group < sources.length; group++) {
+            EquipmentCatalog.Group equipment = EquipmentCatalog.groups().get(group);
             TextureRegion source = sources[group];
             if (source.getRegionWidth() != 197
-                    || source.getRegionHeight() != SOURCE_HEIGHTS[group]) {
+                    || source.getRegionHeight() != equipment.sourceHeight) {
                 throw new IllegalArgumentException("Unexpected equipment frame dimensions: " + group);
             }
-            // Shape 4536 includes ten fully transparent rows from its right-side
-            // registration extension. Keep its visible lower rail on the card edge.
-            int height = group == 4 ? 69 : SOURCE_HEIGHTS[group];
+            int height = equipment.visibleSourceHeight;
             int[] xs = {0, EDGE, 197 - EDGE};
             int[] ys = {0, EDGE, height - EDGE};
             int[] widths = {EDGE, 197 - EDGE * 2, EDGE};

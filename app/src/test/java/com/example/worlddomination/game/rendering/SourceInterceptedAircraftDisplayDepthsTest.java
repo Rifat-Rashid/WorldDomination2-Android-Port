@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -15,7 +16,7 @@ public final class SourceInterceptedAircraftDisplayDepthsTest {
         SourceDisplayList.Entry<BattlefieldDisplayState.Item> sibling = root.attach(
                 BattlefieldDisplayState.Kind.EFFECT, 0, "anotherUnitEffect", null, 22517);
         FlashStandalonePlaneAnimation plane = new FlashStandalonePlaneAnimation(
-                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 0, 1, "plane1", true),
+                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 0, 1, WeaponId.PLANE1, true),
                 1, 0, "explosion003", null, new ReferenceRandom(0));
         SourceInterceptedAircraftDisplayDepths depths = new SourceInterceptedAircraftDisplayDepths(
                 root, plane, 0, stopped);
@@ -70,7 +71,7 @@ public final class SourceInterceptedAircraftDisplayDepthsTest {
 
     @Test public void missingReservationCannotCreateAnUnaccountedUnit() {
         FlashStandalonePlaneAnimation plane = new FlashStandalonePlaneAnimation(
-                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 0, 1, "plane1", true),
+                FlashBattleRoutes.createStandalonePlaneStrike(0, 1, 0, 1, WeaponId.PLANE1, true),
                 1, 0, "explosion003", null, new ReferenceRandom(0));
         assertThrows(IllegalStateException.class, () -> new SourceInterceptedAircraftDisplayDepths(
                 new BattlefieldDisplayState(), plane, 0, new SourceStoppedClipQueue()));

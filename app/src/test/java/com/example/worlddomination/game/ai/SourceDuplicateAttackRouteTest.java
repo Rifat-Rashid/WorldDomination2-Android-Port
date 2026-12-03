@@ -1,13 +1,13 @@
 package com.example.worlddomination.game.ai;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import static org.junit.Assert.*;
 
@@ -15,8 +15,8 @@ import static org.junit.Assert.*;
 public final class SourceDuplicateAttackRouteTest {
     @Test public void preservedDuplicateCanSelectEmptyDirectRouteWithCarrierAvailable() throws Exception {
         Scenario s = new Scenario(0, 1, 0, 0);
-        s.actor.getWeapons().get("rocket1").active = true;
-        s.actor.getWeapons().get("rocket1").inStock = 1;
+        s.actor.getWeapons().get(WeaponId.ROCKET1).active = true;
+        s.actor.getWeapons().get(WeaponId.ROCKET1).inStock = 1;
         assertTrue(s.plan().isEmpty());
         assertEquals(Arrays.asList(3, 2, 5, 4), s.random.bounds);
     }
@@ -52,10 +52,10 @@ public final class SourceDuplicateAttackRouteTest {
         }
         @SuppressWarnings("unchecked") List<OpponentAI.Decision> plan() throws Exception {
             Method method = OpponentAI.class.getDeclaredMethod("planSourceAttack", GameState.class,
-                    GameState.PlayerState.class, Random.class, boolean.class, Map.class);
+                    GameState.PlayerState.class, Random.class, boolean.class, OpponentAI.PlannedWeaponUse.class);
             method.setAccessible(true);
             return (List<OpponentAI.Decision>) method.invoke(null, game, actor, random, true,
-                    Collections.<String, Integer>emptyMap());
+                    new OpponentAI.PlannedWeaponUse());
         }
     }
     private static final class SequenceRandom extends Random {

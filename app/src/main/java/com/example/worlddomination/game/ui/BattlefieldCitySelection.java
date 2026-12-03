@@ -2,7 +2,7 @@ package com.example.worlddomination.game.ui;
 
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameState;
-import com.example.worlddomination.game.simulation.WeaponCatalog;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 /** Source colorCities flags and View.updateCities color precedence. */
 public final class BattlefieldCitySelection {
@@ -11,7 +11,7 @@ public final class BattlefieldCitySelection {
     private BattlefieldCitySelection() { }
 
     public static Tint tint(GameState game, int ownerId, int cityIndex,
-                            String selectedEquipment) {
+                            WeaponId selectedEquipment) {
         if (game == null || ownerId < 0 || ownerId >= 5 || cityIndex < 0 || cityIndex >= 5)
             return Tint.DEFAULT;
         GameState.Action action = game.getSelectedAction();
@@ -24,10 +24,8 @@ public final class BattlefieldCitySelection {
         // View.updateCities renders selected city clips before eligibility colors.
         if (BattlefieldCityOrderMarkers.isMarked(game, ownerId, cityIndex))
             return Tint.DEFAULT;
-        WeaponCatalog.Definition weapon = selectedEquipment == null ? null
-                : WeaponCatalog.byName(selectedEquipment);
-        boolean allEnemy = action == GameState.Action.ATTACK && weapon != null
-                && "spy".equals(weapon.type);
+        boolean allEnemy = action == GameState.Action.ATTACK && selectedEquipment != null
+                && selectedEquipment.isSpy();
         boolean hidden = ownerId == game.getHuman().id
                 || !allEnemy && game.getHuman().hasCeasefireWith(ownerId);
         if (!allEnemy && action == GameState.Action.PREPARED_ATTACK

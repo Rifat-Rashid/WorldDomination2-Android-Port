@@ -67,7 +67,7 @@ public final class SourceLegalVictoryCampaignInstrumentedTest {
                         break;
                     case "ATTACK":
                         game.selectAction(GameState.Action.ATTACK);
-                        assertTrue("attack turn " + number, game.configureAttack(Integer.parseInt(request[2]), Integer.parseInt(request[3]), request[1]));
+                        assertTrue("attack turn " + number, game.configureAttack(Integer.parseInt(request[2]), Integer.parseInt(request[3]), WeaponId.fromSourceId(request[1])));
                         break;
                     case "RESOURCES": game.selectAction(GameState.Action.RESOURCES); break;
                     default: fail("unexpected control " + control.getString("requested"));
@@ -134,11 +134,11 @@ public final class SourceLegalVictoryCampaignInstrumentedTest {
             for (JsonValue stock : expected.get("stocks")) stocks.put(stock.name, stock.asInt());
             Map<String, Integer> nativeStocks = new TreeMap<>();
             actual.getWeapons().forEach((name, weapon) -> {
-                if (!"anti".equals(weapon.definition.type)) nativeStocks.put(name, weapon.inStock);
+                if (!weapon.definition.id.isCounter()) nativeStocks.put(name.sourceId(), weapon.inStock);
             });
             assertEquals(prefix + "non-anti stocks", stocks, nativeStocks);
             for (JsonValue anti : expected.get("antiStocks"))
-                assertEquals(prefix + anti.name, anti.asInt(), actual.getWeaponStockByName(anti.name));
+                assertEquals(prefix + anti.name, anti.asInt(), actual.getWeaponStockByName(WeaponId.fromSourceId(anti.name)));
             List<String> technologies = new ArrayList<>();
             for (JsonValue tech : expected.get("inventedTech")) technologies.add(tech.asString());
             List<String> nativeTechnologies = new ArrayList<>(actual.getInventedTechnologies());

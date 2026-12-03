@@ -84,7 +84,7 @@ public final class SourceCommittedResearchSettlementTest {
                 int sourceCityId = control.getInt("cityID");
                 game.selectAction(GameState.Action.ATTACK);
                 assertTrue(label, game.configureAttack(
-                        sourceCityId / 5, sourceCityId % 5, control.getString("weapon")));
+                        sourceCityId / 5, sourceCityId % 5, WeaponId.fromSourceId(control.getString("weapon"))));
                 break;
             case "resources":
                 game.selectAction(GameState.Action.RESOURCES);
@@ -110,7 +110,7 @@ public final class SourceCommittedResearchSettlementTest {
         }
         assertEquals(label + " research", invented, game.getHuman().getInventedTechnologies());
         for (JsonValue entry : expected.get("stock")) {
-            assertEquals(label + " " + entry.name, entry.asInt(), game.getWeaponStock(entry.name));
+            assertEquals(label + " " + entry.name, entry.asInt(), game.getWeaponStock(WeaponId.fromSourceId(entry.name)));
         }
     }
 }

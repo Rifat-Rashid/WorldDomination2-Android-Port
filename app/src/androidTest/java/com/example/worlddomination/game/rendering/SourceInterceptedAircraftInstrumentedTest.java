@@ -24,6 +24,7 @@ import com.example.worlddomination.game.audio.AircraftAudioPlayback;
 import com.example.worlddomination.game.audio.SatelliteAudioPlayback;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -87,7 +88,7 @@ public final class SourceInterceptedAircraftInstrumentedTest {
                 assertEquals(22, game.getTurn());
                 GameState.CombatEvent intercepted = null;
                 for (GameState.CombatEvent event : game.getLastTurnCombatEvents())
-                    if (event.attackerPlayerId == 0 && "plane1".equals(event.weaponName)) intercepted = event;
+                    if (event.attackerPlayerId == 0 && event.weaponName == WeaponId.PLANE1) intercepted = event;
                 assertNotNull("legal source plane event", intercepted);
                 assertEquals(GameState.CombatEventType.STRIKE_INTERCEPTED, intercepted.type);
                 assertEquals(0, intercepted.casualtiesMillions);
@@ -229,8 +230,8 @@ public final class SourceInterceptedAircraftInstrumentedTest {
                     assertTrue(game.configureProduction(options.getString("category"),options.getInt("percent"))); break;
                 case "preAttack":
                     game.selectAction(GameState.Action.PREPARED_ATTACK);
-                    if (options.has("target")) assertTrue(game.configurePreparedLaunch(options.getInt("target"),options.getInt("city"),options.getString("payload")));
-                    else assertTrue(game.configurePreparedCarrier(options.getString("weapon")));
+                    if (options.has("target")) assertTrue(game.configurePreparedLaunch(options.getInt("target"),options.getInt("city"),WeaponId.fromSourceId(options.getString("payload"))));
+                    else assertTrue(game.configurePreparedCarrier(WeaponId.fromSourceId(options.getString("weapon"))));
                     break;
                 default: fail("Unexpected source action");
             }

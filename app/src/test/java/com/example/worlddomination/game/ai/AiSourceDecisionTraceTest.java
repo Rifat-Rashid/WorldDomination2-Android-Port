@@ -3,6 +3,7 @@ package com.example.worlddomination.game.ai;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -103,11 +104,11 @@ public final class AiSourceDecisionTraceTest {
                 ? "undefined" : Integer.toString(decision.targetPlayerId * 5
                 + decision.targetCityIndex);
         String attackWeapon = decision.action == GameState.Action.ATTACK
-                ? value(decision.weaponName) : "undefined";
+                ? weaponValue(decision.weaponName) : "undefined";
         String carrier = decision.action == GameState.Action.PREPARED_ATTACK
-                ? value(decision.weaponName) : "undefined";
+                ? weaponValue(decision.weaponName) : "undefined";
         String payload = decision.action == GameState.Action.PREPARED_ATTACK
-                ? value(decision.payloadName) : "undefined";
+                ? weaponValue(decision.payloadName) : "undefined";
         String diplomacyLeader = decision.action == GameState.Action.DIPLOMACY
                 ? targetPlayer : "undefined";
         String diplomacyOption = decision.action == GameState.Action.DIPLOMACY
@@ -144,6 +145,10 @@ public final class AiSourceDecisionTraceTest {
                     .populationMillions;
         }
         return values;
+    }
+
+    private static String weaponValue(WeaponId weapon) {
+        return weapon == null ? "undefined" : weapon.sourceId();
     }
 
     private static String value(String value) {

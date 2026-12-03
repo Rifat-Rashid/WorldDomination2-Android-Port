@@ -136,11 +136,11 @@ public final class SourceLegalAcceptedDiplomacyCampaignTest {
             for (JsonValue stock : expected.get("stocks")) stocks.put(stock.name, stock.asInt());
             Map<String, Integer> nativeStocks = new TreeMap<>();
             actual.getWeapons().forEach((name, weapon) -> {
-                if (!"anti".equals(weapon.definition.type)) nativeStocks.put(name, weapon.inStock);
+                if (!weapon.definition.id.isCounter()) nativeStocks.put(name.sourceId(), weapon.inStock);
             });
             assertEquals(prefix + "non-anti stocks", stocks, nativeStocks);
             for (JsonValue anti : expected.get("antiStocks"))
-                assertEquals(prefix + anti.name, anti.asInt(), actual.getWeaponStockByName(anti.name));
+                assertEquals(prefix + anti.name, anti.asInt(), actual.getWeaponStockByName(WeaponId.fromSourceId(anti.name)));
             List<String> technologies = new ArrayList<>();
             for (JsonValue tech : expected.get("inventedTech")) technologies.add(tech.asString());
             List<String> nativeTechnologies = new ArrayList<>(actual.getInventedTechnologies());

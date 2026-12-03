@@ -24,6 +24,7 @@ import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.audio.SatelliteAudioPlayback;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.testing.GameActivityScenario;
 import java.io.BufferedReader;
@@ -534,14 +535,14 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
             assertTrue(game.acceptSelectedAction());
         }
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("space"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SPACE));
         assertTrue(game.acceptSelectedAction());
         if (!prepareWithFactory) resources(game);
         game.confirmTurn();
         assertEquals(27, game.getTurn());
         rejected += rejectPending(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, targetCity, "specialLoad"));
+        assertTrue(game.configurePreparedLaunch(1, targetCity, WeaponId.SPECIAL_LOAD));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         assertEquals(2, rejected);

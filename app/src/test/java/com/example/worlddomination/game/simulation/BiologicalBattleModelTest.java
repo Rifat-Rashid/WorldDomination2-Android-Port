@@ -33,7 +33,7 @@ public final class BiologicalBattleModelTest {
         assertEquals(17, game.getTurn());
         GameState.CombatEvent strike = null;
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
-            if ("sub".equals(event.weaponName) && "bioload3".equals(event.payloadName)) {
+            if ((WeaponId.SUB == event.weaponName) && (WeaponId.BIOLOAD3 == event.payloadName)) {
                 strike = event;
                 break;
             }
@@ -67,17 +67,18 @@ public final class BiologicalBattleModelTest {
         GameState game = legalSeventeenTurnBioLaunchQueued();
         game.confirmTurn();
         GameState.PlayerState target = game.getPlayerState(1);
-        GameState.WeaponState rocket = target.getWeapons().get("rocket1");
+        GameState.WeaponState rocket = target.getWeapons().get(WeaponId.ROCKET1);
         // Presenter.deactivateAfterBio tests truth(_stock): rocket1's ID 0 is false.
         assertTrue("sampled zero-ID rocket stays active", rocket.active);
         assertFalse("zero-ID stock does not receive contamination", rocket.bioloaded);
         assertEquals(2, rocket.inStock);
-        for (String name : new String[]{"warhead1", "bioload1", "soldier1", "soldier3", "soldier4"}) {
+        for (WeaponId name : new WeaponId[]{WeaponId.WARHEAD1, WeaponId.BIOLOAD1,
+                WeaponId.SOLDIER1, WeaponId.SOLDIER3, WeaponId.SOLDIER4}) {
             GameState.WeaponState weapon = target.getWeapons().get(name);
             assertFalse("positive-ID sampled stock disabled: " + name, weapon.active);
             assertTrue("positive-ID sampled stock contaminated: " + name, weapon.bioloaded);
         }
-        assertTrue("unsampled soldier remains active", target.getWeapons().get("soldier2").active);
+        assertTrue("unsampled soldier remains active", target.getWeapons().get(WeaponId.SOLDIER2).active);
         assertEquals(0.9551472373193942,
                 game.createPresentationRandomCopy().nextDouble(), 0d);
 
@@ -92,11 +93,11 @@ public final class BiologicalBattleModelTest {
                 GameState.Action.PRODUCTION), target.getLastTurnActions());
         assertEquals(java.util.Arrays.asList(GameState.Action.RESOURCES,
                 GameState.Action.MASS_MEDIA), game.getPlayerState(2).getLastTurnActions());
-        assertEquals("rocket1", target.getPreparedCarrierName());
+        assertEquals(WeaponId.ROCKET1, target.getPreparedCarrierName());
         assertEquals(1, rocket.inStock);
         assertFalse(target.isBioloaded());
-        assertTrue(target.getWeapons().get("warhead1").active);
-        assertFalse(target.getWeapons().get("warhead1").bioloaded);
+        assertTrue(target.getWeapons().get(WeaponId.WARHEAD1).active);
+        assertFalse(target.getWeapons().get(WeaponId.WARHEAD1).bioloaded);
         // Independent Python capture, including all canonical city populations.
         int[][] populations = {{91, 94, 75, 103, 37}, {93, 77, 7, 74, 171},
                 {102, 109, 65, 96, 93}};
@@ -142,12 +143,12 @@ public final class BiologicalBattleModelTest {
         production(game, "bioload"); resources(game); game.confirmTurn();
         rejectPendingDiplomacy(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("sub"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SUB));
         assertTrue(game.acceptSelectedAction());
         resources(game); game.confirmTurn();
         rejectPendingDiplomacy(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 2, "bioload3"));
+        assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD3));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         return game;
@@ -181,7 +182,7 @@ public final class BiologicalBattleModelTest {
 
         prepareRocket(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 2, "bioload1"));
+        assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD1));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
@@ -221,7 +222,7 @@ public final class BiologicalBattleModelTest {
         target.populationMillions = 1;
 
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 2, "bioload1"));
+        assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD1));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
@@ -249,18 +250,18 @@ public final class BiologicalBattleModelTest {
     public void shipBioFlagTracksAllThreePayloadCities() {
         GameState game = new GameState(1, 207L, false);
         GameState.PlayerState human = game.getHuman();
-        human.getWeapons().get("ship").active = true;
-        human.getWeapons().get("ship").inStock = 1;
-        human.getWeapons().get("bioload1").inStock = 3;
+        human.getWeapons().get(WeaponId.SHIP).active = true;
+        human.getWeapons().get(WeaponId.SHIP).inStock = 1;
+        human.getWeapons().get(WeaponId.BIOLOAD1).inStock = 3;
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("ship"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
 
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         for (int index = 0; index < 3; index++) {
-            assertTrue(game.configurePreparedShipStrike(1, index, "bioload1"));
+            assertTrue(game.configurePreparedShipStrike(1, index, WeaponId.BIOLOAD1));
         }
         assertTrue(game.acceptSelectedAction());
         resources(game);
@@ -314,7 +315,7 @@ public final class BiologicalBattleModelTest {
         for (GameState.WeaponState weapon : target.getWeapons().values()) {
             if (weapon.bioloaded) {
                 assertFalse(weapon.active);
-                disabledWeapons.add(weapon.definition.name);
+                disabledWeapons.add(weapon.definition.id.sourceId());
             }
         }
         Set<String> sourceWeapons = new TreeSet<>();
@@ -329,7 +330,7 @@ public final class BiologicalBattleModelTest {
 
         List<GameState.CombatEvent> shipStrikes = new ArrayList<>();
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
-            if ("ship".equals(event.weaponName)) {
+            if (event.weaponName == WeaponId.SHIP) {
                 shipStrikes.add(event);
             }
         }
@@ -339,7 +340,7 @@ public final class BiologicalBattleModelTest {
             JsonValue strike = expected.get("strikes").get(index);
             assertEquals(target.id, event.defenderPlayerId);
             assertEquals(strike.getInt("city"), target.getCity(event.cityIndex).id);
-            assertEquals(strike.getString("payload"), event.payloadName);
+            assertEquals(WeaponId.fromSourceId(strike.getString("payload")), event.payloadName);
             assertEquals(strike.getBoolean("impact") ? GameState.CombatEventType.STRIKE_IMPACT
                     : GameState.CombatEventType.STRIKE_INTERCEPTED, event.type);
             assertEquals(strike.getInt("casualties"), event.casualtiesMillions);
@@ -360,11 +361,11 @@ public final class BiologicalBattleModelTest {
             case "attack":
                 game.selectAction(GameState.Action.ATTACK);
                 assertTrue(game.configureAttack(action.getInt("target"), action.getInt("city"),
-                        action.getString("weapon")));
+                        WeaponId.fromSourceId(action.getString("weapon"))));
                 break;
             case "defense":
                 game.selectAction(GameState.Action.DEFENSE);
-                assertTrue(game.configureDefense(action.getString("weapon")));
+                assertTrue(game.configureDefense(WeaponId.fromSourceId(action.getString("weapon"))));
                 break;
             case "production":
                 game.selectAction(GameState.Action.PRODUCTION);
@@ -406,14 +407,14 @@ public final class BiologicalBattleModelTest {
             game.confirmTurn();
         }
         game.selectAction(GameState.Action.DEFENSE);
-        assertTrue(game.configureDefense("antiRocket"));
+        assertTrue(game.configureDefense(WeaponId.ANTI_ROCKET));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
 
         GameState.CombatEvent intercepted = game.getLastTurnCombatEvents().get(0);
         assertEquals(GameState.CombatEventType.STRIKE_INTERCEPTED, intercepted.type);
-        assertEquals("bioload2", intercepted.payloadName);
+        assertEquals(WeaponId.BIOLOAD2, intercepted.payloadName);
         assertFalse(intercepted.bioload);
         assertFalse(game.getHuman().getCity(2).bioloadInBattle);
         assertFalse(game.getBattlePresentationCity(0, 2).bioloadInBattle);
@@ -421,7 +422,7 @@ public final class BiologicalBattleModelTest {
 
     private static void prepareRocket(GameState game) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("rocket1"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();

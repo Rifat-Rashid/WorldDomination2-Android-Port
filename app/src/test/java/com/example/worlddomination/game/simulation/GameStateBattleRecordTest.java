@@ -51,11 +51,11 @@ public final class GameStateBattleRecordTest {
     @Test
     public void acceptedAttackCancelledBeforeResolutionStillOccupiesRecord() {
         GameState state = new GameState(1, 123L, false);
-        GameState.WeaponState soldier = state.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState soldier = state.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         soldier.active = true;
         soldier.inStock = 1;
         state.selectAction(GameState.Action.ATTACK);
-        assertTrue(state.configureAttack(1, 0, "soldier1"));
+        assertTrue(state.configureAttack(1, 0, WeaponId.SOLDIER1));
         assertTrue(state.acceptSelectedAction());
         queue(state, GameState.Action.RESOURCES);
         soldier.active = false;
@@ -72,14 +72,14 @@ public final class GameStateBattleRecordTest {
     @Test
     public void battlePrecedesPropagandaAndPropagandaPrecedesDiplomacy() {
         GameState battle = new GameState(1, 124L, false);
-        GameState.WeaponState soldier = battle.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState soldier = battle.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         soldier.active = true;
         soldier.inStock = 1;
         battle.selectAction(GameState.Action.PROPAGANDA);
         assertTrue(battle.configurePropaganda(1, 0));
         assertTrue(battle.acceptSelectedAction());
         battle.selectAction(GameState.Action.ATTACK);
-        assertTrue(battle.configureAttack(1, 0, "soldier1"));
+        assertTrue(battle.configureAttack(1, 0, WeaponId.SOLDIER1));
         assertTrue(battle.acceptSelectedAction());
         battle.confirmTurn();
         assertRecord(battle.getLastTurnBattleRecords().get(0), 1, 0,
@@ -105,15 +105,15 @@ public final class GameStateBattleRecordTest {
     @Test
     public void shipPreparationHasSilentRecordAndLaunchPayloadsShareNextRecord() {
         GameState state = new GameState(1, 130L, false);
-        GameState.WeaponState ship = state.getHuman().getWeapons().get("ship");
-        GameState.WeaponState warhead = state.getHuman().getWeapons().get("warhead1");
+        GameState.WeaponState ship = state.getHuman().getWeapons().get(WeaponId.SHIP);
+        GameState.WeaponState warhead = state.getHuman().getWeapons().get(WeaponId.WARHEAD1);
         ship.active = true;
         ship.inStock = 1;
         warhead.active = true;
         warhead.inStock = 2;
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("ship"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(state.acceptSelectedAction());
         queue(state, GameState.Action.RESOURCES);
         state.confirmTurn();
@@ -121,13 +121,13 @@ public final class GameStateBattleRecordTest {
         assertEquals(2, preparation.size());
         assertRecord(preparation.get(1), 2, 0, GameState.Action.PREPARED_ATTACK, false);
         assertTrue(preparation.get(1).prepareCarrier);
-        assertEquals("ship", preparation.get(1).weaponName);
+        assertEquals(WeaponId.SHIP, preparation.get(1).weaponName);
         assertBuilding(state.getLastTurnActionBuildings().get(0), "ship", 2);
         assertBuilding(state.getLastTurnActionBuildings().get(1), "resources", 2);
 
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedShipStrike(1, 0, "warhead1"));
-        assertTrue(state.configurePreparedShipStrike(1, 1, "warhead1"));
+        assertTrue(state.configurePreparedShipStrike(1, 0, WeaponId.WARHEAD1));
+        assertTrue(state.configurePreparedShipStrike(1, 1, WeaponId.WARHEAD1));
         assertTrue(state.acceptSelectedAction());
         queue(state, GameState.Action.RESOURCES);
         state.confirmTurn();
@@ -147,15 +147,15 @@ public final class GameStateBattleRecordTest {
     public void shipPreparationBlankVisitRespectsDirectAttackQueueOrder() {
         for (boolean shipFirst : new boolean[]{true, false}) {
             GameState state = new GameState(0, 101L, false);
-            GameState.WeaponState ship = state.getHuman().getWeapons().get("ship");
+            GameState.WeaponState ship = state.getHuman().getWeapons().get(WeaponId.SHIP);
             ship.active = true;
             ship.inStock = 1;
-            GameState.WeaponState soldier = state.getHuman().getWeapons().get("soldier4");
+            GameState.WeaponState soldier = state.getHuman().getWeapons().get(WeaponId.SOLDIER4);
             soldier.active = true;
             soldier.inStock = 1;
             if (shipFirst) queueShipPreparation(state);
             state.selectAction(GameState.Action.ATTACK);
-            assertTrue(state.configureAttack(1, 0, "soldier4"));
+            assertTrue(state.configureAttack(1, 0, WeaponId.SOLDIER4));
             assertTrue(state.acceptSelectedAction());
             if (!shipFirst) queueShipPreparation(state);
 
@@ -174,7 +174,7 @@ public final class GameStateBattleRecordTest {
 
     private static void queueShipPreparation(GameState state) {
         state.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(state.configurePreparedCarrier("ship"));
+        assertTrue(state.configurePreparedCarrier(WeaponId.SHIP));
         assertTrue(state.acceptSelectedAction());
     }
 
@@ -187,22 +187,22 @@ public final class GameStateBattleRecordTest {
 
     @Test
     public void onlySubAndShipPreparationJoinBattleRecords() {
-        for (String carrierName : new String[]{"sub", "ship", "rocket1", "plane1", "space"}) {
+        for (WeaponId carrierName : new WeaponId[]{WeaponId.SUB, WeaponId.SHIP, WeaponId.ROCKET1, WeaponId.PLANE1, WeaponId.SPACE}) {
             GameState state = new GameState(1, 137L, false);
             GameState.WeaponState carrier = state.getHuman().getWeapons().get(carrierName);
             carrier.active = true;
             carrier.inStock = 1;
             state.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(carrierName, state.configurePreparedCarrier(carrierName));
+            assertTrue(carrierName.sourceId(), state.configurePreparedCarrier(carrierName));
             assertTrue(state.acceptSelectedAction());
             queue(state, GameState.Action.RESOURCES);
             state.confirmTurn();
             List<GameState.BattlePresentationRecord> records = state.getLastTurnBattleRecords();
-            boolean included = "sub".equals(carrierName) || "ship".equals(carrierName);
-            assertEquals(carrierName, included ? 2 : 1, records.size());
+            boolean included = carrierName == WeaponId.SUB || carrierName == WeaponId.SHIP;
+            assertEquals(carrierName.sourceId(), included ? 2 : 1, records.size());
             if (included) {
                 assertRecord(records.get(1), 2, 0, GameState.Action.PREPARED_ATTACK,
-                        "sub".equals(carrierName));
+                        carrierName == WeaponId.SUB);
             }
         }
     }

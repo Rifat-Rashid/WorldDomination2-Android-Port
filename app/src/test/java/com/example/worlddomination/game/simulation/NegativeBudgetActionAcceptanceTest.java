@@ -52,15 +52,15 @@ public final class NegativeBudgetActionAcceptanceTest {
     @Test public void validStockAttackQueuesWithoutMoneyOrPrematureStockConsumption() {
         GameState game = gameWithBalance(-140);
         ReferenceRandom randomBefore = game.createPresentationRandomCopy();
-        int soldiersBefore = game.getHuman().getWeapons().get("soldier1").inStock;
+        int soldiersBefore = game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock;
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "soldier1"));
+        assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER1));
         assertTrue(game.acceptSelectedAction());
         assertEquals(GameState.Action.ATTACK, game.getQueuedAction(0));
-        assertEquals(soldiersBefore, game.getHuman().getWeapons().get("soldier1").inStock);
+        assertEquals(soldiersBefore, game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock);
         assertUnchangedFunds(game, -140);
         game.removeQueuedAction(0);
-        assertEquals(soldiersBefore, game.getHuman().getWeapons().get("soldier1").inStock);
+        assertEquals(soldiersBefore, game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock);
         assertUnchangedFunds(game, -140);
         assertSameRandomStream(randomBefore, game);
     }
@@ -69,8 +69,8 @@ public final class NegativeBudgetActionAcceptanceTest {
         GameState game = gameWithBalance(-140);
         ReferenceRandom randomBefore = game.createPresentationRandomCopy();
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "soldier1"));
-        game.getHuman().getWeapons().get("soldier1").inStock = 0;
+        assertTrue(game.configureAttack(1, 0, WeaponId.SOLDIER1));
+        game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock = 0;
         assertFalse(game.acceptSelectedAction());
         game.selectAction(GameState.Action.RESEARCH);
         assertFalse(game.acceptSelectedAction());

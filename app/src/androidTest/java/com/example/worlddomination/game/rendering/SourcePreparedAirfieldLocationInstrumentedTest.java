@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.lang.reflect.Field;
@@ -23,10 +24,10 @@ public final class SourcePreparedAirfieldLocationInstrumentedTest {
             production(game, "bioload", 100);
             decline(game);
             game.selectAction(GameState.Action.ATTACK);
-            assertTrue(game.configureAttack(1,2,"soldier1"));
+            assertTrue(game.configureAttack(1,2,WeaponId.SOLDIER1));
             assertTrue(game.acceptSelectedAction());
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedCarrier("plane1"));
+            assertTrue(game.configurePreparedCarrier(WeaponId.PLANE1));
             assertTrue(game.acceptSelectedAction());
             field(WorldDominationGame.class,"game").set(app,game);
             BattlefieldCityRenderer cities=(BattlefieldCityRenderer)field(WorldDominationGame.class,"cityRenderer").get(app);
@@ -41,14 +42,14 @@ public final class SourcePreparedAirfieldLocationInstrumentedTest {
             assertFalse("preparation battle handed off",cities.isBattleActive());
             decline(game);
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedLaunch(1,2,"bioload1"));
+            assertTrue(game.configurePreparedLaunch(1,2,WeaponId.BIOLOAD1));
             assertTrue(game.acceptSelectedAction()); resources(game);
             invoke(app,"confirmTurnAndPreparePlayback");
             assertEquals(5,game.getTurn());
             checkBuilding(app);
             GameState.CombatEvent event=null;
             for(GameState.CombatEvent e:game.getLastTurnCombatEvents())
-                if(e.attackerPlayerId==0 && "plane1".equals(e.weaponName)) event=e;
+                if(e.attackerPlayerId==0 && e.weaponName == WeaponId.PLANE1) event=e;
             assertNotNull(event); assertEquals(2,event.actionBuildingSlot);
             @SuppressWarnings("unchecked") List<FlashStandalonePlaneAnimation> planes=
                     (List<FlashStandalonePlaneAnimation>)field(WorldDominationGame.class,"standalonePlaneAnimations").get(app);
@@ -101,9 +102,9 @@ public final class SourcePreparedAirfieldLocationInstrumentedTest {
             GameState game = new GameState(setup);
             production(game, "soldier", 50); production(game, "planes", 100); production(game, "bioload", 100);
             decline(game); game.selectAction(GameState.Action.ATTACK);
-            assertTrue(game.configureAttack(1, 2, "soldier1")); assertTrue(game.acceptSelectedAction());
+            assertTrue(game.configureAttack(1, 2, WeaponId.SOLDIER1)); assertTrue(game.acceptSelectedAction());
             game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedCarrier("plane1")); assertTrue(game.acceptSelectedAction());
+            assertTrue(game.configurePreparedCarrier(WeaponId.PLANE1)); assertTrue(game.acceptSelectedAction());
             field(WorldDominationGame.class, "game").set(app, game);
             BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field(WorldDominationGame.class, "cityRenderer").get(app);
             cities.reset(game);
@@ -113,7 +114,7 @@ public final class SourcePreparedAirfieldLocationInstrumentedTest {
             for (int i = 0; i < 1600 && cities.isBattleActive(); i++) fixed.invoke(app, 1f / 24f);
             assertFalse("preparation handed off", cities.isBattleActive());
             decline(game); game.selectAction(GameState.Action.PREPARED_ATTACK);
-            assertTrue(game.configurePreparedLaunch(1, 2, "bioload1")); assertTrue(game.acceptSelectedAction()); resources(game);
+            assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD1)); assertTrue(game.acceptSelectedAction()); resources(game);
             invoke(app, "confirmTurnAndPreparePlayback"); checkBuilding(app); assertEquals(5, game.getTurn());
             @SuppressWarnings("unchecked") List<FlashStandalonePlaneAnimation> planes =
                     (List<FlashStandalonePlaneAnimation>) field(WorldDominationGame.class, "standalonePlaneAnimations").get(app);

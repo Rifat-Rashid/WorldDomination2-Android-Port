@@ -28,8 +28,8 @@ public final class TurnPlan {
         public final List<String> technologies;
         public final int targetPlayerId;
         public final int targetCityIndex;
-        public final String weaponName;
-        public final String payloadName;
+        public final WeaponId weaponName;
+        public final WeaponId payloadName;
         public final boolean prepareCarrier;
         public final int diplomacyOption;
         public final List<GameState.ShipStrike> shipStrikes;
@@ -37,8 +37,8 @@ public final class TurnPlan {
 
         Order(GameState.Action action, int reservedMillions,
                       Map<String, Integer> productionBudgets, List<String> technologies,
-                      int targetPlayerId, int targetCityIndex, String weaponName,
-                      String payloadName, boolean prepareCarrier, int diplomacyOption,
+                      int targetPlayerId, int targetCityIndex, WeaponId weaponName,
+                      WeaponId payloadName, boolean prepareCarrier, int diplomacyOption,
                       List<GameState.ShipStrike> shipStrikes, String spyBuilding) {
             this.action = action;
             this.reservedMillions = reservedMillions;
@@ -59,8 +59,8 @@ public final class TurnPlan {
             return targeted(action, -1, -1, null, null, null);
         }
 
-        static Order targeted(GameState.Action action, int target, int city, String weapon,
-                              String payload, String spyBuilding) {
+        static Order targeted(GameState.Action action, int target, int city, WeaponId weapon,
+                              WeaponId payload, String spyBuilding) {
             return new Order(action, 0, Collections.emptyMap(), Collections.emptyList(),
                     target, city, weapon, payload, false, -1, Collections.emptyList(),
                     spyBuilding);
@@ -83,13 +83,13 @@ public final class TurnPlan {
                     Collections.emptyList(), null);
         }
 
-        static Order prepare(String carrier) {
+        static Order prepare(WeaponId carrier) {
             return new Order(GameState.Action.PREPARED_ATTACK, 0, Collections.emptyMap(),
                     Collections.emptyList(), -1, -1, carrier, null, true, -1,
                     Collections.emptyList(), null);
         }
 
-        static Order ship(String carrier, List<GameState.ShipStrike> strikes) {
+        static Order ship(WeaponId carrier, List<GameState.ShipStrike> strikes) {
             return new Order(GameState.Action.PREPARED_ATTACK, 0, Collections.emptyMap(),
                     Collections.emptyList(), strikes.get(0).targetPlayerId,
                     strikes.get(0).cityIndex, carrier, null, false, -1, strikes, null);

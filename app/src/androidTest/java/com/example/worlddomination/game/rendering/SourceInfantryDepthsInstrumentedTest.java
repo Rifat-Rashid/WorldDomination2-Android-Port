@@ -6,6 +6,7 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -46,7 +47,7 @@ public final class SourceInfantryDepthsInstrumentedTest {
                     game.getLastTurnCombatEvents().stream().anyMatch(event ->
                             event.type == GameState.CombatEventType.DIRECT_ATTACK
                             && event.attackerPlayerId == 0 && event.defenderPlayerId == 1
-                            && event.cityIndex == 2 && "soldier1".equals(event.weaponName)
+                            && event.cityIndex == 2 && event.weaponName == WeaponId.SOLDIER1
                             && event.casualtiesMillions == 2));
             CityState canonical = game.getPlayerState(1).getCity(2);
             assertEquals(45, canonical.populationMillions);
@@ -396,7 +397,7 @@ public final class SourceInfantryDepthsInstrumentedTest {
         }
         GameState game = new GameState(setup);
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(target, city, "soldier1"));
+        assertTrue(game.configureAttack(target, city, WeaponId.SOLDIER1));
         assertTrue(game.acceptSelectedAction());
         game.selectAction(GameState.Action.RESOURCES);
         assertTrue(game.acceptSelectedAction());

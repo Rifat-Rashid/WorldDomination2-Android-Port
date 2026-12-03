@@ -47,9 +47,9 @@ public final class PreparedAirfieldLocationTest {
 
     @Test public void syntheticInvalidPreparationDoesNotRetainSlot() {
         GameState game = new GameState(1, 0L, false);
-        GameState.WeaponState plane = game.getHuman().getWeapons().get("plane1");
-        GameState.WeaponState payload = game.getHuman().getWeapons().get("bioload1");
-        GameState.WeaponState soldier = game.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState plane = game.getHuman().getWeapons().get(WeaponId.PLANE1);
+        GameState.WeaponState payload = game.getHuman().getWeapons().get(WeaponId.BIOLOAD1);
+        GameState.WeaponState soldier = game.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         plane.active = true; plane.inStock = 1;
         payload.active = true; payload.inStock = 1;
         soldier.active = true; soldier.inStock = 1;
@@ -67,15 +67,15 @@ public final class PreparedAirfieldLocationTest {
 
     @Test public void syntheticPlaneTwoUsesSameFixedAirfield() {
         GameState game = new GameState(1, 0L, false);
-        GameState.WeaponState plane = game.getHuman().getWeapons().get("plane2");
-        GameState.WeaponState payload = game.getHuman().getWeapons().get("bioload1");
-        GameState.WeaponState soldier = game.getHuman().getWeapons().get("soldier1");
+        GameState.WeaponState plane = game.getHuman().getWeapons().get(WeaponId.PLANE2);
+        GameState.WeaponState payload = game.getHuman().getWeapons().get(WeaponId.BIOLOAD1);
+        GameState.WeaponState soldier = game.getHuman().getWeapons().get(WeaponId.SOLDIER1);
         plane.active = true; plane.inStock = 1;
         payload.active = true; payload.inStock = 1;
         soldier.active = true; soldier.inStock = 1;
         attack(game);
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("plane2"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.PLANE2));
         assertTrue(game.acceptSelectedAction());
         game.confirmTurn();
         assertEquals(2, building(game, "airfield"));
@@ -83,7 +83,7 @@ public final class PreparedAirfieldLocationTest {
         assertEquals(2, building(game, "airfield"));
         assertEquals(1, building(game, "resources"));
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents()) {
-            if (event.attackerPlayerId == 0 && "plane2".equals(event.weaponName)) {
+            if (event.attackerPlayerId == 0 && (WeaponId.PLANE2 == event.weaponName)) {
                 assertEquals(2, event.actionBuildingSlot);
                 return;
             }
@@ -118,9 +118,9 @@ public final class PreparedAirfieldLocationTest {
         resources(game); game.confirmTurn();
         turnProduction(game, "planes");
         turnProduction(game, "bioload");
-        assertTrue(game.getHuman().getWeapons().get("plane1").inStock > 0);
-        assertTrue(game.getHuman().getWeapons().get("bioload1").inStock > 0);
-        assertTrue(game.getHuman().getWeapons().get("soldier1").inStock > 0);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.PLANE1).inStock > 0);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.BIOLOAD1).inStock > 0);
+        assertTrue(game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock > 0);
         return game;
     }
     private static void reject(GameState game) {
@@ -140,17 +140,17 @@ public final class PreparedAirfieldLocationTest {
     }
     private static void prepare(GameState game) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedCarrier("plane1"));
+        assertTrue(game.configurePreparedCarrier(WeaponId.PLANE1));
         assertTrue(game.acceptSelectedAction());
     }
     private static void launch(GameState game) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
-        assertTrue(game.configurePreparedLaunch(1, 2, "bioload1"));
+        assertTrue(game.configurePreparedLaunch(1, 2, WeaponId.BIOLOAD1));
         assertTrue(game.acceptSelectedAction());
     }
     private static void attack(GameState game) {
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 2, "soldier1"));
+        assertTrue(game.configureAttack(1, 2, WeaponId.SOLDIER1));
         assertTrue(game.acceptSelectedAction());
     }
     private static int building(GameState game, String frame) {
@@ -160,7 +160,7 @@ public final class PreparedAirfieldLocationTest {
     }
     private static GameState.CombatEvent planeEvent(GameState game) {
         for (GameState.CombatEvent event : game.getLastTurnCombatEvents())
-            if (event.attackerPlayerId == 0 && "plane1".equals(event.weaponName)) return event;
+            if (event.attackerPlayerId == 0 && (WeaponId.PLANE1 == event.weaponName)) return event;
         throw new AssertionError("Missing human plane event");
     }
 }

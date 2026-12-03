@@ -1,6 +1,7 @@
 package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
 
 import org.junit.Test;
 
@@ -59,11 +60,11 @@ public final class FlashActionBuildingAnimationTest {
     @Test
     public void factorySpyStartsItsRingAndSmokeDuringProductionReveal() {
         GameState game = new GameState(1, 17L);
-        GameState.WeaponState spy = game.getHuman().getWeapons().get("spy1");
+        GameState.WeaponState spy = game.getHuman().getWeapons().get(WeaponId.SPY1);
         spy.active = true;
         spy.inStock = 1;
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(1, 0, "spy1"));
+        assertTrue(game.configureAttack(1, 0, WeaponId.SPY1));
         assertTrue(game.selectSpyBuilding("factory"));
         assertTrue(game.acceptSelectedAction());
         game.selectAction(GameState.Action.RESOURCES);

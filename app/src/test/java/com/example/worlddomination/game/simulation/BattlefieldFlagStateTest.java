@@ -118,9 +118,9 @@ public final class BattlefieldFlagStateTest {
         defeated.lastAttackedByPlayerId = conqueror.id;
         assertEquals(conqueror.id, BattlefieldFlagState.ownerPlayerId(game, defeated.id));
 
-        game.getHuman().getWeapons().get("soldier1").inStock = 1;
+        game.getHuman().getWeapons().get(WeaponId.SOLDIER1).inStock = 1;
         game.selectAction(GameState.Action.ATTACK);
-        assertTrue(game.configureAttack(conqueror.id, 0, "soldier1"));
+        assertTrue(game.configureAttack(conqueror.id, 0, WeaponId.SOLDIER1));
         assertTrue(game.acceptSelectedAction());
         game.selectAction(GameState.Action.RESOURCES);
         assertTrue(game.acceptSelectedAction());

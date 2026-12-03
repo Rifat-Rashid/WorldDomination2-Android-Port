@@ -19,6 +19,8 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.WeaponId;
+import com.example.worlddomination.game.ui.EquipmentCatalog;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -118,8 +120,8 @@ public final class SourceControlHazardInstrumentedTest {
             assertEquals(2, hazard.frame());
             assertEquals(20, game.getTurn());
             assertTrue(game.isHumanActionControlBioloaded(GameState.Action.DIPLOMACY));
-            assertTrue(game.isWeaponBioloaded(0, "warhead1"));
-            assertTrue(game.isWeaponBioloaded(0, "soldier1"));
+            assertTrue(game.isWeaponBioloaded(0, WeaponId.WARHEAD1));
+            assertTrue(game.isWeaponBioloaded(0, WeaponId.SOLDIER1));
             TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
             int battleTicks = 0;
             while (playback.isBlockingInput() && battleTicks < 2400) {
@@ -145,9 +147,7 @@ public final class SourceControlHazardInstrumentedTest {
         Rectangle navPanel = (Rectangle) field("navViewport").get(app);
         Rectangle row = ((Rectangle[]) field("navRows").get(app))[GameState.Action.DIPLOMACY.ordinal()];
         navigation.moveBy(navPanel.y + navPanel.height / 2f - (row.y + row.height / 2f));
-        String[] names = (String[]) field("EQUIPMENT_WEAPON_NAMES").get(null);
-        int stock = -1;
-        for (int i = 0; i < names.length; i++) if ("warhead1".equals(names[i])) stock = i;
+        int stock = EquipmentCatalog.rowIndex(WeaponId.WARHEAD1);
         assertTrue(stock >= 0);
         Rectangle counter = ((Rectangle[]) field("equipmentRows").get(app))[stock];
         Rectangle equipment = (Rectangle) field("equipmentViewport").get(app);

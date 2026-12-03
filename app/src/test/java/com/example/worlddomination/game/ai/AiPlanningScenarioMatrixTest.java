@@ -88,8 +88,8 @@ public final class AiPlanningScenarioMatrixTest {
                         .append(decision.action.name()).append('|')
                         .append(decision.targetPlayerId).append('|')
                         .append(decision.targetCityIndex).append('|')
-                        .append(decision.weaponName).append('|')
-                        .append(decision.payloadName).append('|')
+                        .append(decision.weaponName == null ? null : decision.weaponName.sourceId()).append('|')
+                        .append(decision.payloadName == null ? null : decision.payloadName.sourceId()).append('|')
                         .append(decision.diplomacyOption).append('|')
                         .append(decision.spyBuilding).append('|')
                         .append(decision.reservedMillions).append('\n');
