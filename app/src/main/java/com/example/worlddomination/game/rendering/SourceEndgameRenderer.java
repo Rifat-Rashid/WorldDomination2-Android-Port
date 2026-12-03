@@ -15,10 +15,17 @@ import com.example.worlddomination.game.ui.EndgameScreenLayout;
 import com.example.worlddomination.game.ui.MatchOutcomePresentation;
 import com.example.worlddomination.game.ui.MatchOutcomeSequence;
 
+import java.util.StringJoiner;
+
 /** Draws the authored 800×600 Flash endgame timeline and its live score fields. */
 public final class SourceEndgameRenderer implements Disposable {
     private static final int MAX_DEPTH = 16;
     private static final Color SCORE_GREEN = new Color(0f, 0.8f, 0f, 1f);
+    private static final float ARIAL_ATLAS_SIZE = 48f;
+    private static final float BODY_AND_SCORE_FIELD_WIDTH = 372f;
+    private static final float BONUS_FIELD_WIDTH = 292f;
+    private static final String VICTORY_BODY = MatchOutcomePresentation
+            .message(GameState.MatchStatus.VICTORY).replace(" in its quest", " in\nits quest");
     private final OriginalEndgameAssets assets;
     private final EndgameScreenLayout layout = new EndgameScreenLayout();
     private final FlashAffineTransform[] transforms = new FlashAffineTransform[MAX_DEPTH + 1];
@@ -122,7 +129,9 @@ public final class SourceEndgameRenderer implements Disposable {
     private void drawLiveText(SpriteBatch batch, BitmapFont font,
                               MatchOutcomeSequence sequence, String personalBestText) {
         float scale = layout.scale();
-        String body = MatchOutcomePresentation.message(sequence.getOutcome());
+        GameState.MatchStatus outcome = sequence.getOutcome();
+        boolean victory = outcome == GameState.MatchStatus.VICTORY;
+        String body = victory ? VICTORY_BODY : MatchOutcomePresentation.message(outcome);
         String score = sequence.isScoreVisible() ? sequence.getScoreText() : "";
         String satellite = sequence.getSatelliteBonusText();
         String flag = sequence.getFlagBonusText();
@@ -131,26 +140,41 @@ public final class SourceEndgameRenderer implements Disposable {
         boolean bonusChanged = !satellite.equals(priorSatellite) || !flag.equals(priorFlag)
                 || !best.equals(priorBest) || complete != priorComplete;
         if (bonusChanged) {
-            priorBonus = satellite + "\n" + flag + (complete ? "\n" + best : "");
+            StringJoiner bonusLines = new StringJoiner("\n");
+            if (!satellite.isEmpty()) bonusLines.add(satellite);
+            if (!flag.isEmpty()) bonusLines.add(flag);
+            if (complete && !best.isEmpty()) bonusLines.add(best);
+            priorBonus = bonusLines.toString();
             priorSatellite = satellite;
             priorFlag = flag;
             priorBest = best;
             priorComplete = complete;
         }
         float oldScale = font.getScaleX();
+        // The shared HUD normalizes its logical size to line height. The source
+        // fields are sized in Arial font points, so use the atlas's em scale.
+        float authoredScale = scale * oldScale / font.getData().scaleX / ARIAL_ATLAS_SIZE;
+        float bodyScale = 11f * authoredScale;
+        float scoreScale = 30f * authoredScale;
         if (scale != priorScale || !body.equals(priorBody)) {
-            font.getData().setScale(11f / 18f * scale);
-            bodyLayout.setText(font, body, Color.GREEN, 369.4f * scale, Align.center, true);
+            font.getData().setScale(bodyScale);
+            bodyLayout.setText(font, body, Color.GREEN,
+                    BODY_AND_SCORE_FIELD_WIDTH * scale, Align.center, false);
             priorBody = body;
         }
         if (scale != priorScale || !score.equals(priorScore)) {
-            font.getData().setScale(30f / 18f * scale);
-            scoreLayout.setText(font, score, SCORE_GREEN, 369.4f * scale, Align.center, false);
+            font.getData().setScale(scoreScale);
+            scoreLayout.setText(font, score, SCORE_GREEN,
+                    BODY_AND_SCORE_FIELD_WIDTH * scale, Align.center, false);
             priorScore = score;
         }
         if (scale != priorScale || bonusChanged) {
+            font.getData().setScale(bodyScale);
+            bonusLayout.setText(font, priorBonus, Color.GREEN,
+                    BONUS_FIELD_WIDTH * scale, Align.center, true);
+        }
+        if (scale != priorScale) {
             font.getData().setScale(11f / 18f * scale);
-            bonusLayout.setText(font, priorBonus, Color.GREEN, 289.55f * scale, Align.center, true);
             newGameLayout.setText(font, "New Game", Color.WHITE, 135f * scale,
                     Align.center, false);
             websiteLayout.setText(font, "Website", Color.WHITE, 135f * scale,
@@ -158,14 +182,19 @@ public final class SourceEndgameRenderer implements Disposable {
         }
         priorScale = scale;
         font.setColor(Color.WHITE);
-        font.getData().setScale(11f / 18f * scale);
-        font.draw(batch, bodyLayout, layout.x(53f), layout.y(206f));
+        // EditText 5897–5899 have a (-2, -2) bounds origin and a 4px top inset.
+        // Keep the small differences between the two authored frame transforms.
+        float leftField = layout.x(victory ? 51f : 50.55f);
+        font.getData().setScale(bodyScale);
+        font.draw(batch, bodyLayout, leftField, layout.y(victory ? 208f : 207.65f));
         if (sequence.isScoreVisible()) {
-            font.getData().setScale(30f / 18f * scale);
-            font.draw(batch, scoreLayout, layout.x(53f), layout.y(368f));
-            font.getData().setScale(11f / 18f * scale);
+            font.getData().setScale(scoreScale);
+            font.draw(batch, scoreLayout, leftField, layout.y(victory ? 370f : 369.9f));
         }
-        font.draw(batch, bonusLayout, layout.x(463f), layout.y(371f));
+        font.getData().setScale(bodyScale);
+        font.draw(batch, bonusLayout, layout.x(victory ? 461f : 460.65f),
+                layout.y(victory ? 373f : 373.1f));
+        font.getData().setScale(11f / 18f * scale);
         font.setColor(Color.WHITE);
         font.draw(batch, newGameLayout, layout.x(493f), layout.y(458f));
         font.draw(batch, websiteLayout, layout.x(635f), layout.y(458f));

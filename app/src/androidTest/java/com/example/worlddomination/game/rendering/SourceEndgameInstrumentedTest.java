@@ -23,6 +23,7 @@ import com.example.worlddomination.game.persistence.PersonalBestStore;
 import com.example.worlddomination.game.persistence.ScorePreferenceBackend;
 import com.example.worlddomination.game.persistence.ScorePersistenceException;
 import com.example.worlddomination.game.simulation.CityState;
+import com.example.worlddomination.game.simulation.FinalScoreBreakdown;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.WeaponId;
@@ -289,6 +290,7 @@ public final class SourceEndgameInstrumentedTest {
                     assertEquals("0", sequence.getScoreText());
                     assertPhoneScoreVisible(app);
                     assertScoreBackgroundMatchesAuthoredLeaf(app, assets);
+                    assertAuthoredScoreText(app, expected);
                     tapSource(app, 630f, 465f); // Safely inside Website's adjacent left edge.
                     assertSame("Website must not activate New Game", state,
                             field(WorldDominationGame.class, "game").get(app));
@@ -312,7 +314,6 @@ public final class SourceEndgameInstrumentedTest {
                         capture(prefix + "-complete.png");
                         assertScoreBackgroundMatchesAuthoredLeaf(app, assets);
                         assertPhoneScoreVisible(app);
-                        assertScoreGlyphColor(app);
                     }
                     tapSource(app, 553f, 465f);
                     assertNull("Authored New Game releases the finished match",
@@ -434,11 +435,17 @@ public final class SourceEndgameInstrumentedTest {
         }
     }
 
-    private static void assertScoreGlyphColor(WorldDominationGame app) throws Exception {
+    private static void assertAuthoredScoreText(WorldDominationGame app,
+                                                GameState.MatchStatus outcome) throws Exception {
+        MatchOutcomeSequence referenceCase = new MatchOutcomeSequence();
+        referenceCase.begin(outcome, FinalScoreBreakdown.calculate(0, 0, 1));
+        for (int frame = 0; frame < 1000 && !referenceCase.isComplete(); frame++)
+            referenceCase.tick();
+        assertTrue(referenceCase.isComplete());
+        assertEquals("250.000", referenceCase.getScoreText());
         // At a small surface, glyph strokes are mostly fractional coverage.
-        // Render the production
-        // renderer at two pixels per source-stage point to test its exact color
-        // independently of the device's mipmap/antialiasing coverage.
+        // Use two pixels per stage point to check ink bounds and color without
+        // depending on a particular device viewport or safe area.
         FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, 1600, 1200, false);
         SpriteBatch isolated = new SpriteBatch();
         Pixmap pixels = null;
@@ -453,9 +460,7 @@ public final class SourceEndgameInstrumentedTest {
             SourceEndgameRenderer renderer = (SourceEndgameRenderer)
                     field(WorldDominationGame.class, "endgameRenderer").get(app);
             assertTrue(renderer.draw(isolated, new Rectangle(0, 0, 800, 600),
-                    (MatchOutcomeSequence) field(WorldDominationGame.class,
-                            "outcomeSequence").get(app),
-                    (String) field(WorldDominationGame.class, "outcomePersonalBestText").get(app),
+                    referenceCase, "PERSONAL BEST: 250.000",
                     (com.badlogic.gdx.graphics.g2d.BitmapFont)
                             field(WorldDominationGame.class, "font").get(app)));
             isolated.end();
@@ -463,12 +468,19 @@ public final class SourceEndgameInstrumentedTest {
             int green = 0;
             int pureGreen = 0;
             int highestGreen = 0;
+            int left = 1600, top = 1200, right = 0, bottom = 0;
             int[] greenHistogram = new int[256];
             for (int y = 0; y < pixels.getHeight(); y++)
                 for (int x = 0; x < pixels.getWidth(); x++) {
                     int value = pixels.getPixel(x, y);
                     int red = value >>> 24 & 255, channel = value >>> 16 & 255;
                     int blue = value >>> 8 & 255;
+                    if (channel > 75 && channel > red + 48 && channel > blue + 48) {
+                        left = Math.min(left, 107 + x);
+                        top = Math.min(top, 1200 - (358 + y + 1));
+                        right = Math.max(right, 107 + x + 1);
+                        bottom = Math.max(bottom, 1200 - (358 + y));
+                    }
                     if (red < 8 && blue < 8 && channel > 0) {
                         pureGreen++;
                         highestGreen = Math.max(highestGreen, channel);
@@ -496,6 +508,34 @@ public final class SourceEndgameInstrumentedTest {
                     + ", framebuffer=1600x1200", green > 20);
             assertTrue("Opaque score glyphs must have the source tint, not brighter green: "
                     + highestGreen, highestGreen >= 196 && highestGreen <= 212);
+            // Independent masks from the original Easy victory and workshop
+            // defeat PNGs. Half-open stage-pixel bounds, with room for raster
+            // differences between source Arial and the shared handset atlas.
+            assertEquals("Score ink left", outcome == GameState.MatchStatus.VICTORY
+                    ? 184f : 183f, left / 2f, 2.5f);
+            assertEquals("Score ink top", 370f, top / 2f, 2.5f);
+            assertEquals("Score ink right", 291f, right / 2f, 2.5f);
+            assertEquals("Score ink bottom", 392f, bottom / 2f, 2.5f);
+            pixels.dispose();
+            pixels = null;
+            pixels = ScreenUtils.getFrameBufferPixmap(960, 390, 510, 84);
+            int firstBonusInk = 1200;
+            int personalBestInk = 0;
+            for (int y = 0; y < pixels.getHeight(); y++) {
+                int stageY = 1200 - (390 + y + 1);
+                for (int x = 0; x < pixels.getWidth(); x++) {
+                    int value = pixels.getPixel(x, y);
+                    int red = value >>> 24 & 255, greenChannel = value >>> 16 & 255;
+                    int blue = value >>> 8 & 255;
+                    if (greenChannel > 75 && greenChannel > red + 48 && greenChannel > blue + 48) {
+                        firstBonusInk = Math.min(firstBonusInk, stageY);
+                        if (stageY >= 385 * 2) personalBestInk++;
+                    }
+                }
+            }
+            assertEquals("Flag bonus without satellites starts at the source text top",
+                    373f, firstBonusInk / 2f, 2.5f);
+            assertTrue("The handset personal best follows the flag bonus", personalBestInk > 20);
             assertEquals(GL20.GL_NO_ERROR, Gdx.gl.glGetError());
         } finally {
             if (pixels != null) pixels.dispose();
