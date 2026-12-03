@@ -1,7 +1,7 @@
 info face="Title Button Capitals" size=96 bold=1 italic=0 charset="" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=0,0
 common lineHeight=102 base=78 scaleW=512 scaleH=512 pages=1 packed=0
 page id=0 file="button-caps.png"
-chars count=27
+chars count=44
 char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=78 xadvance=26 page=0 chnl=15
 char id=65 x=2 y=2 width=68 height=69 xoffset=-2 yoffset=9 xadvance=65 page=0 chnl=15
 char id=66 x=72 y=2 width=68 height=69 xoffset=-2 yoffset=9 xadvance=65 page=0 chnl=15
@@ -29,3 +29,20 @@ char id=87 x=147 y=227 width=94 height=69 xoffset=-2 yoffset=9 xadvance=91 page=
 char id=88 x=243 y=227 width=68 height=69 xoffset=-2 yoffset=9 xadvance=65 page=0 chnl=15
 char id=89 x=313 y=227 width=68 height=69 xoffset=-2 yoffset=9 xadvance=65 page=0 chnl=15
 char id=90 x=383 y=227 width=63 height=69 xoffset=-2 yoffset=9 xadvance=60 page=0 chnl=15
+char id=48 x=2 y=302 width=53 height=70 xoffset=0 yoffset=9 xadvance=53 page=0 chnl=15
+char id=49 x=58 y=302 width=53 height=69 xoffset=0 yoffset=9 xadvance=53 page=0 chnl=15
+char id=50 x=114 y=302 width=53 height=69 xoffset=0 yoffset=9 xadvance=53 page=0 chnl=15
+char id=51 x=170 y=302 width=53 height=70 xoffset=0 yoffset=9 xadvance=53 page=0 chnl=15
+char id=52 x=226 y=302 width=53 height=68 xoffset=0 yoffset=10 xadvance=53 page=0 chnl=15
+char id=53 x=282 y=302 width=53 height=69 xoffset=0 yoffset=10 xadvance=53 page=0 chnl=15
+char id=54 x=338 y=302 width=53 height=70 xoffset=0 yoffset=9 xadvance=53 page=0 chnl=15
+char id=55 x=394 y=302 width=53 height=68 xoffset=0 yoffset=10 xadvance=53 page=0 chnl=15
+char id=56 x=450 y=302 width=53 height=70 xoffset=0 yoffset=9 xadvance=53 page=0 chnl=15
+char id=57 x=2 y=375 width=53 height=70 xoffset=0 yoffset=9 xadvance=53 page=0 chnl=15
+char id=108 x=58 y=375 width=27 height=69 xoffset=0 yoffset=9 xadvance=27 page=0 chnl=15
+char id=111 x=88 y=375 width=59 height=52 xoffset=0 yoffset=27 xadvance=59 page=0 chnl=15
+char id=116 x=150 y=375 width=32 height=69 xoffset=0 yoffset=10 xadvance=32 page=0 chnl=15
+char id=117 x=185 y=375 width=59 height=51 xoffset=0 yoffset=28 xadvance=59 page=0 chnl=15
+char id=114 x=247 y=375 width=39 height=51 xoffset=0 yoffset=27 xadvance=37 page=0 chnl=15
+char id=110 x=289 y=375 width=59 height=51 xoffset=0 yoffset=27 xadvance=59 page=0 chnl=15
+char id=183 x=351 y=375 width=32 height=40 xoffset=0 yoffset=38 xadvance=32 page=0 chnl=15

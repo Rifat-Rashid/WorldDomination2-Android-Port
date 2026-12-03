@@ -14,17 +14,21 @@ import com.example.worlddomination.game.ui.TitleMenuLayout;
 /** Stationary artwork and live controls over the animated title backdrop. */
 public final class TitleMenuRenderer implements Disposable {
     // Scale the plate and its label together within the full-size touch target.
-    private static final float BUTTON_ART_SCALE = 0.88f;
-    private static final int PLATE_END_PIXELS = 26;
+    private static final float BUTTON_ART_SCALE = 0.99f;
+    private static final int PLATE_END_PIXELS = 37;
     private static final String[] SLOT_LABELS = {"Slot 1", "Slot 2", "Slot 3"};
     private static final Color UNAVAILABLE_PLATE = Color.valueOf("8a9197");
     private static final Color PRESSED_PLATE = Color.valueOf("b8b2ac");
     private static final Color BUTTON_INK = Color.valueOf("fffdfa");
     private static final Color UNAVAILABLE_INK = Color.valueOf("a9b4bd");
+    private static final Color SAVE_SUMMARY_INK = Color.valueOf("899098");
     private static final Color METADATA_INK = Color.valueOf("b8c6d3");
     private static final Color MESSAGE_INK = Color.valueOf("ffcfaa");
     private static final Color LABEL_SHADOW = Color.valueOf("18191adb");
 
+    // Baked diffuse light maps use layout points. They are uploaded once per title lifetime.
+    private final Texture steelBacklight = texture("steel-backlight.png");
+    private final Texture continueHalo = texture("continue-halo.png");
     private final Texture logo = texture("logo.png");
     private final Texture orangePlate = texture("orange-plate.png");
     private final Texture steelPlate = texture("steel-plate.png");
@@ -34,6 +38,22 @@ public final class TitleMenuRenderer implements Disposable {
     private final GlyphLayout shadow = new GlyphLayout();
 
     public TitleMenuRenderer() { }
+
+    /** Paints the stationary light behind both the rotating globe and opaque artwork. */
+    public void drawLighting(SpriteBatch batch, TitleMenuLayout layout, boolean pickingSlots) {
+        float scale = layout.scale;
+        Rectangle title = layout.logo;
+        float centerX = title.x + title.width * .5f;
+        float centerY = title.y + title.height * .5f;
+        batch.setColor(Color.WHITE);
+        batch.draw(steelBacklight, centerX - 1152 * scale, centerY - 640 * scale,
+                1792 * scale, 1024 * scale);
+        if (!pickingSlots) {
+            Rectangle action = layout.continueGame;
+            batch.draw(continueHalo, action.x + action.width * .5f - 325 * scale,
+                    action.y + action.height * .5f - 90 * scale, 650 * scale, 180 * scale);
+        }
+    }
 
     /** Draws inside the caller's begun batch, after the backdrop. */
     public void draw(SpriteBatch batch, BitmapFont font, TitleMenuLayout layout, boolean available,
@@ -56,11 +76,11 @@ public final class TitleMenuRenderer implements Disposable {
                 drawCaption(batch, font, message, layout.continueGame, layout.back.y - 22f * scale,
                         captionScale, MESSAGE_INK, 0f);
             } else {
-                drawMainActions(batch, layout, available, pressed);
+                drawMainActions(batch, layout, pressed);
                 if (available) {
                     float gapCenter = (layout.continueGame.y + layout.newGame.y + layout.newGame.height) * .5f;
-                    drawCaption(batch, font, metadata, layout.continueGame, gapCenter,
-                            captionScale, METADATA_INK, 0f);
+                    drawCaption(batch, buttonFont, metadata, layout.continueGame, gapCenter,
+                            17f * scale / buttonCapHeight, SAVE_SUMMARY_INK, .6f * scale);
                 }
                 drawCaption(batch, font, message, layout.newGame, layout.newGame.y - 22f * scale,
                         captionScale, MESSAGE_INK, 0f);
@@ -71,13 +91,13 @@ public final class TitleMenuRenderer implements Disposable {
         }
     }
 
-    private void drawMainActions(SpriteBatch batch, TitleMenuLayout layout, boolean available,
+    private void drawMainActions(SpriteBatch batch, TitleMenuLayout layout,
                                  TitleMenuLayout.Action pressed) {
         float scale = layout.scale;
         float titleScale = 35f * BUTTON_ART_SCALE * scale / buttonCapHeight;
-        drawMainButton(batch, "CONTINUE", available ? orangePlate : steelPlate, layout.continueGame,
+        drawMainButton(batch, "CONTINUE", orangePlate, layout.continueGame,
                 pressed == TitleMenuLayout.Action.CONTINUE, titleScale, scale);
-        drawMainButton(batch, "NEW GAME", available ? steelPlate : orangePlate, layout.newGame,
+        drawMainButton(batch, "NEW GAME", steelPlate, layout.newGame,
                 pressed == TitleMenuLayout.Action.NEW_GAME, titleScale, scale);
     }
 
@@ -189,6 +209,8 @@ public final class TitleMenuRenderer implements Disposable {
 
     @Override
     public void dispose() {
+        steelBacklight.dispose();
+        continueHalo.dispose();
         logo.dispose();
         orangePlate.dispose();
         steelPlate.dispose();

@@ -839,7 +839,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
         Gdx.gl.glViewport(viewport.getScreenX(), viewport.getScreenY(),
                 viewport.getScreenWidth(), viewport.getScreenHeight());
-        if (game == null && splashState.isVisible()) Gdx.gl.glClearColor(0.002f, 0.022f, 0.047f, 1f);
+        if (game == null && splashState.isVisible()) Gdx.gl.glClearColor(2f / 255f, 10f / 255f, 21f / 255f, 1f);
         else Gdx.gl.glClearColor(0.006f, 0.016f, 0.022f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         camera.update();
@@ -2057,8 +2057,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (titleGlobe == null) titleGlobe = new MenuGlobeRenderer();
         if (titleRenderer == null) titleRenderer = new TitleMenuRenderer();
         if (titleSavesDirty) refreshTitleSaves();
-        titleGlobe.draw(camera.combined, titleMenu.globeX, titleMenu.globeY, titleMenu.globeRadius, titleRotationTurns);
         batch.setProjectionMatrix(camera.combined);
+        batch.begin();
+        titleRenderer.drawLighting(batch, titleMenu, titlePickingSlots);
+        batch.end();
+        titleGlobe.draw(camera.combined, titleMenu.globeX, titleMenu.globeY, titleMenu.globeRadius, titleRotationTurns);
         batch.begin();
         batch.setColor(Color.WHITE);
         titleRenderer.draw(batch, font, titleMenu, latestTitleSave != null, titlePressed, titleMetadata, titleMessage,
@@ -2073,7 +2076,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return;
         }
         latestTitleSave = gameSaveStore == null ? null : gameSaveStore.latestCompatible();
-        titleMetadata = latestTitleSave == null ? "" : "Latest: Slot " + latestTitleSave.slot + " - Turn " + latestTitleSave.turn;
+        titleMetadata = latestTitleSave == null ? "" : "Slot " + latestTitleSave.slot + " \u00b7 Turn " + latestTitleSave.turn;
         titleMessage = latestTitleSave != null && latestTitleSave.skippedNewerUnreadable
                 ? "A newer save could not be opened." : "";
         if (latestTitleSave == null && gameSaveStore != null) {
