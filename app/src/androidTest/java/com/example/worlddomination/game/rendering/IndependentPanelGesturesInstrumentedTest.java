@@ -3,17 +3,23 @@ package com.example.worlddomination.game.rendering;
 import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
+import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.ui.GameSettingsMenu;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -156,6 +162,115 @@ public final class IndependentPanelGesturesInstrumentedTest {
             assertEquals(GameState.Action.PREPARED_ATTACK, game.getSelectedAction());
             assertEquals("rocket1", field("selectedEquipment").get(app));
         });
+    }
+
+    @Test public void privatePlaybackAllowsMuteAndPanelScrollWhileOrdersStayBlocked() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameSetup setup = new GameSetup(0L);
+            assertTrue(setup.toggleOpponent(0));
+            assertTrue(setup.toggleOpponent(1));
+            GameState game = new GameState(setup);
+            SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+            game.selectAction(GameState.Action.RESOURCES);
+            assertTrue(game.acceptSelectedAction());
+            game.selectAction(GameState.Action.MASS_MEDIA);
+            assertTrue(game.acceptSelectedAction());
+
+            Method tick = WorldDominationGame.class.getDeclaredMethod("fixedUpdate", float.class);
+            tick.setAccessible(true);
+            for (int frame = 0; frame < 24; frame++) tick.invoke(app, 1f / 24f);
+            SettingsSaveLoadInstrumentedTest.tap(app, (Rectangle) field("confirmButton").get(app));
+            for (int frame = 0; frame < 48; frame++) tick.invoke(app, 1f / 24f);
+            TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+            assertEquals(1, game.getTurn());
+            assertTrue(playback.isBlockingInput());
+            byte[] checkpoint = GameSaveCodec.encode(game);
+            double canonical = game.createPresentationRandomCopy().nextDouble();
+            ReferenceRandom privateRandom = (ReferenceRandom) field("battlePresentationRandom").get(app);
+            assertNotNull(privateRandom);
+            double privateNext = privateRandom.copy().nextDouble();
+            SourceBattleTicker ticker = (SourceBattleTicker) field("battleTicker").get(app);
+            long frame = ticker.getFrameCount();
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            Rectangle mute = (Rectangle) field("muteButton").get(app);
+            boolean initiallyMuted = audio.isOutputMuted();
+            byte[] originalLabel = pixels(app, mute);
+            SettingsSaveLoadInstrumentedTest.tap(app, mute);
+            assertEquals(!initiallyMuted, audio.isOutputMuted());
+            assertFalse(Arrays.equals(originalLabel, pixels(app, mute)));
+            SettingsSaveLoadInstrumentedTest.tap(app, mute);
+            assertEquals(initiallyMuted, audio.isOutputMuted());
+            assertArrayEquals(originalLabel, pixels(app, mute));
+            SettingsSaveLoadInstrumentedTest.tap(app, (Rectangle) field("settingsButton").get(app));
+            assertFalse(((GameSettingsMenu) field("settingsMenu").get(app)).isOpen());
+
+            ScrollPaneState navigation = (ScrollPaneState) field("navigationScroll").get(app);
+            ScrollPaneState equipment = (ScrollPaneState) field("equipmentScroll").get(app);
+            Rectangle left = (Rectangle) field("navViewport").get(app);
+            Rectangle right = (Rectangle) field("equipmentViewport").get(app);
+            assertTrue(navigation.getLimit() > 0f);
+            assertTrue(equipment.getLimit() > 0f);
+            float leftX = left.x + left.width / 2f;
+            float leftY = left.y + left.height / 3f;
+            float rightX = right.x + right.width / 2f;
+            float rightY = right.y + right.height / 3f;
+            tapWithMovement(app, leftX, leftY, leftX, leftY + 6f);
+            assertEquals("Sub-threshold movement leaves navigation still", 0f, navigation.getOffset(), 0f);
+            tapWithMovement(app, rightX, rightY, rightX, rightY + 6f);
+            assertEquals("Sub-threshold movement leaves equipment still", 0f, equipment.getOffset(), 0f);
+            drag(app, leftX, leftY, leftX, leftY + 11f, rightX, leftY + 40f);
+            float leftOffset = navigation.getOffset();
+            assertTrue("Navigation scroll stays left-owned across the battlefield", leftOffset > 0f);
+            assertEquals(0f, equipment.getOffset(), 0f);
+            drag(app, rightX, rightY, rightX, rightY + 24f, rightX, rightY + 48f);
+            assertTrue(equipment.getOffset() > 0f);
+            assertEquals(leftOffset, navigation.getOffset(), 0f);
+
+            navigation.moveBy(-navigation.getOffset());
+            equipment.moveBy(-equipment.getOffset());
+            render(app);
+            Rectangle resources = ((Rectangle[]) field("navRows").get(app))[0];
+            Rectangle stock = ((Rectangle[]) field("equipmentRows").get(app))[1];
+            assertTrue(left.contains(resources.x + resources.width / 2f, resources.y + resources.height / 2f));
+            assertTrue(right.contains(stock.x + stock.width / 2f, stock.y + stock.height / 2f));
+            SettingsSaveLoadInstrumentedTest.tap(app, resources);
+            SettingsSaveLoadInstrumentedTest.tap(app, stock);
+            assertNull(game.getSelectedAction());
+            assertEquals(frame, ticker.getFrameCount());
+            assertEquals(privateNext, privateRandom.copy().nextDouble(), 0d);
+            assertEquals(canonical, game.createPresentationRandomCopy().nextDouble(), 0d);
+            assertArrayEquals(checkpoint, GameSaveCodec.encode(game));
+
+            // A panel tap begun behind the barrier cannot become an order after handoff.
+            int[] held = screen(app, resources.x + resources.width / 2f, resources.y + resources.height / 2f);
+            app.touchDown(held[0], held[1], 0, 0);
+            for (int remaining = 1500; remaining > 0 && playback.isBlockingInput(); remaining--) {
+                tick.invoke(app, 1f / 24f);
+            }
+            assertFalse(playback.isBlockingInput());
+            app.touchUp(held[0], held[1], 0, 0);
+            assertNull(game.getSelectedAction());
+            assertArrayEquals(checkpoint, GameSaveCodec.encode(game));
+            SettingsSaveLoadInstrumentedTest.tap(app, resources);
+            assertEquals(GameState.Action.RESOURCES, game.getSelectedAction());
+        });
+    }
+
+    private static byte[] pixels(WorldDominationGame app, Rectangle bounds) throws Exception {
+        render(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 lower = viewport.project(new Vector2(bounds.x, bounds.y));
+        Vector2 upper = viewport.project(new Vector2(bounds.x + bounds.width, bounds.y + bounds.height));
+        int x = Math.round(lower.x), y = Math.round(lower.y);
+        Pixmap image = ScreenUtils.getFrameBufferPixmap(x, y, Math.round(upper.x) - x, Math.round(upper.y) - y);
+        try {
+            byte[] result = new byte[image.getPixels().remaining()];
+            image.getPixels().get(result);
+            return result;
+        } finally {
+            image.dispose();
+        }
     }
 
     private interface PanelCheck {
