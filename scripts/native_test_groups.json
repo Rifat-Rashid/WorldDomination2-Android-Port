@@ -400,6 +400,10 @@
       "flagsUseSelectedColorsAnimateAndRemoveUnusedBakedFlags"
     ],
     [
+      "com.example.worlddomination.game.rendering.BattlefieldFlagsInstrumentedTest",
+      "planningBattlefieldMatchesBufferedSpritesAtTheSameAnimationTick"
+    ],
+    [
       "com.example.worlddomination.game.rendering.BattlefieldTerrainInstrumentedTest",
       "terrainMatchesOriginalNationAndRetainsUnusedIslandGround"
     ],
