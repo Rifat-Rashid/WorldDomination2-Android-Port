@@ -147,7 +147,8 @@ public final class SourceRocketImpactRenderingInstrumentedTest {
         assertEquals(ox,assets.getShapeOriginX(shape),0f);assertEquals(oy,assets.getShapeOriginY(shape),0f);
         assertEquals(1f,frame.layers[0].a,0f);assertEquals(1f,frame.layers[0].d,0f);
         assertEquals(0f,frame.layers[0].b,0f);assertEquals(0f,frame.layers[0].c,0f);
-        float tx=payload.equals("bioload1")?-1f:0f,ty=payload.equals("bioload1")?2f:0f;
+        float tx = payload == WeaponId.BIOLOAD1 ? -1f : 0f;
+        float ty = payload == WeaponId.BIOLOAD1 ? 2f : 0f;
         assertEquals(tx,frame.layers[0].tx,0f);assertEquals(ty,frame.layers[0].ty,0f);
         assertEquals(1f,frame.layers[0].alpha,0f);
         double before=random.copy().nextDouble();SpriteBatch batch=new SpriteBatch();ShaderProgram caller=SpriteBatch.createDefaultShader();
