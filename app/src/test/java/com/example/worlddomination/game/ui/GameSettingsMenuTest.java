@@ -47,6 +47,7 @@ public final class GameSettingsMenuTest {
         menu.requestLoad();
 
         assertTrue(menu.isConfirmingLoad());
+        assertEquals("Confirm load", menu.getPrimaryActionLabel());
         assertEquals(Command.CONFIRM_LOAD, hit(menu, menu.confirm));
         assertEquals(Command.CANCEL_LOAD, hit(menu, menu.cancel));
         assertEquals(Command.NONE, hit(menu, menu.sound));
@@ -57,6 +58,7 @@ public final class GameSettingsMenuTest {
         menu.back();
         assertTrue(menu.isOpen());
         assertFalse(menu.isConfirmingLoad());
+        assertEquals("Overwrite slot", menu.getPrimaryActionLabel());
         assertEquals(Command.LOAD, hit(menu, menu.load));
 
         menu.back();
@@ -99,13 +101,17 @@ public final class GameSettingsMenuTest {
         hit(menu, menu.slots[2]);
         assertEquals(3, menu.getSelectedSlot());
         assertFalse(menu.canLoad());
+        assertEquals("Save game", menu.getPrimaryActionLabel());
         menu.saved(5);
         assertTrue(menu.canLoad());
+        assertEquals("Overwrite slot", menu.getPrimaryActionLabel());
         assertEquals("Game saved. Turn 5.", menu.getStatus());
         hit(menu, menu.slots[1]);
         assertFalse(menu.canLoad());
+        assertEquals("Save game", menu.getPrimaryActionLabel());
         hit(menu, menu.slots[0]);
         assertTrue(menu.canLoad());
+        assertEquals("Overwrite slot", menu.getPrimaryActionLabel());
         hit(menu, menu.slots[2]);
         assertTrue(menu.canLoad());
     }

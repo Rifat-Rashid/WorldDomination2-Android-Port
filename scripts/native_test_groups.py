@@ -96,7 +96,12 @@ TITLE_MENU_EVIDENCE = {
     "title-slot-picker-empty.png", "title-slot-picker-mixed.png",
 }
 SETTINGS = "com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest"
-SETTINGS_EVIDENCE = {"settings-save-load-menu.png", "settings-save-load-confirm.png"}
+SETTINGS_EVIDENCE = {
+    "settings-save-load-menu.png",
+    "settings-save-load-confirm.png",
+    "settings-save-empty-slot.png",
+    "settings-overwrite-occupied-slot.png",
+}
 FULL_HUD = "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest"
 FULL_HUD_EVIDENCE = {
     f"{prefix}-{state}-{size}.png"
