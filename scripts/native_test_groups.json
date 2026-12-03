@@ -489,6 +489,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "propagandaConfirmationWrapsAndPlacesTheOriginalStrengthField"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "stockShortcutsRetargetQueuedSoldierAndLastPayload"
     ],
     [
