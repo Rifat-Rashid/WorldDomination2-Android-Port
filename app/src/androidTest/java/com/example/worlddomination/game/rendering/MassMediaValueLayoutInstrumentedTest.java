@@ -16,6 +16,7 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.StreamUtils;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalUiAssets;
 import com.example.worlddomination.game.simulation.GameState;
@@ -206,7 +207,7 @@ public final class MassMediaValueLayoutInstrumentedTest {
     private static Texture sourceModal(String asset) throws Exception {
         try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext().getAssets()
                 .open(asset)) {
-            byte[] bytes = input.readAllBytes();
+            byte[] bytes = StreamUtils.copyStreamToByteArray(input);
             Pixmap pixmap = new Pixmap(bytes, 0, bytes.length);
             try {
                 Texture texture = new Texture(pixmap);

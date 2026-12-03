@@ -38,6 +38,8 @@ ACTION_MENUS_EVIDENCE = {
     "source-prepared-attack-targeting.png", "source-ship-targeting-with-orders.png",
     "source-prepared-bioload-confirmation.png", "source-defense-antiRocket.png",
     "source-defense-antiRocket-wrong-equipment.png",
+    "source-propaganda-strength-0.png", "source-propaganda-strength-65.png",
+    "source-propaganda-strength-100.png",
     "nav-resources-entry.png", "nav-production-entry.png", "nav-research-entry.png",
     "nav-mass_media-entry.png", "nav-attack-entry.png", "nav-prepared_attack-entry.png",
     "nav-defense-entry.png", "nav-propaganda-entry.png", "nav-diplomacy-entry.png",

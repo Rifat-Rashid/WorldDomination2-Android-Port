@@ -49,6 +49,22 @@
         "antiRocket": 1
       },
       "frame": 69,
+      "interfaceStageTranslation": [
+        398.0,
+        355.0
+      ],
+      "centerLocalTranslation": [
+        -197.95,
+        -218.95
+      ],
+      "centerStageOrigin": [
+        200.05,
+        136.05
+      ],
+      "centerStageScale": [
+        1.0,
+        1.0
+      ],
       "sha256": "69bb8061bbc42469e7280c6d315d96927cf4f59bb8a2e72df35f9244c2312ed3"
     }
   },

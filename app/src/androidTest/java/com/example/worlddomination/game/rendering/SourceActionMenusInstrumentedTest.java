@@ -14,6 +14,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.StreamUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
@@ -516,12 +517,13 @@ public final class SourceActionMenusInstrumentedTest {
             begin(app, GameState.Action.PREPARED_ATTACK);
             equipment(app, "bioload1");
             assertAutomaticCityTargeting(app, "preAttack4");
-            assertEquals("bioload1", state.getSelectedPreparedPayload());
+            assertEquals("bioload1", menu(app).getSelectedEquipment());
             assertEquals(0, state.getQueuedActionCount());
             assertEquals(1, state.getAvailableWeaponStock(0, "bioload1"));
 
             cityTap(app, 1, 1);
             assertEquals("preAttack3-bioload", menu(app).getKey());
+            assertEquals("bioload1", state.getSelectedPreparedPayload());
             assertEquals(1, state.getSelectedTargetPlayer());
             assertEquals(1, state.getSelectedTargetCity());
             assertEquals(0, state.getQueuedActionCount());
@@ -551,23 +553,29 @@ public final class SourceActionMenusInstrumentedTest {
             capture(app, "source-defense-antiRocket.png");
             try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext()
                     .getAssets().open("source-action-menu-variants/antiRocket.png")) {
-                byte[] encoded = input.readAllBytes();
+                byte[] encoded = StreamUtils.copyStreamToByteArray(input);
                 Pixmap oracle = new Pixmap(encoded, 0, encoded.length);
                 try {
                     Rectangle selectedIcon = new Rectangle(26, 69, 65, 44);
                     Rectangle noteIcon = new Rectangle(198, 142, 62, 41);
-                    double selected = defenseIconError(app, oracle, selectedIcon);
-                    double note = defenseIconError(app, oracle, noteIcon);
+                    double selectedCard = defenseArtworkError(app, oracle, new Rectangle(155, 34, 16, 18), 0);
+                    double noteCard = defenseArtworkError(app, oracle, new Rectangle(327, 109, 14, 16), 0);
+                    assertTrue("Selected card corner source error " + selectedCard, selectedCard < 10);
+                    assertTrue("Note card corner source error " + noteCard, noteCard < 10);
+                    double selected = defenseArtworkError(app, oracle, selectedIcon, 0);
+                    double note = defenseArtworkError(app, oracle, noteIcon, 0);
                     assertTrue("Selected Anti Rocket icon source error " + selected, selected < 12);
                     assertTrue("Anti Air note icon source error " + note, note < 12);
+                    assertTrue("A five-unit shift of the selected icon relative to its card fails",
+                            defenseArtworkError(app, oracle, selectedIcon, 5) > 20);
 
                     equipment(app, "antiAir");
                     assertEquals("defense-antiAir", menu(app).getKey());
                     capture(app, "source-defense-antiRocket-wrong-equipment.png");
                     assertTrue("Swapped selection fails the same source icon comparison",
-                            defenseIconError(app, oracle, selectedIcon) > 20);
+                            defenseArtworkError(app, oracle, selectedIcon, 0) > 20);
                     assertTrue("Swapped note fails the same source icon comparison",
-                            defenseIconError(app, oracle, noteIcon) > 20);
+                            defenseArtworkError(app, oracle, noteIcon, 0) > 20);
                 } finally {
                     oracle.dispose();
                 }
@@ -587,27 +595,29 @@ public final class SourceActionMenusInstrumentedTest {
         return state;
     }
 
-    private static double defenseIconError(WorldDominationGame app, Pixmap expected, Rectangle icon)
-            throws Exception {
+    private static double defenseArtworkError(WorldDominationGame app, Pixmap expected, Rectangle region,
+            float simulatedShiftX) throws Exception {
         Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
         Viewport viewport = (Viewport) field("viewport").get(app);
         Vector2 origin = viewport.project(new Vector2(fit.x, fit.y + fit.height));
         Vector2 end = viewport.project(new Vector2(fit.x + fit.width, fit.y));
         float scaleX = (end.x - origin.x) / 365f;
         float scaleY = (origin.y - end.y) / 275f;
-        // The phone atlas normalizes the stage artwork by (+4.95, -1.05).
-        // Compare the authored icons within the two panels, excluding text and the glass frame.
-        int left = (int) Math.floor(origin.x + (icon.x + 4.95f) * scaleX);
-        int bottom = (int) Math.floor(origin.y - (icon.y + icon.height - 1.05f) * scaleY);
-        int width = (int) Math.ceil(origin.x + (icon.x + icon.width + 4.95f) * scaleX) - left;
-        int height = (int) Math.ceil(origin.y - (icon.y - 1.05f) * scaleY) - bottom;
+        // The source renderer puts the unit-scale center clip at (200.05, 136.05) on stage.
+        // The oracle starts at (205, 135). The atlas draws the clip in its local coordinates.
+        // Use one fixed registration for card corners and icons, with no pixel-dependent alignment.
+        float offsetX = 4.95f + simulatedShiftX;
+        int left = (int) Math.floor(origin.x + (region.x + offsetX) * scaleX);
+        int bottom = (int) Math.floor(origin.y - (region.y + region.height - 1.05f) * scaleY);
+        int width = (int) Math.ceil(origin.x + (region.x + region.width + offsetX) * scaleX) - left;
+        int height = (int) Math.ceil(origin.y - (region.y - 1.05f) * scaleY) - bottom;
         byte[] actual = ScreenUtils.getFrameBufferPixels(left, bottom, width, height, false);
         long error = 0;
         int channels = 0;
         for (int y = 0; y < height; y++) {
             int sourceY = (int) ((origin.y - (bottom + y + 0.5f)) / scaleY + 1.05f);
             for (int x = 0; x < width; x++) {
-                int sourceX = (int) ((left + x + 0.5f - origin.x) / scaleX - 4.95f);
+                int sourceX = (int) ((left + x + 0.5f - origin.x) / scaleX - offsetX);
                 int rgb = expected.getPixel(sourceX, sourceY);
                 int pixel = (y * width + x) * 4;
                 error += Math.abs((actual[pixel] & 255) - (rgb >>> 24));
