@@ -8,6 +8,40 @@ import static org.junit.Assert.assertTrue;
 
 public final class ScrollPaneStateTest {
     @Test
+    public void sourcePanelDragAndTapHaveDifferentStrictBoundaries() {
+        assertFalse(ScrollPaneState.startsDrag(8f));
+        assertFalse(ScrollPaneState.startsDrag(-8f));
+        assertTrue(ScrollPaneState.startsDrag(9f));
+        assertTrue(ScrollPaneState.startsDrag(-9f));
+        assertTrue(ScrollPaneState.canReleaseAsTap(9f));
+        assertTrue(ScrollPaneState.canReleaseAsTap(10f));
+        assertFalse(ScrollPaneState.canReleaseAsTap(10.01f));
+    }
+
+    @Test
+    public void sourceWheelUsesFortyEightPointsAndStopsOnlyItsOwnFling() {
+        ScrollPaneState navigation = new ScrollPaneState();
+        ScrollPaneState equipment = new ScrollPaneState();
+        navigation.setRange(500f, 200f);
+        equipment.setRange(700f, 300f);
+        navigation.moveBy(60f);
+        equipment.moveBy(60f);
+        navigation.endGesture(-500f);
+        equipment.endGesture(-500f);
+
+        navigation.scrollWheel(1f);
+        assertEquals(108f, navigation.getOffset(), 0f);
+        assertEquals(60f, equipment.getOffset(), 0f);
+        assertFalse(navigation.hasMotion());
+        assertTrue(equipment.hasMotion());
+
+        equipment.scrollWheel(-.5f);
+        assertEquals(36f, equipment.getOffset(), 0f);
+        assertEquals(108f, navigation.getOffset(), 0f);
+        assertFalse(equipment.hasMotion());
+    }
+
+    @Test
     public void panesClampAndScrollIndependently() {
         ScrollPaneState navigation = new ScrollPaneState();
         ScrollPaneState equipment = new ScrollPaneState();

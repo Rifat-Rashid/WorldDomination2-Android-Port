@@ -172,10 +172,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final float BASE_HEIGHT = 414f;
     private static final float FIXED_STEP = 1f / 24f;
     private static final float TAP_SLOP = 9f;
-    // The source handset's presentation controls use these logical-point thresholds.
-    private static final float PLAYBACK_PANEL_DRAG_SLOP = 8f;
+    // The source handset's mute control accepts a release within ten logical points.
     private static final float PLAYBACK_MUTE_TAP_SLOP = 10f;
-    private static final float PLAYBACK_PANEL_WHEEL_STEP = 48f;
     private static final float NAV_ROW_HEIGHT = 40f;
     private static final float NAV_ROW_GAP = 4f;
     private static final float EQUIPMENT_ROW_HEIGHT = 36f;
@@ -4814,8 +4812,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             boolean actionDetailsVisible = modalOpen && !helpWasOpen;
             if (helpWasOpen) {
                 closeHelp();
-                // The source reenters Production from Help as a fresh action.
-                if (action == GameState.Action.PRODUCTION && game.getSelectedAction() == action) {
+                // In the source, Help is the current action when a navigation row is pressed.
+                if (game.getSelectedAction() == action) {
                     game.cancelSelection();
                 }
             }
@@ -6159,7 +6157,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             } else if (gestureArea == GESTURE_EQUIPMENT) {
                 equipmentScroll.endGesture(gestureVelocityY);
             }
-        } else if (!presentationOnly && !dragging && distance < TAP_SLOP
+        } else if (!presentationOnly && !dragging
+                && (isPanelGesture(gestureArea) ? ScrollPaneState.canReleaseAsTap(distance)
+                        : distance < TAP_SLOP)
                 && canActivateTap(pressedRow, pointer.x, pointer.y)) {
             activateAt(pointer.x, pointer.y);
         }
@@ -6257,9 +6257,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             return true;
         }
-        float panelDragSlop = playbackPresentationGesture ? PLAYBACK_PANEL_DRAG_SLOP : TAP_SLOP;
-        if (!dragging && Math.abs(totalY) > panelDragSlop
-                && (playbackPresentationGesture || Math.abs(totalY) > Math.abs(totalX))) {
+        if (!dragging && ScrollPaneState.startsDrag(totalY)) {
             dragging = true;
         }
         long now = System.nanoTime();
@@ -6286,12 +6284,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         unproject(Gdx.input.getX(), Gdx.input.getY());
         if (navViewport.contains(pointer.x, pointer.y)) {
-            navigationScroll.moveBy(amountY * (blocked ? PLAYBACK_PANEL_WHEEL_STEP : NAV_ROW_HEIGHT));
+            navigationScroll.scrollWheel(amountY);
             Gdx.graphics.requestRendering();
             return true;
         }
         if (equipmentViewport.contains(pointer.x, pointer.y)) {
-            equipmentScroll.moveBy(amountY * (blocked ? PLAYBACK_PANEL_WHEEL_STEP : EQUIPMENT_ROW_HEIGHT));
+            equipmentScroll.scrollWheel(amountY);
             Gdx.graphics.requestRendering();
             return true;
         }

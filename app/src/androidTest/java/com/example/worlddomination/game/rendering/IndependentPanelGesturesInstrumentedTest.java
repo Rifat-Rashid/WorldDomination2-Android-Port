@@ -3,6 +3,7 @@ package com.example.worlddomination.game.rendering;
 import com.example.worlddomination.testing.GameActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
@@ -20,6 +21,7 @@ import com.example.worlddomination.game.ui.GameSettingsMenu;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -40,6 +42,7 @@ public final class IndependentPanelGesturesInstrumentedTest {
             Rectangle map = (Rectangle) field("mapBounds").get(app);
             assertTrue("Navigation content must scroll", navigation.getLimit() > 0f);
             assertTrue("Equipment content must scroll", equipment.getLimit() > 0f);
+            assertSourceWheel(app, navigation, equipment, left, right);
 
             float leftX = left.x + left.width / 2f;
             float rightX = right.x + right.width / 2f;
@@ -47,6 +50,9 @@ public final class IndependentPanelGesturesInstrumentedTest {
             float rightY = right.y + right.height * 0.25f;
             float leftTravel = Math.min(70f, left.height * 0.35f);
             float rightTravel = Math.min(70f, right.height * 0.35f);
+
+            assertDiagonalDrag(app, game, navigation, equipment, leftX, leftY);
+            assertDiagonalDrag(app, game, equipment, navigation, rightX, rightY);
 
             // Small movements refresh the sample but must not start scrolling.
             int[] sampleStart = screen(app, leftX, leftY);
@@ -107,6 +113,7 @@ public final class IndependentPanelGesturesInstrumentedTest {
             app.touchCancelled(point[0], point[1], 0, 0);
             assertIdle(game, app);
             app.touchDown(point[0], point[1], 0, 0);
+            assertIdle(game, app);
             app.touchUp(point[0], point[1], 0, 0);
             assertEquals("A deliberate Resources tap must select its own row",
                     GameState.Action.RESOURCES, game.getSelectedAction());
@@ -122,6 +129,10 @@ public final class IndependentPanelGesturesInstrumentedTest {
             float beforeGap = resources.y + 1f;
             float afterGap = production.y + production.height - 1f;
             byte[] saved = GameSaveCodec.encode(game);
+
+            assertDiagonalDrag(app, game, (ScrollPaneState) field("navigationScroll").get(app),
+                    (ScrollPaneState) field("equipmentScroll").get(app),
+                    x, resources.y + resources.height / 2f);
 
             tapWithMovement(app, x, beforeGap, x, afterGap);
             assertNull("A release on another row must not select Production",
@@ -212,10 +223,13 @@ public final class IndependentPanelGesturesInstrumentedTest {
             Rectangle right = (Rectangle) field("equipmentViewport").get(app);
             assertTrue(navigation.getLimit() > 0f);
             assertTrue(equipment.getLimit() > 0f);
+            assertSourceWheel(app, navigation, equipment, left, right);
             float leftX = left.x + left.width / 2f;
             float leftY = left.y + left.height / 3f;
             float rightX = right.x + right.width / 2f;
             float rightY = right.y + right.height / 3f;
+            assertDiagonalDrag(app, game, navigation, equipment, leftX, leftY);
+            assertDiagonalDrag(app, game, equipment, navigation, rightX, rightY);
             tapWithMovement(app, leftX, leftY, leftX, leftY + 6f);
             assertEquals("Sub-threshold movement leaves navigation still", 0f, navigation.getOffset(), 0f);
             tapWithMovement(app, rightX, rightY, rightX, rightY + 6f);
@@ -256,6 +270,65 @@ public final class IndependentPanelGesturesInstrumentedTest {
             SettingsSaveLoadInstrumentedTest.tap(app, resources);
             assertEquals(GameState.Action.RESOURCES, game.getSelectedAction());
         });
+    }
+
+    private static void assertDiagonalDrag(WorldDominationGame app, GameState game,
+                                           ScrollPaneState origin, ScrollPaneState other,
+                                           float x, float y) throws Exception {
+        float oldOffset = origin.getOffset();
+        float untouched = other.getOffset();
+        int[] down = screen(app, x, y);
+        int[] diagonal = screen(app, x + 18f, y + 12f);
+        app.touchDown(down[0], down[1], 0, Input.Buttons.LEFT);
+        assertIdle(game, app);
+        app.touchDragged(diagonal[0], diagonal[1], 0);
+        assertEquals("A horizontal-dominant drag still uses its vertical delta",
+                Math.min(origin.getLimit(), oldOffset + 12f), origin.getOffset(), 1f);
+        assertEquals(untouched, other.getOffset(), 0f);
+        app.touchUp(diagonal[0], diagonal[1], 0, Input.Buttons.LEFT);
+        assertIdle(game, app);
+        assertTrue("Release keeps the sampled drag velocity", origin.hasMotion());
+        origin.moveBy(oldOffset - origin.getOffset());
+    }
+
+    private static void assertSourceWheel(WorldDominationGame app, ScrollPaneState navigation,
+                                          ScrollPaneState equipment, Rectangle left, Rectangle right)
+            throws Exception {
+        navigation.endGesture(-200f);
+        equipment.endGesture(-200f);
+        wheel(app, left, 1f);
+        assertEquals("A navigation notch follows the source's 48 logical points",
+                Math.min(48f, navigation.getLimit()), navigation.getOffset(), 0f);
+        assertEquals(0f, equipment.getOffset(), 0f);
+        assertFalse(navigation.hasMotion());
+        assertTrue(equipment.hasMotion());
+        wheel(app, right, 1f);
+        assertEquals(Math.min(48f, navigation.getLimit()), navigation.getOffset(), 0f);
+        assertEquals("An equipment notch uses the same 48 logical points",
+                Math.min(48f, equipment.getLimit()), equipment.getOffset(), 0f);
+        assertFalse(equipment.hasMotion());
+        navigation.moveBy(-navigation.getOffset());
+        equipment.moveBy(-equipment.getOffset());
+    }
+
+    private static void wheel(WorldDominationGame app, Rectangle pane, float amount) throws Exception {
+        int[] cursor = screen(app, pane.x + pane.width / 2f, pane.y + pane.height / 2f);
+        Input original = Gdx.input;
+        try {
+            // Place the mouse over the panel without changing the actual input
+            // callback, viewport conversion or gesture owner under test.
+            Gdx.input = (Input) Proxy.newProxyInstance(Input.class.getClassLoader(),
+                    new Class<?>[]{Input.class}, (proxy, method, arguments) -> {
+                        if (arguments == null) {
+                            if ("getX".equals(method.getName())) return cursor[0];
+                            if ("getY".equals(method.getName())) return cursor[1];
+                        }
+                        return method.invoke(original, arguments);
+                    });
+            assertTrue(app.scrolled(0f, amount));
+        } finally {
+            Gdx.input = original;
+        }
     }
 
     private static byte[] pixels(WorldDominationGame app, Rectangle bounds) throws Exception {
