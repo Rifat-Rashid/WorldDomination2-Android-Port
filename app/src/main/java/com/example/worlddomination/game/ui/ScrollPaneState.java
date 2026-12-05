@@ -2,6 +2,9 @@ package com.example.worlddomination.game.ui;
 
 /** Independent vertical scroll and fling state for one side panel. */
 public final class ScrollPaneState {
+    private static final float DRAG_SLOP = 8f;
+    private static final float TAP_SLOP = 10f;
+    private static final float WHEEL_STEP = 48f;
     private float offset;
     private float velocity;
     private float limit;
@@ -44,6 +47,19 @@ public final class ScrollPaneState {
     public void moveBy(float amount) {
         offset = clamp(offset + amount, 0f, limit);
         velocity = 0f;
+    }
+
+    /** The input backend reports a downward wheel step as positive. */
+    public void scrollWheel(float amount) {
+        moveBy(amount * WHEEL_STEP);
+    }
+
+    public static boolean startsDrag(float verticalTravel) {
+        return Math.abs(verticalTravel) > DRAG_SLOP;
+    }
+
+    public static boolean canReleaseAsTap(float distance) {
+        return distance <= TAP_SLOP;
     }
 
     public void tick(float seconds) {

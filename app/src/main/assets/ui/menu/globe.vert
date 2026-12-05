@@ -12,8 +12,11 @@ void main() {
     gl_Position = u_projTrans * vec4(u_globe.xy + a_position.xy * u_globe.z, 0.0, 1.0);
     v_uv = a_texCoord0 + vec2(u_turns, 0.0);
     float r = length(a_position.xy);
-    vec3 halo = vec3(0.09, 0.27, 0.39);
-    float haloAlpha = 0.19 * (1.0 - smoothstep(0.99, 1.105, r));
+    float sunward = smoothstep(-0.8, 1.0, dot(a_position.xy / max(r, .001), vec2(.88, .47)));
+    vec3 halo = mix(vec3(.060, .19, .31), vec3(.31, .68, .92), sunward);
+    float edge = max(0.0, r - 1.0);
+    float haloAlpha = (.48 * exp(-edge * 230.0) + .19 * exp(-edge * 44.0))
+            * (.23 + .77 * sunward) * (1.0 - smoothstep(1.06, 1.105, r));
     if (a_position.z < -1.0) {
         v_ocean = vec4(halo, haloAlpha);
         v_landDelta = vec3(0.0);
@@ -21,15 +24,12 @@ void main() {
         return;
     }
 
-    float light = smoothstep(-0.42, 0.88, dot(a_position, vec3(-0.52, 0.63, 0.57)));
-    float twilight = smoothstep(0.25, 0.95, dot(a_position, vec3(-0.72, -0.69, 0.0)));
-    vec3 sea = mix(vec3(0.013, 0.025, 0.043), vec3(0.037, 0.100, 0.153), light);
-    vec3 land = mix(vec3(0.017, 0.035, 0.052), vec3(0.050, 0.119, 0.171), light);
+    float light = smoothstep(-.55, .90, dot(a_position, vec3(.70, .52, .43)));
+    vec3 sea = mix(vec3(.007, .041, .076), vec3(.027, .090, .148), light);
+    vec3 land = mix(vec3(.010, .050, .092), vec3(.032, .105, .164), light);
     v_landDelta = land - sea;
-    vec3 rim = mix(halo, vec3(0.28, 0.14, 0.073), twilight * 0.58)
-            * smoothstep(0.95, 0.995, r) * mix(0.24, 0.49, light);
-    v_ocean = vec4(sea + rim, mix(1.0, haloAlpha, smoothstep(0.994, 1.0, r)));
-    vec3 lineColor = mix(vec3(0.34, 0.78, 0.94), vec3(0.53, 0.30, 0.17),
-                         twilight * (1.0 - light) * 0.48);
-    v_lines = lineColor * smoothstep(0.025, 0.38, a_position.z) * mix(0.40, 0.94, light);
+    vec3 rim = halo * (.15 + .52 * sunward) * smoothstep(.974, .999, r);
+    v_ocean = vec4(sea + rim, mix(1.0, haloAlpha, smoothstep(.997, 1.0, r)));
+    v_lines = mix(vec3(.25, .48, .65), vec3(.64, .84, .98), light)
+            * smoothstep(.025, .32, a_position.z);
 }

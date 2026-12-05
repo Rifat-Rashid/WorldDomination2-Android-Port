@@ -16,6 +16,9 @@ QWEN_MODEL_ENTRY = f"{QWEN_PACK}/assets/wd2-local-ai/opponent.gguf"
 QWEN_MODEL_PIN = Path(__file__).resolve().parents[1] / QWEN_PACK / "model.properties"
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 QWEN_ABIS = ("arm64-v8a", "x86_64")
+TITLE_MENU_ASSETS = ("logo.png", "steel-backlight.png", "continue-halo.png",
+                     "orange-plate.png", "new-game-plate.png", "steel-plate.png",
+                     "button-caps.fnt", "button-caps.png")
 GENERATED_AUDIO_FILES = (
     "anti-air-gun-eight.wav", "anti-air-rotate.wav",
     "anti-rocket-fire.wav", "manifest.json",
@@ -64,6 +67,8 @@ def verify_manifest(text):
     application = manifest.find("application")
     if application is None or application.get(ANDROID + "debuggable", "false") != "false":
         raise ValueError("Release application must not be debuggable")
+    if application.get(ANDROID + "appCategory") not in ("game", "0"):
+        raise ValueError("The landscape release must declare the Android game category")
     if int(manifest.get(ANDROID + "versionCode", "0")) <= 0:
         raise ValueError("Missing positive release version code")
     if not manifest.get(ANDROID + "versionName"):
@@ -145,6 +150,9 @@ def verify_bundle(path, audio_directory, require_upload=False):
             name = "base/assets/original/ui/" + image
             if name not in entries:
                 raise ValueError(f"Latest UI artwork missing from beta: {image}")
+        for title_asset in TITLE_MENU_ASSETS:
+            if f"base/assets/title-menu/{title_asset}" not in entries:
+                raise ValueError(f"Title menu asset missing from beta: {title_asset}")
         for island in range(5):
             for faith in ("chr", "bhu", "com", "jew", "mus"):
                 name = f"base/assets/original/ui/terrain/island-{island}-{faith}.png"

@@ -7,7 +7,7 @@ final class MenuGlobeGeometry {
     private static final int LONGITUDES = 128;
     private static final int LATITUDES = 64;
     private static final int STRIDE = 5; // view-space xyz, unwrapped map uv
-    private static final float[] HALO_RADII = {1f, 1.025f, 1.05f, 1.075f, 1.105f};
+    private static final float[] HALO_RADII = {1f, 1.005f, 1.013f, 1.026f, 1.048f, 1.075f, 1.105f};
     final float[] vertices = new float[(LONGITUDES + 1) * (LATITUDES + 1 + HALO_RADII.length) * STRIDE];
     final short[] indices;
 

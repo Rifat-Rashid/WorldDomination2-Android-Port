@@ -172,10 +172,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final float BASE_HEIGHT = 414f;
     private static final float FIXED_STEP = 1f / 24f;
     private static final float TAP_SLOP = 9f;
-    // The source handset's presentation controls use these logical-point thresholds.
-    private static final float PLAYBACK_PANEL_DRAG_SLOP = 8f;
+    // The source handset's mute control accepts a release within ten logical points.
     private static final float PLAYBACK_MUTE_TAP_SLOP = 10f;
-    private static final float PLAYBACK_PANEL_WHEEL_STEP = 48f;
     private static final float NAV_ROW_HEIGHT = 40f;
     private static final float NAV_ROW_GAP = 4f;
     private static final float EQUIPMENT_ROW_HEIGHT = 36f;
@@ -253,7 +251,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private boolean titlePickingSlots;
     private final boolean[] titleSlotLoadable = new boolean[GameSaveStore.SLOT_COUNT];
     private final String[] titleSlotSummaries = new String[GameSaveStore.SLOT_COUNT];
-    private String titleMetadata = "";
     private String titleMessage = "";
     private PersonalBestStore personalBestStore;
     private String outcomePersonalBestText = "";
@@ -836,7 +833,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
         Gdx.gl.glViewport(viewport.getScreenX(), viewport.getScreenY(),
                 viewport.getScreenWidth(), viewport.getScreenHeight());
-        if (game == null && splashState.isVisible()) Gdx.gl.glClearColor(0.002f, 0.022f, 0.047f, 1f);
+        if (game == null && splashState.isVisible()) Gdx.gl.glClearColor(2f / 255f, 10f / 255f, 21f / 255f, 1f);
         else Gdx.gl.glClearColor(0.006f, 0.016f, 0.022f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         camera.update();
@@ -2054,11 +2051,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (titleGlobe == null) titleGlobe = new MenuGlobeRenderer();
         if (titleRenderer == null) titleRenderer = new TitleMenuRenderer();
         if (titleSavesDirty) refreshTitleSaves();
-        titleGlobe.draw(camera.combined, titleMenu.globeX, titleMenu.globeY, titleMenu.globeRadius, titleRotationTurns);
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
+        titleRenderer.drawLighting(batch, titleMenu, titlePickingSlots);
+        batch.end();
+        titleGlobe.draw(camera.combined, titleMenu.globeX, titleMenu.globeY, titleMenu.globeRadius, titleRotationTurns);
+        batch.begin();
         batch.setColor(Color.WHITE);
-        titleRenderer.draw(batch, font, titleMenu, latestTitleSave != null, titlePressed, titleMetadata, titleMessage,
+        titleRenderer.draw(batch, font, titleMenu, titlePressed, titleMessage,
                 titlePickingSlots, titleSlotSummaries, titleSlotLoadable);
         batch.end();
     }
@@ -2070,7 +2070,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return;
         }
         latestTitleSave = gameSaveStore == null ? null : gameSaveStore.latestCompatible();
-        titleMetadata = latestTitleSave == null ? "" : "Latest: Slot " + latestTitleSave.slot + " - Turn " + latestTitleSave.turn;
         titleMessage = latestTitleSave != null && latestTitleSave.skippedNewerUnreadable
                 ? "A newer save could not be opened." : "";
         if (latestTitleSave == null && gameSaveStore != null) {
@@ -6156,7 +6155,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             } else if (gestureArea == GESTURE_EQUIPMENT) {
                 equipmentScroll.endGesture(gestureVelocityY);
             }
-        } else if (!presentationOnly && !dragging && distance < TAP_SLOP
+        } else if (!presentationOnly && !dragging
+                && (isPanelGesture(gestureArea) ? ScrollPaneState.canReleaseAsTap(distance)
+                        : distance < TAP_SLOP)
                 && canActivateTap(pressedRow, pointer.x, pointer.y)) {
             activateAt(pointer.x, pointer.y);
         }
@@ -6254,9 +6255,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             }
             return true;
         }
-        float panelDragSlop = playbackPresentationGesture ? PLAYBACK_PANEL_DRAG_SLOP : TAP_SLOP;
-        if (!dragging && Math.abs(totalY) > panelDragSlop
-                && (playbackPresentationGesture || Math.abs(totalY) > Math.abs(totalX))) {
+        if (!dragging && ScrollPaneState.startsDrag(totalY)) {
             dragging = true;
         }
         long now = System.nanoTime();
@@ -6283,12 +6282,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         unproject(Gdx.input.getX(), Gdx.input.getY());
         if (navViewport.contains(pointer.x, pointer.y)) {
-            navigationScroll.moveBy(amountY * (blocked ? PLAYBACK_PANEL_WHEEL_STEP : NAV_ROW_HEIGHT));
+            navigationScroll.scrollWheel(amountY);
             Gdx.graphics.requestRendering();
             return true;
         }
         if (equipmentViewport.contains(pointer.x, pointer.y)) {
-            equipmentScroll.moveBy(amountY * (blocked ? PLAYBACK_PANEL_WHEEL_STEP : EQUIPMENT_ROW_HEIGHT));
+            equipmentScroll.scrollWheel(amountY);
             Gdx.graphics.requestRendering();
             return true;
         }

@@ -53,7 +53,10 @@ val qwenLlamaSourceArchive = providers.gradleProperty("wd2LlamaSourceArchive").o
 val includeDeviceQa = providers.gradleProperty("wd2DeviceQa").getOrElse("false") == "true"
 val qwenDebugModelHash = providers.gradleProperty("wd2QwenDebugModelSha256").orNull
 val qwenDebugModelBytes = providers.gradleProperty("wd2QwenDebugModelSize").orNull?.toLongOrNull()
-val playModel = providers.gradleProperty("wd2QwenPlayModel").orNull?.let(rootProject::file)
+val playModel = if (rootProject.findProject(":qwen_model_pack") != null) {
+    providers.gradleProperty("wd2QwenPlayModel").map(rootProject::file)
+        .getOrElse(rootProject.file("local-models/opponent.gguf"))
+} else null
 val sideloadModel = providers.gradleProperty("wd2QwenPackagedModel").orNull?.let { file(it) }
 val sideloadHash = providers.gradleProperty("wd2QwenPackagedSha256").orNull
 check(playModel == null || (sideloadModel == null && sideloadHash == null && qwenDebugModelHash == null)) {
@@ -63,7 +66,7 @@ val playManifest = playModel?.let { model ->
     Properties().apply {
         rootProject.file("qwen_model_pack/model.properties").inputStream().use { load(it) }
         check(model.isFile && model.length() == getProperty("bytes").toLong()) {
-            "wd2QwenPlayModel must point to the full-epoch 200,000-decision Qwen Q8_0 export."
+            "The Play model must be the full-epoch 200,000-decision Qwen Q8_0 export."
         }
     }
 }
@@ -117,8 +120,8 @@ android {
         applicationId = debugApplicationId
         minSdk = 24
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.1.0-beta.11"
+        versionCode = 15
+        versionName = "0.1.0-beta.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "QWEN_DEBUG_MODEL_SHA256", "\"\"")
@@ -229,9 +232,27 @@ val verifyPlayUploadConfiguration = tasks.register("verifyPlayUploadConfiguratio
             "Configure a real upload keystore using the external wd2Upload properties or WD2_UPLOAD variables."
         }
         check(modelConfigured) {
-            "Set -Pwd2QwenPlayModel to the full-epoch 200,000-decision Qwen Q8_0 file."
+            "Place the full-epoch 200,000-decision Qwen Q8_0 file at local-models/opponent.gguf or set -Pwd2QwenPlayModel."
         }
     }
+}
+
+// Android Studio passes the existing upload-key selection to AGP for the signing wizard.
+val verifySignedReleaseBundleModel = tasks.register("verifySignedReleaseBundleModel") {
+    group = "verification"
+    description = "Requires the pinned install-time opponent model when signing a Play bundle."
+    val signingRequested = hasUploadSigning || providers.gradleProperty("android.injected.signing.store.file").isPresent
+    val modelConfigured = playModel != null
+    doLast {
+        check(!signingRequested || modelConfigured) {
+            "A signed Play bundle needs the full-epoch 200,000-decision Qwen Q8_0 file. " +
+                "Place it at local-models/opponent.gguf and sync Gradle, or set -Pwd2QwenPlayModel."
+        }
+    }
+}
+
+tasks.matching { it.name == "signReleaseBundle" }.configureEach {
+    dependsOn(verifySignedReleaseBundleModel)
 }
 
 tasks.register("preparePlayBeta") {

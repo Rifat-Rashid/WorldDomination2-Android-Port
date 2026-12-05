@@ -26,9 +26,13 @@ def verify_modules(settings: str, root: Path) -> None:
         return
     if modules != [":app", f":{MODEL_PACK}"]:
         raise ValueError(f"expected :app and at most its Android model asset pack, found {modules or 'no modules'}")
-    if not re.search(r'if\s*\(\s*providers\.gradleProperty\("wd2QwenPlayModel"\)'
-                     r'\.isPresent\s*\)\s*\{\s*include\(\s*":qwen_model_pack"\s*\)\s*\}', settings):
-        raise ValueError("the Android model asset pack must require the Play model setting")
+    explicit = r'(?m)^val explicitPlayModel\s*=\s*providers\.gradleProperty\("wd2QwenPlayModel"\)\.isPresent\s*$'
+    local = r'(?m)^val localPlayModel\s*=\s*file\("local-models/opponent\.gguf"\)\s*$'
+    conditional = (r'if\s*\(\s*explicitPlayModel\s*\|\|\s*\('
+                   r'\s*useLocalPlayModel\s*&&\s*localPlayModel\.isFile\s*\)\s*\)'
+                   r'\s*\{\s*include\(\s*":qwen_model_pack"\s*\)\s*\}')
+    if not all(re.search(pattern, settings) for pattern in (explicit, local, conditional)):
+        raise ValueError("the Android model asset pack must require an explicit Play model or the optional local file")
 
     pack_root = root / MODEL_PACK
     pack_gradle = (pack_root / "build.gradle.kts").read_text(encoding="utf-8")

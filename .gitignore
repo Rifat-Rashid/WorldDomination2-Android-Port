@@ -12,6 +12,7 @@ agent.md
 # Local prompts and analysis (do not commit)
 /WD2AISCOPE.txt
 /wd2-training/
+/local-models/
 *.gguf
 *.safetensors
 unsloth_compiled_cache/
@@ -26,6 +27,7 @@ prompts/
 # Android / Gradle generated outputs
 .gradle/
 **/build/
+/app/release/
 /local.properties
 *.apk
 *.aab
