@@ -251,7 +251,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private boolean titlePickingSlots;
     private final boolean[] titleSlotLoadable = new boolean[GameSaveStore.SLOT_COUNT];
     private final String[] titleSlotSummaries = new String[GameSaveStore.SLOT_COUNT];
-    private String titleMetadata = "";
     private String titleMessage = "";
     private PersonalBestStore personalBestStore;
     private String outcomePersonalBestText = "";
@@ -2059,7 +2058,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         titleGlobe.draw(camera.combined, titleMenu.globeX, titleMenu.globeY, titleMenu.globeRadius, titleRotationTurns);
         batch.begin();
         batch.setColor(Color.WHITE);
-        titleRenderer.draw(batch, font, titleMenu, latestTitleSave != null, titlePressed, titleMetadata, titleMessage,
+        titleRenderer.draw(batch, font, titleMenu, titlePressed, titleMessage,
                 titlePickingSlots, titleSlotSummaries, titleSlotLoadable);
         batch.end();
     }
@@ -2071,7 +2070,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return;
         }
         latestTitleSave = gameSaveStore == null ? null : gameSaveStore.latestCompatible();
-        titleMetadata = latestTitleSave == null ? "" : "Slot " + latestTitleSave.slot + " \u00b7 Turn " + latestTitleSave.turn;
         titleMessage = latestTitleSave != null && latestTitleSave.skippedNewerUnreadable
                 ? "A newer save could not be opened." : "";
         if (latestTitleSave == null && gameSaveStore != null) {

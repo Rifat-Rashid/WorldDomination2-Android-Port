@@ -54,10 +54,15 @@ class NativeReleaseTests(unittest.TestCase):
 class ReleaseManifestTests(unittest.TestCase):
     source = ('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
               'package="com.rashid.worlddomination2" android:versionCode="2" android:versionName="0.1.0-beta.1">'
-              '<application android:debuggable="false" /></manifest>')
+              '<application android:appCategory="game" android:debuggable="false" /></manifest>')
 
     def test_accepts_non_debuggable_release(self):
         check.verify_manifest(self.source)
+        check.verify_manifest(self.source.replace('appCategory="game"', 'appCategory="0"'))
+
+    def test_requires_game_category_for_large_screen_landscape(self):
+        with self.assertRaisesRegex(ValueError, "game category"):
+            check.verify_manifest(self.source.replace('android:appCategory="game"', ''))
 
     def test_rejects_debuggable_release(self):
         with self.assertRaisesRegex(ValueError, "debuggable"):
@@ -117,7 +122,8 @@ class OpponentModelAssetPackTests(unittest.TestCase):
 
 
 class GeneratedAudioBundleTests(unittest.TestCase):
-    def make_bundle(self, audio_directory, missing=None, corrupt=None, qwen_abis=check.QWEN_ABIS):
+    def make_bundle(self, audio_directory, missing=None, corrupt=None, qwen_abis=check.QWEN_ABIS,
+                    missing_title=None):
         entries = {
             "BundleConfig.pb": b"config",
             "base/manifest/AndroidManifest.xml": b"binary manifest",
@@ -130,6 +136,9 @@ class GeneratedAudioBundleTests(unittest.TestCase):
             entries[f"base/lib/{abi}/libwd2_qwen.so"] = bytes(elf())
         for image in check.REQUIRED_UI:
             entries["base/assets/original/ui/" + image] = b"art"
+        for asset in check.TITLE_MENU_ASSETS:
+            if asset != missing_title:
+                entries["base/assets/title-menu/" + asset] = b"title"
         for island in range(5):
             for faith in ("chr", "bhu", "com", "jew", "mus"):
                 entries[f"base/assets/original/ui/terrain/island-{island}-{faith}.png"] = b"art"
@@ -172,6 +181,14 @@ class GeneratedAudioBundleTests(unittest.TestCase):
                 check.verify_bundle(self.make_bundle(audio, qwen_abis=("arm64-v8a",)), audio)
             with self.assertRaisesRegex(ValueError, "unsupported ABI"):
                 check.verify_bundle(self.make_bundle(audio, qwen_abis=(*check.QWEN_ABIS, "x86")), audio)
+
+    def test_requires_both_plates_and_live_lettering_in_the_release(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            audio = self.source_directory(temporary)
+            for asset in ("orange-plate.png", "new-game-plate.png",
+                          "wd2-title-button-glyphs.fnt", "wd2-title-button-glyphs.png"):
+                with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "Title menu asset missing"):
+                    check.verify_bundle(self.make_bundle(audio, missing_title=asset), audio)
 
     def test_rejects_each_missing_generated_audio_bundle_entry(self):
         with tempfile.TemporaryDirectory() as temporary:

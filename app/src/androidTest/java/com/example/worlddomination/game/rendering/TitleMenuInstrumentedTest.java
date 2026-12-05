@@ -1,11 +1,16 @@
 package com.example.worlddomination.game.rendering;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.view.KeyEvent;
 
 import androidx.lifecycle.Lifecycle;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
@@ -26,6 +31,7 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
@@ -61,6 +67,8 @@ public final class TitleMenuInstrumentedTest {
                 capture(app, "title-menu-empty.png");
                 assertReferenceLightingAndRotation(app);
                 TitleMenuLayout title = title(app);
+                assertBlenderButton(app, title.continueGame, "continue");
+                assertBlenderButton(app, title.newGame, "new-game");
                 tap(app, title.logo);
                 assertOnTitle(app, false);
                 tap(app, title.continueGame);
@@ -105,6 +113,9 @@ public final class TitleMenuInstrumentedTest {
             GameSaveStore store = AndroidGameSaveStore.create(directory);
             GameState older = checkpoint(2);
             GameState newer = checkpoint(1);
+            app.setGameSaveStore(store);
+            render(app);
+            byte[] emptyMenuGap = mainMenuGap(app);
             store.save(1, older);
             store.save(2, newer);
             File olderFile = new File(directory, "manual-game.wd2");
@@ -121,11 +132,15 @@ public final class TitleMenuInstrumentedTest {
 
             app.setGameSaveStore(store);
             capture(app, "title-menu-continue.png");
-            assertEquals("Slot 2 \u00b7 Turn " + store.latestCompatible().turn, field("titleMetadata").get(app));
+            assertArrayEquals("Save details belong in the picker", emptyMenuGap, mainMenuGap(app));
             TitleMenuLayout title = title(app);
             tap(app, title.continueGame);
             assertOnTitle(app, true);
             capture(app, "title-slot-picker-mixed.png");
+            String[] summaries = (String[]) field("titleSlotSummaries").get(app);
+            assertTrue(summaries[0].startsWith("Turn " + store.describe(1).turn + " "));
+            assertTrue(summaries[1].startsWith("Turn " + store.describe(2).turn + " "));
+            assertEquals("Empty", summaries[2]);
             tap(app, title.slots[2]);
             assertOnTitle(app, true);
             assertFalse(store.hasSave(3));
@@ -160,6 +175,16 @@ public final class TitleMenuInstrumentedTest {
         }));
     }
 
+    private static byte[] mainMenuGap(WorldDominationGame app) throws Exception {
+        TitleMenuLayout layout = title(app);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 lower = viewport.project(new Vector2(layout.newGame.x, layout.newGame.y + layout.newGame.height));
+        Vector2 upper = viewport.project(new Vector2(layout.continueGame.x + layout.continueGame.width,
+                layout.continueGame.y));
+        int x = Math.round(lower.x), y = Math.round(lower.y);
+        return ScreenUtils.getFrameBufferPixels(x, y, Math.round(upper.x) - x, Math.round(upper.y) - y, false);
+    }
+
     private static void assertReferenceLightingAndRotation(WorldDominationGame app) throws Exception {
         TitleMenuLayout t = title(app);
         Viewport view = (Viewport) field("viewport").get(app);
@@ -187,6 +212,67 @@ public final class TitleMenuInstrumentedTest {
                 menus, ScreenUtils.getFrameBufferPixels(x, y, width, height, false));
         assertFalse("The geography rotates across the disc", Arrays.equals(before,
                 ScreenUtils.getFrameBufferPixels(gx - 18, gy - 18, 36, 36, false)));
+    }
+
+    /** Compare the live letters and their backing with a separate, single-pass Blender render. */
+    private static void assertBlenderButton(WorldDominationGame app, Rectangle button, String name) throws Exception {
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        float width = .99f * Math.min(button.width, button.height * 1498f / 302f);
+        float height = width * 302f / 1498f;
+        float cx = button.x + button.width * .5f, cy = button.y + button.height * .5f;
+        // The central crop includes the lettering, its counters, and some clean plate on each side.
+        Vector2 lower = viewport.project(new Vector2(cx - .33f * width, cy - .30f * height));
+        Vector2 upper = viewport.project(new Vector2(cx + .33f * width, cy + .30f * height));
+        int x = Math.round(lower.x), y = Math.round(lower.y);
+        int w = Math.round(upper.x) - x, h = Math.round(upper.y) - y;
+        byte[] actual = ScreenUtils.getFrameBufferPixels(x, y, w, h, true);
+        try (InputStream stream = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("title-buttons/" + name + ".png")) {
+            Bitmap expected = BitmapFactory.decodeStream(stream);
+            assertNotNull(expected);
+            try {
+                double difference = meanChannelError(actual, w, h, expected);
+                assertTrue(name + " should match the rendered Blender lettering, mean RGB error " + difference,
+                        difference < 14.0);
+            } finally {
+                expected.recycle();
+            }
+        }
+
+        Vector2 center = viewport.project(new Vector2(cx, cy));
+        int tx = Math.round(center.x), ty = Gdx.graphics.getHeight() - Math.round(center.y);
+        assertTrue(app.touchDown(tx, ty, 0, Input.Buttons.LEFT));
+        render(app);
+        assertFalse(name + " should show its pressed state",
+                Arrays.equals(actual, ScreenUtils.getFrameBufferPixels(x, y, w, h, true)));
+        app.touchCancelled(tx, ty, 0, Input.Buttons.LEFT);
+        render(app);
+        assertOnTitle(app, false);
+        assertArrayEquals(name + " should restore its artwork on cancellation",
+                actual, ScreenUtils.getFrameBufferPixels(x, y, w, h, true));
+    }
+
+    private static double meanChannelError(byte[] rgba, int width, int height, Bitmap expected) {
+        int columns = expected.getWidth(), rows = expected.getHeight();
+        double error = 0;
+        for (int row = 0; row < rows; row++) {
+            int y0 = row * height / rows, y1 = (row + 1) * height / rows;
+            for (int col = 0; col < columns; col++) {
+                int x0 = col * width / columns, x1 = (col + 1) * width / columns;
+                int count = (x1 - x0) * (y1 - y0);
+                int reference = expected.getPixel(col, row);
+                for (int channel = 0; channel < 3; channel++) {
+                    int sum = 0;
+                    for (int sy = y0; sy < y1; sy++) {
+                        for (int sx = x0; sx < x1; sx++) {
+                            sum += rgba[4 * (sy * width + sx) + channel] & 255;
+                        }
+                    }
+                    error += Math.abs((double) sum / count - ((reference >> (16 - 8 * channel)) & 255));
+                }
+            }
+        }
+        return error / (rows * columns * 3);
     }
 
     private static int[] colorAt(Viewport viewport, float x, float y) {
