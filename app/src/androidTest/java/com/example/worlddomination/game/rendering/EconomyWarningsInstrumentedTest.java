@@ -18,7 +18,6 @@ import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.EconomyWarningText;
-import com.example.worlddomination.game.ui.ProductionScreenLayout;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -78,8 +77,8 @@ public final class EconomyWarningsInstrumentedTest {
 
                     game = fresh(app); messages = new ArrayList<>(game.getMessages());
                     navigation(app, GameState.Action.PRODUCTION);
-                    slider(app, 5, 31); assertEquals(30, game.getProductionPercent("soldier"));
-                    slider(app, 2, 31);
+                    slider(app, 5, 30); assertEquals(30, game.getProductionPercent("soldier"));
+                    slider(app, 2, 30);
                     assertEquals("production_error", menu(app).getKey());
                     assertEquals(EconomyWarningText.PRODUCTION_LOCKED, menu(app).getError());
                     capture(app, "source-production-locked-warning.png");
@@ -126,7 +125,7 @@ public final class EconomyWarningsInstrumentedTest {
     }
     private static void slider(WorldDominationGame app, int index, int percent) throws Exception {
         Rectangle modal = (Rectangle) field("modal").get(app);
-        tap(app, ProductionScreenLayout.setHandleBounds(index, percent, modal, new Rectangle()));
+        SourceProductionTrackTouch.tap(app, modal, index, percent);
     }
     private static void ok(WorldDominationGame app, String key) throws Exception {
         JsonValue controls = new JsonReader().parse(Gdx.files.internal("original/ui/action-menus/menus.json"))

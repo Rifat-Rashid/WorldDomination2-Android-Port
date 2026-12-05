@@ -179,7 +179,7 @@ public final class SourceNaturalRocketInstrumentedTest {
         int index = 0;
         while (!category.equals(ProductionScreenLayout.categoryKey(index))) index++;
         Rectangle modal = (Rectangle) value(app, "modal");
-        tap(app, ProductionScreenLayout.setHandleBounds(index, percent + 1, modal, new Rectangle()));
+        SourceProductionTrackTouch.tap(app, modal, index, percent);
         assertEquals(category, percent, game.getProductionPercent(category));
     }
 

@@ -53,7 +53,7 @@ public final class SourceProductionSliderBudgetInstrumentedTest {
                 BattlefieldCityRenderer cities=(BattlefieldCityRenderer)field(WorldDominationGame.class,"cityRenderer").get(app);
                 cities.reset(game);navigation(app,GameState.Action.PRODUCTION);
                 Rectangle modal=(Rectangle)field(WorldDominationGame.class,"modal").get(app);
-                tap(app,ProductionScreenLayout.setHandleBounds(7,percent+1,modal,new Rectangle()));
+                SourceProductionTrackTouch.tap(app, modal, 7, percent);
                 assertEquals(percent,game.getProductionPercent("defense"));
                 assertEquals(percent==20?13d:19.5d,game.getProductionSliderBudgetMillions("defense"),0d);
                 assertEquals(percent==20?13:20,game.getSelectedProductionTotalBudgetMillions());
@@ -99,9 +99,9 @@ public final class SourceProductionSliderBudgetInstrumentedTest {
             navigation(app, GameState.Action.PRODUCTION);
 
             Rectangle modal = (Rectangle) field(WorldDominationGame.class, "modal").get(app);
-            tap(app, ProductionScreenLayout.setHandleBounds(1, 31, modal, new Rectangle()));
-            tap(app, ProductionScreenLayout.setHandleBounds(3, 31, modal, new Rectangle()));
-            tap(app, ProductionScreenLayout.setHandleBounds(7, 41, modal, new Rectangle()));
+            SourceProductionTrackTouch.tap(app, modal, 1, 30);
+            SourceProductionTrackTouch.tap(app, modal, 3, 30);
+            SourceProductionTrackTouch.tap(app, modal, 7, 40);
             assertEquals(30, game.getProductionPercent("planes"));
             assertEquals(30, game.getProductionPercent("warhead"));
             assertEquals(40, game.getProductionPercent("defense"));
@@ -503,13 +503,11 @@ public final class SourceProductionSliderBudgetInstrumentedTest {
             navigation(app,GameState.Action.PRODUCTION);
             assertEquals(GameState.Action.PRODUCTION,game.getSelectedAction());
             Rectangle modal=(Rectangle)field(WorldDominationGame.class,"modal").get(app);
-            Rectangle position=ProductionScreenLayout.setHandleBounds(0,51,modal,new Rectangle());
-            tap(app,position.x+position.width/2f,position.y+position.height/2f);
+            SourceProductionTrackTouch.tap(app, modal, 0, 50);
             assertEquals("physical slider stepped to 50%",50,game.getProductionPercent("rockets"));
             assertEquals(32.5d,game.getProductionSliderBudgetMillions("rockets"),0d);
             if(split) {
-                Rectangle soldier=ProductionScreenLayout.setHandleBounds(5,51,modal,new Rectangle());
-                tap(app,soldier.x+soldier.width/2f,soldier.y+soldier.height/2f);
+                SourceProductionTrackTouch.tap(app, modal, 5, 50);
                 assertEquals("soldier slider stepped to 50%",50,game.getProductionPercent("soldier"));
                 assertEquals(32.5d,game.getProductionSliderBudgetMillions("soldier"),0d);
             }
