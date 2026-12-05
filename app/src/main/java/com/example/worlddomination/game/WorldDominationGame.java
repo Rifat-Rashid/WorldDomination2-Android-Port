@@ -4809,8 +4809,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             boolean actionDetailsVisible = modalOpen && !helpWasOpen;
             if (helpWasOpen) {
                 closeHelp();
-                // The source reenters Production from Help as a fresh action.
-                if (action == GameState.Action.PRODUCTION && game.getSelectedAction() == action) {
+                // In the source, Help is the current action when a navigation row is pressed.
+                if (game.getSelectedAction() == action) {
                     game.cancelSelection();
                 }
             }

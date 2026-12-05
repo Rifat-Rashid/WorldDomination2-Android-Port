@@ -42,6 +42,7 @@ public final class SourceHelpInstrumentedTest {
             ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
             double rng = game.createPresentationRandomCopy().nextDouble();
             render(app);
+            verifyResearchReselection(app, game);
             tap(app, ((Rectangle[]) field("navRows").get(app))[1]);
             Rectangle modal = (Rectangle) field("modal").get(app);
             Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
@@ -187,6 +188,33 @@ public final class SourceHelpInstrumentedTest {
                 }
             } finally { batch.dispose(); renderer.dispose(); }
         });
+    }
+
+    private static void verifyResearchReselection(WorldDominationGame app, GameState game)
+            throws Exception {
+        Rectangle research = ((Rectangle[]) field("navRows").get(app))[2];
+        tap(app, research);
+        render(app);
+        Rectangle[] cards = (Rectangle[]) field("technologyCards").get(app);
+        tap(app, cards[0]);
+        tap(app, cards[2]);
+        assertEquals(20, game.getSelectedResearchCostMillions());
+        Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
+        tap(app, modeButton);
+        tap(app, modeButton);
+        assertEquals("MAP and DETAILS preserve the Research draft",
+                20, game.getSelectedResearchCostMillions());
+
+        tap(app, (Rectangle) field("helpButton").get(app));
+        assertEquals("HELP itself leaves the draft intact", 20, game.getSelectedResearchCostMillions());
+        tap(app, research);
+        render(app);
+        assertEquals(GameState.Action.RESEARCH, game.getSelectedAction());
+        assertTrue(field("modalOpen").getBoolean(app));
+        assertEquals("The Research row from Help opens a fresh draft",
+                0, game.getSelectedResearchCostMillions());
+        assertEquals(65, game.getTurnMoneyMillions());
+        assertEquals(0, game.getQueuedActionCount());
     }
 
     private static void clear() {
