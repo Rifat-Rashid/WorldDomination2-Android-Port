@@ -306,6 +306,14 @@
       "everySourceLeaderPortraitPaintsBeforeFlagDialogAndBattleStages"
     ],
     [
+      "com.example.worlddomination.game.assets.EarlySetupPortraitsInstrumentedTest",
+      "coldContinuePresentsAuthoredResearchOnTheFirstReadyFrame"
+    ],
+    [
+      "com.example.worlddomination.game.assets.EarlySetupPortraitsInstrumentedTest",
+      "newMatchPresentsAuthoredResearchBeforeLoadingTheGameplayAtlas"
+    ],
+    [
       "com.example.worlddomination.game.rendering.FlashAtlasContextRecoveryInstrumentedTest",
       "earlyFlashAtlasRestoresAfterEglContextLoss"
     ],

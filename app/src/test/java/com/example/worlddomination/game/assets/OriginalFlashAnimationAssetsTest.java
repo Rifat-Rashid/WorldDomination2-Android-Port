@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -707,6 +708,58 @@ public final class OriginalFlashAnimationAssetsTest {
             assertTrue("Missing center-screen source vector " + shapeId,
                     Files.isRegularFile(shapeAsset(shapeId))
                             || Files.isRegularFile(textAsset(shapeId)));
+        }
+    }
+
+    @Test
+    public void firstResearchFrameHasAllOriginalLeavesOutsideItsHdAtlas() throws IOException {
+        JsonValue scene = loadScene();
+        FlashAnimationTimeline center = OriginalFlashAnimationAssets.loadTimelineBySymbolId(
+                scene, OriginalFlashAnimationAssets.CENTER_UI_SYMBOL_ID);
+        int frame = center.getFrameNumberForLabel("research") - 1;
+        Map<Integer, FlashAnimationTimeline> nested =
+                OriginalFlashAnimationAssets.loadNestedTimelines(scene, center, new int[]{frame});
+        Path manifest = shapeAsset(3278).getParent().getParent().getParent()
+                .resolve("ui/technology-hd/origins.json");
+        JsonValue artwork = new JsonReader().parse(Files.readString(manifest)).get("artwork");
+        Set<Integer> hd = new HashSet<>();
+        for (JsonValue entry : artwork) hd.add(entry.getInt("id"));
+        Set<Integer> fallback = new HashSet<>();
+        collectResearchFallbackLeaves(center, frame, nested, hd, fallback, new HashSet<>());
+        Set<Integer> scheduled = new HashSet<>();
+        for (int id : OriginalFlashAnimationAssets.RESEARCH_PRIORITY_SHAPES) scheduled.add(id);
+        assertEquals(fallback, scheduled);
+    }
+
+    private static void collectResearchFallbackLeaves(FlashAnimationTimeline timeline, int frameIndex,
+            Map<Integer, FlashAnimationTimeline> nested, Set<Integer> hd,
+            Set<Integer> fallback, Set<Long> visited) {
+        FlashAnimationTimeline.Frame frame = timeline.getFrame(frameIndex);
+        if (frame == null || !visited.add(((long) timeline.symbolId << 32) | frameIndex)) return;
+        for (FlashAnimationTimeline.Layer layer : frame.layers) {
+            if (layer.alpha <= 0f || hd.contains(layer.shapeId)
+                    || layer.name != null && (layer.name.startsWith("text") || layer.name.startsWith("txt"))) {
+                continue;
+            }
+            if (Files.isRegularFile(shapeAsset(layer.shapeId)) || Files.isRegularFile(textAsset(layer.shapeId))) {
+                fallback.add(layer.shapeId);
+                continue;
+            }
+            FlashAnimationTimeline child = nested.get(layer.shapeId);
+            if (child == null) continue;
+            if (layer.name != null && layer.name.matches("tech[1-7]")) {
+                for (int state = 0; state < 8; state++) {
+                    collectResearchFallbackLeaves(child, state, nested, hd, fallback, visited);
+                }
+                collectResearchFallbackLeaves(child,
+                        child.getFrameNumberForLabel("allInvented") - 1, nested, hd, fallback, visited);
+            } else if ("MC1".equals(layer.name)) {
+                for (int state = 0; state < child.getFrameCount(); state++) {
+                    collectResearchFallbackLeaves(child, state, nested, hd, fallback, visited);
+                }
+            } else {
+                collectResearchFallbackLeaves(child, 0, nested, hd, fallback, visited);
+            }
         }
     }
 

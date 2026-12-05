@@ -36,7 +36,9 @@ public final class FlashCenterUiRenderer implements Disposable {
                         Rectangle bounds, String frameLabel, String religionCode,
                         int[] researchFrames, boolean showResearchActions) {
         FlashAnimationTimeline centerScreen = assets.getCenterUiTimeline();
-        if (centerScreen == null || !assets.areCenterUiAssetsLoaded()) {
+        boolean ready = RESEARCH_FRAME.equals(frameLabel) && technologyArtwork != null
+                ? assets.areResearchAssetsLoaded() : assets.areCenterUiAssetsLoaded();
+        if (centerScreen == null || !ready) {
             return false;
         }
         FlashAnimationTimeline.Frame frame = centerScreen.getFrameByLabel(frameLabel);
