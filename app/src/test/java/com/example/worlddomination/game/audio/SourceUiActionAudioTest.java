@@ -20,17 +20,17 @@ import java.util.Map;
 import static org.junit.Assert.*;
 
 public final class SourceUiActionAudioTest {
-    // Independent values from Sub_model.py's action_to_sound_arr. All ten
+    // Independent values from Sub_model.py's action_to_sound_arr. These
     // entries omit _vol; only switches and stock select provide _pan.
     private static final OriginalAudio.Cue[] SOURCE_ACTION_CUES = {
-            OriginalAudio.Cue.STARTUP, OriginalAudio.Cue.ACTION_SWITCH,
+            OriginalAudio.Cue.STARTUP, OriginalAudio.Cue.MONITOR_NOISE, OriginalAudio.Cue.ACTION_SWITCH,
             OriginalAudio.Cue.ACTION_SWITCH_OFF, OriginalAudio.Cue.STOCK_SELECT,
             OriginalAudio.Cue.UNIT_SELECT, OriginalAudio.Cue.CONFIRM_OPEN,
             OriginalAudio.Cue.CONFIRM_CLOSE, OriginalAudio.Cue.ACTION_ACCEPT,
             OriginalAudio.Cue.ACTION_OPEN, OriginalAudio.Cue.ACTION_CLOSE
     };
     private static final float[] SOURCE_PANS = {
-            0f, -.8f, -.8f, .8f, 0f, 0f, 0f, 0f, 0f, 0f
+            0f, 0f, -.8f, -.8f, .8f, 0f, 0f, 0f, 0f, 0f, 0f
     };
 
     @Test public void sourceInterfaceActionCuesStartAtFullGainWithRecordedPan() throws Exception {
@@ -41,9 +41,9 @@ public final class SourceUiActionAudioTest {
         }
         assertEquals(SOURCE_ACTION_CUES.length, fixture.sound.starts);
         fixture.audio.play(OriginalAudio.Cue.WARROCKET);
-        fixture.sound.assertVoice(11L, 0f, .8f);
+        fixture.sound.assertVoice(SOURCE_ACTION_CUES.length + 1L, 0f, .8f);
         fixture.audio.loop(OriginalAudio.Cue.WARROCKET);
-        fixture.sound.assertVoice(12L, 0f, .8f);
+        fixture.sound.assertVoice(SOURCE_ACTION_CUES.length + 2L, 0f, .8f);
     }
 
     @Test public void explicitPanMuteAndSourceSoundOptionPreservePerVoiceGain() throws Exception {

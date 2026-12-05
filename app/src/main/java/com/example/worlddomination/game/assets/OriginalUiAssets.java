@@ -15,6 +15,8 @@ import com.badlogic.gdx.utils.Disposable;
 public final class OriginalUiAssets implements Disposable {
     private final TextureAtlas atlas;
     private final Texture logoTexture;
+    private Texture monitorTexture;
+    public final TextureRegion[][] monitorStatic = new TextureRegion[4][6];
     private final Texture battleMapTexture;
     private final Texture battlefieldFrameTexture;
     public final TextureRegion battlefieldFrame;
@@ -180,10 +182,24 @@ public final class OriginalUiAssets implements Disposable {
         return region;
     }
 
+    public void prepareLeaderMonitors() {
+        if (monitorTexture != null) return;
+        monitorTexture = new Texture(Gdx.files.internal("original/ui/leader-monitor/startup.png"));
+        monitorTexture.setFilter(TextureFilter.Linear, TextureFilter.Linear);
+        for (int slot = 0; slot < monitorStatic.length; slot++) {
+            for (int tile = 0; tile < monitorStatic[slot].length; tile++) {
+                // Each 61 x 65 source phone crop includes the corners of its own frame.
+                monitorStatic[slot][tile] = new TextureRegion(monitorTexture, 1 + slot * 63,
+                        1 + tile * 67, 61, 65);
+            }
+        }
+    }
+
     @Override
     public void dispose() {
         atlas.dispose();
         logoTexture.dispose();
+        if (monitorTexture != null) monitorTexture.dispose();
         battleMapTexture.dispose();
         battlefieldFrameTexture.dispose();
         navigationPanelTexture.dispose();

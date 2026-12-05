@@ -154,6 +154,10 @@ SETUP_BUILDINGS_EVIDENCE = {
     for size in ("800x600", "1194x552")
     for variant in ("actual", "expected", "wrong")
 }
+LEADER_MONITORS = "com.example.worlddomination.game.rendering.SetupEnemySelectionInstrumentedTest"
+LEADER_MONITOR_EVIDENCE = {
+    f"leader-monitor-startup-t{tick:02d}.png" for tick in (8, 9, 33, 44, 45, 57, 69)
+} | {"leader-monitor-startup-t44-missing-layer.png"}
 SETUP_ENEMIES = "com.example.worlddomination.game.rendering.SourceSetupEnemyArtInstrumentedTest"
 SETUP_ENEMIES_EVIDENCE = {
     f"source-enemy-wells-{width}-{variant}.png"
@@ -489,6 +493,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (SETUP_CAROUSEL, SETUP_CAROUSEL_EVIDENCE, "setup carousel"),
                     (SETUP_BUILDINGS, SETUP_BUILDINGS_EVIDENCE, "setup buildings"),
                     (SETUP_ENEMIES, SETUP_ENEMIES_EVIDENCE, "setup enemies"),
+                    (LEADER_MONITORS, LEADER_MONITOR_EVIDENCE, "leader monitor startup"),
                     (NAVIGATION_PANEL, NAVIGATION_PANEL_EVIDENCE, "navigation panel"),
                     (INFORMATION_PANEL, INFORMATION_PANEL_EVIDENCE, "information panel"),
                     (STATISTIC_BARS, STATISTIC_BARS_EVIDENCE, "statistic bars"),

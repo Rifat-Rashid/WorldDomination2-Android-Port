@@ -136,6 +136,7 @@ import com.example.worlddomination.game.ui.ActionScreenLayout;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import com.example.worlddomination.game.ui.SourceStockControlState;
 import com.example.worlddomination.game.ui.SourceActionInstruction;
+import com.example.worlddomination.game.ui.LeaderMonitorStartup;
 import com.example.worlddomination.game.ui.SourceRivalRelationship;
 import com.example.worlddomination.game.ui.EconomyWarningText;
 import com.example.worlddomination.game.rendering.SourceActionMenuRenderer;
@@ -439,6 +440,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private SourceActionMenuRenderer sourceActionMenuRenderer;
     private final SourceActionMenuState sourceActionMenu = new SourceActionMenuState();
     private final SourceActionInstruction sourceActionInstruction = new SourceActionInstruction();
+    private final LeaderMonitorStartup leaderMonitorStartup = new LeaderMonitorStartup();
     private final SourceRivalRelationship rivalRelationship = new SourceRivalRelationship();
     private final Rectangle regardMeterHitBounds = new Rectangle();
     private MessagePanelRenderer messagePanelRenderer;
@@ -1118,7 +1120,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (flashAnimationAssets != null && !flashAnimationAssets.isLoaded()) {
             return true;
         }
-        if (helpState.isInputFocused() || confirmTurnAnimation.isAnimating() || turnActionDisplay.isAnimating()
+        if (leaderMonitorStartup.isActive() || helpState.isInputFocused()
+                || confirmTurnAnimation.isAnimating() || turnActionDisplay.isAnimating()
                 || actionSlotAnimation.isAnimating()
                 || (cityRenderer != null && cityRenderer.isAnimating())
                 || !battleAnimations.isEmpty()
@@ -1152,6 +1155,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void fixedUpdate(float seconds) {
         sourcePresentationTicks++;
+        OriginalAudio.Cue monitorCue = leaderMonitorStartup.tick();
+        if (monitorCue != null) audio.play(monitorCue);
         // The phone adapter holds its canonical HUD at the first hazard frame
         // while the separate battle host is active.
         if (game != null && !turnPlaybackSequence.isBlockingInput()) controlHazard.tick();
@@ -2138,6 +2143,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         loaded.cancelSelection();
         resetMatchPresentation();
         activateGame(loaded);
+        audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
         sourceActionInstruction.clear();
         return loaded;
     }
@@ -2663,6 +2669,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 drawSetupLeaderPortrait(leaderId, x, y, width, height);
             } else {
                 drawContained(uiAssets.portraits[fallbackPortrait], x, y, width, height);
+            }
+            int staticTile = leaderMonitorStartup.staticTile(slot);
+            if (staticTile >= 0) {
+                drawContained(uiAssets.monitorStatic[slot][staticTile], x, y, width, height);
             }
         }
     }
@@ -4310,6 +4320,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void resetMatchPresentation() {
+        leaderMonitorStartup.clear();
         retainedPlaybackTurnControls = false;
         populationPopupCity = -1;
         rivalRelationship.reset();
@@ -4743,6 +4754,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return;
         }
         GameState.Action diplomacy = GameState.Action.DIPLOMACY;
+        leaderMonitorStartup.onHudUpdate();
         if (game.getSelectedAction() != diplomacy) {
             // The source portrait calls the Diplomacy action button, which also opens
             // the occupied tube when the player already reserved that action.
@@ -4795,6 +4807,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 continue;
             }
             GameState.Action action = ACTIONS[i];
+            leaderMonitorStartup.onHudUpdate();
             sourceActionMenu.clearEconomyWarning();
             for (int slot = 0; slot < actionSlots.length; slot++) {
                 if (game.getQueuedAction(slot) == action) {
@@ -4881,6 +4894,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     return;
                 }
                 GameState.Action automatic = SourceActionMenuState.actionForEquipment(game, weapon);
+                leaderMonitorStartup.onHudUpdate();
                 int repeatedStockCues = 0;
                 if (automatic != null) {
                     // The source stock callback runs again after opening its action menu.
@@ -5009,6 +5023,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (setupLayout.startButton.contains(x, y)) {
             if (setup.canStart()) {
                 activateGame(new GameState(setup));
+                uiAssets.prepareLeaderMonitors();
+                leaderMonitorStartup.start(setup.getSelectedOpponentIds().size());
             } else {
                 setupMessage = "SELECT AT LEAST ONE RIVAL BEFORE STARTING";
                 showSetupMessage = true;
@@ -5017,6 +5033,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private void activateGame(GameState nextGame) {
+        leaderMonitorStartup.clear();
         if (opponentPlanner != null) opponentPlanner.abandonMatch();
         initializeGameplayAssets();
         game = nextGame;
@@ -5072,7 +5089,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         pendingBattleAnimations.clear();
         modalOpen = false;
         accumulator = 0f;
-        audio.play(OriginalAudio.Cue.ACTION_ACCEPT);
     }
 
     /** Loads city textures on demand so the title and setup screens can start quickly. */
@@ -5226,8 +5242,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (address < 0) return;
         int owner = address / BattlefieldCityLayout.CITIES_PER_PLAYER;
         int city = address % BattlefieldCityLayout.CITIES_PER_PLAYER;
-        sourceActionInstruction.onCityAttempt(owner, game.getHuman().hasCeasefireWith(owner));
-        if (game.selectBattlefieldCity(owner, city)) audio.play(OriginalAudio.Cue.UNIT_SELECT);
+        boolean ceasefire = game.getHuman().hasCeasefireWith(owner);
+        sourceActionInstruction.onCityAttempt(owner, ceasefire);
+        if (game.selectBattlefieldCity(owner, city)) {
+            if (owner != 0 && !ceasefire) leaderMonitorStartup.onHudUpdate();
+            audio.play(OriginalAudio.Cue.UNIT_SELECT);
+        }
     }
 
     private boolean canInspectCityPopulation() {
@@ -5400,6 +5420,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return;
         }
         if (helpButton.contains(x, y)) {
+            leaderMonitorStartup.onHudUpdate();
             if (helpState.isOpen()) closeHelp();
             else helpState.open();
             return;
@@ -5514,6 +5535,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             activateBattlefieldCity(x, y);
         } else if (confirmButton.contains(x, y)) {
             if (confirmTurnAnimation.press(game.getQueuedActionCount(), turnPlaybackSequence.isBlockingInput())) {
+                leaderMonitorStartup.clear();
                 audio.play(OriginalAudio.Cue.CONFIRM_CLOSE);
             }
         }
@@ -5530,6 +5552,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         } else if (game.getSelectedAction() == null) {
             game.selectAction(GameState.Action.SKIP);
             if (game.getSelectedAction() != GameState.Action.SKIP) return;
+            leaderMonitorStartup.onHudUpdate();
             sourceActionMenu.begin(game);
             sourceActionInstruction.onSelectionUpdate(game.getSelectedAction(),
                     sourceActionMenu.getKey());

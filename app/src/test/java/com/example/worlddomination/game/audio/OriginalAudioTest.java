@@ -5,6 +5,7 @@ import com.example.worlddomination.game.simulation.WeaponId;
 import com.badlogic.gdx.Audio;
 import com.badlogic.gdx.Files;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.files.FileHandle;
 import org.junit.Rule;
 import org.junit.Test;
@@ -35,6 +36,10 @@ public final class OriginalAudioTest {
         Files previousFiles = Gdx.files;
         Audio previousAudio = Gdx.audio;
         try {
+            Sound preparedEffect = (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                    new Class<?>[]{Sound.class}, (proxy, method, args) -> {
+                        throw new AssertionError("App startup played an effect: " + method.getName());
+                    });
             Gdx.files = (Files) Proxy.newProxyInstance(Files.class.getClassLoader(),
                     new Class<?>[]{Files.class}, (proxy, method, args) -> {
                         if (method.getName().equals("local")) return truncated;
@@ -45,7 +50,10 @@ public final class OriginalAudioTest {
                     new Class<?>[]{Audio.class}, (proxy, method, args) -> {
                         String path = ((FileHandle) args[0]).path();
                         if (method.getName().equals("newMusic")) music.add(path);
-                        else if (method.getName().equals("newSound")) effects.add(path);
+                        else if (method.getName().equals("newSound")) {
+                            effects.add(path);
+                            return preparedEffect;
+                        }
                         else throw new AssertionError(method.getName());
                         return null;
                     });
@@ -56,6 +64,7 @@ public final class OriginalAudioTest {
         }
         assertEquals(List.of("original/runtime/audio/2_WDTheme.wav.mp3"), music);
         assertTrue(effects.contains("original/runtime/audio/58_interface_startup.wav.mp3"));
+        assertTrue(effects.contains("original/runtime/audio/26_TV noise.wav.mp3"));
         assertTrue(effects.contains("original/runtime/audio/3_unit_Warrocket.wav.mp3"));
         assertFalse(effects.contains(truncated.path()));
     }
