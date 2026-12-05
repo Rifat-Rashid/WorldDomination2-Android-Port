@@ -359,6 +359,22 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SetupEnemySelectionInstrumentedTest",
+      "oneRivalPlaysTwoMonitorsThenStartupWithoutRepeatingAfterLoad"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SetupEnemySelectionInstrumentedTest",
+      "fourRivalsPlayFiveMonitorsThenStartup"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SetupEnemySelectionInstrumentedTest",
+      "freshFourRivalMonitorsMatchIndependentPhoneFrames"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SetupEnemySelectionInstrumentedTest",
+      "realHudTapsArmOnceAndValidConfirmSettlesStartupAndResolvesOrders"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SetupEnemySelectionInstrumentedTest",
       "setupSwitchTogglesThemeAndTouchesPlayOriginalCues"
     ],
     [

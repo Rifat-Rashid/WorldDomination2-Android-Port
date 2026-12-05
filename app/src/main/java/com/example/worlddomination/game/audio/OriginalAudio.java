@@ -19,6 +19,7 @@ public final class OriginalAudio {
     public enum Cue {
         THEME("2_WDTheme.wav.mp3.gz"),
         STARTUP("58_interface_startup.wav.mp3.gz"),
+        MONITOR_NOISE("26_TV noise.wav.mp3.gz"),
         ACTION_SWITCH("57_interface_Switch Action selection.wav.mp3.gz"),
         ACTION_SWITCH_OFF("56_interface_Switch Action selection2.wav.mp3.gz"),
         STOCK_SELECT("54_interface_Switch Sounds 1.wav.mp3.gz"),
@@ -159,6 +160,7 @@ public final class OriginalAudio {
         initialized = true;
         theme = themeFactory.get();
         preload(Cue.STARTUP);
+        preload(Cue.MONITOR_NOISE);
         preload(Cue.ACTION_SWITCH);
         preload(Cue.ACTION_SWITCH_OFF);
         preload(Cue.STOCK_SELECT);
@@ -216,7 +218,6 @@ public final class OriginalAudio {
         preload(Cue.SUB_REVEAL);
         preload(Cue.HATCH_REVEAL);
         preload(Cue.TECHNOLOGY_AMBIENT);
-        play(Cue.STARTUP);
         if (theme != null && musicEnabled) {
             if (lifecyclePaused) {
                 themeActive = true;
@@ -443,6 +444,7 @@ public final class OriginalAudio {
     private static float sourceEffectVolume(Cue cue) {
         switch (cue) {
             case STARTUP:
+            case MONITOR_NOISE:
             case ACTION_SWITCH:
             case ACTION_SWITCH_OFF:
             case STOCK_SELECT:
