@@ -6,26 +6,27 @@ import com.badlogic.gdx.math.Rectangle;
 public final class ProductionScreenLayout {
     public static final float ART_WIDTH = 365f;
     public static final float ART_HEIGHT = 275f;
+    public static final int INITIAL_HANDLE = -1;
 
     private static final String[] CATEGORY_KEYS = {
             "rockets", "planes", "special", "warhead", "bioload", "soldier", "spy", "defense"
     };
-    private static final float[] TRACK_CENTER_X = {
-            13.5f, 13.5f, 131f, 247.5f, 247.5f, 13.5f, 13.5f, 13.5f
-    };
-    private static final float[] TRACK_CENTER_Y_FROM_TOP = {
-            61f, 104f, 61f, 61f, 104f, 147f, 190f, 234f
-    };
-    private static final float TRACK_LENGTH = 96.5f;
+    private static final double STAGE_CROP_X = 205d;
     private static final double[] SLIDER_ORIGIN_X = {
             8.05, 8.05, 125.05, 242.05, 242.05, 8.05, 8.05, 8.05
     };
+    private static final float[] SLIDER_ORIGIN_TOP = {
+            31.05f, 74.05f, 31.05f, 31.05f, 74.05f, 117.05f, 160.05f, 204.05f
+    };
     private static final double SOURCE_MAX_WIDTH = 98.11793518066406;
-    private static final float HANDLE_REGISTRATION_FROM_CENTER = 5.7f;
-    private static final float HIT_PADDING_X = 7f;
-    private static final float HIT_HALF_HEIGHT = 9f;
-    private static final float HANDLE_WIDTH = 10f;
-    private static final float HANDLE_HEIGHT = 9f;
+    private static final int SPECIAL_CARRIER_SLIDER = 2;
+    private static final float TRACK_TOP = 11.5f;
+    private static final float TRACK_HEIGHT = 20.9999237f;
+    // Shape 3274 as placed by sliderBtn, relative to the slider's registration.
+    private static final float HANDLE_LEFT = -.05f;
+    private static final float HANDLE_TOP = 22.3f;
+    private static final float HANDLE_WIDTH = 11.5f;
+    private static final float HANDLE_HEIGHT = 10.45f;
     private static final float[] SPECIAL_STAT_TOPS = {75f, 92.5f, 110f, 127f};
     private static final float SPECIAL_STAT_LEFT = 129f;
     private static final float SPECIAL_STAT_WIDTH = 97f;
@@ -102,44 +103,52 @@ public final class ProductionScreenLayout {
         return modal.y + modal.height - 230.65f * modal.height / ART_HEIGHT;
     }
 
-    /** Sets a touch target around one source slider track, in game world coordinates. */
+    /** Sets the authored sliderBG bounds in game world coordinates. */
     public static Rectangle setSliderHitBounds(int sliderIndex, Rectangle modal,
                                                Rectangle output) {
         checkSliderIndex(sliderIndex);
         float scaleX = modal.width / ART_WIDTH;
         float scaleY = modal.height / ART_HEIGHT;
-        float left = modal.x + (TRACK_CENTER_X[sliderIndex] - HIT_PADDING_X) * scaleX;
-        float centerY = modal.y + modal.height
-                - TRACK_CENTER_Y_FROM_TOP[sliderIndex] * scaleY;
-        float width = (TRACK_LENGTH + HIT_PADDING_X * 2f) * scaleX;
-        float height = HIT_HALF_HEIGHT * 2f * scaleY;
-        return output.set(left, centerY - height / 2f, width, height);
+        boolean special = sliderIndex == SPECIAL_CARRIER_SLIDER;
+        float left = (float) SLIDER_ORIGIN_X[sliderIndex] + (special ? 0f : -.7f);
+        float width = special ? 114.1747004f : 114.9256063f;
+        float bottom = SLIDER_ORIGIN_TOP[sliderIndex] + TRACK_TOP + TRACK_HEIGHT;
+        return output.set(modal.x + left * scaleX, modal.y + modal.height - bottom * scaleY,
+                width * scaleX, TRACK_HEIGHT * scaleY);
     }
 
-    /** Sets the original slider handle bounds at a percent position. */
+    /** Sets sliderBtn's visual and hit bounds at its initial or last sampled position. */
     public static Rectangle setHandleBounds(int sliderIndex, int percent, Rectangle modal,
                                             Rectangle output) {
-        checkSliderIndex(sliderIndex);
-        if (percent < 0 || percent > 100) {
-            throw new IllegalArgumentException("Production slider percent must be 0..100");
-        }
         float scaleX = modal.width / ART_WIDTH;
         float scaleY = modal.height / ART_HEIGHT;
-        float centerX = modal.x + (TRACK_CENTER_X[sliderIndex]
-                + TRACK_LENGTH * percent / 100f) * scaleX;
-        float centerY = modal.y + modal.height
-                - TRACK_CENTER_Y_FROM_TOP[sliderIndex] * scaleY;
-        float width = HANDLE_WIDTH * scaleX;
-        float height = HANDLE_HEIGHT * scaleY;
-        return output.set(centerX - width / 2f, centerY - height / 2f, width, height);
+        float left = (float) (handleStageX(sliderIndex, percent) - STAGE_CROP_X) + HANDLE_LEFT;
+        float bottom = SLIDER_ORIGIN_TOP[sliderIndex] + HANDLE_TOP + HANDLE_HEIGHT;
+        return output.set(modal.x + left * scaleX, modal.y + modal.height - bottom * scaleY,
+                HANDLE_WIDTH * scaleX, HANDLE_HEIGHT * scaleY);
+    }
+
+    /** SliderBtn's Flash registration is just inside its left edge. */
+    public static double handleStageX(int sliderIndex, int percent) {
+        checkSliderIndex(sliderIndex);
+        if (percent < INITIAL_HANDLE || percent > 100) {
+            throw new IllegalArgumentException("Production handle position must be initial or 0..100");
+        }
+        double x = percent == INITIAL_HANDLE ? (sliderIndex == SPECIAL_CARRIER_SLIDER ? 2.1d : 1.85d)
+                : SOURCE_MAX_WIDTH / 100d * percent;
+        return STAGE_CROP_X + SLIDER_ORIGIN_X[sliderIndex] + x;
     }
 
     /** Converts a touch on one slider to the source's asymmetric 10-percent steps. */
     public static int percentAt(int sliderIndex, Rectangle modal, float worldX,
                                 int remainingPercent) {
+        return percentAt(sliderIndex, modal, worldX, 0f, remainingPercent);
+    }
+
+    public static int percentAtStageX(int sliderIndex, double stageX, double grabOffsetInStage,
+                                      int remainingPercent) {
         checkSliderIndex(sliderIndex);
-        double sourceX = (worldX - modal.x) / (modal.width / ART_WIDTH)
-                - SLIDER_ORIGIN_X[sliderIndex];
+        double sourceX = stageX - (STAGE_CROP_X + SLIDER_ORIGIN_X[sliderIndex]) - grabOffsetInStage;
         double steps = (SOURCE_MAX_WIDTH / 100d) * sourceX / 10d;
         int percent = (int) Math.floor(sourceX > SOURCE_MAX_WIDTH / 2d ? steps + .5d : steps) * 10;
         percent = Math.max(0, Math.min(100, percent));
@@ -152,13 +161,14 @@ public final class ProductionScreenLayout {
      */
     public static int percentAt(int sliderIndex, Rectangle modal, float worldX,
                                 float handleGrabOffsetX, int remainingPercent) {
-        return percentAt(sliderIndex, modal, worldX - handleGrabOffsetX, remainingPercent);
+        double worldScale = modal.width / (double) ART_WIDTH;
+        double stageX = STAGE_CROP_X + (worldX - (double) modal.x) / worldScale;
+        return percentAtStageX(sliderIndex, stageX, handleGrabOffsetX / worldScale, remainingPercent);
     }
 
-    /** Converts the grab point from the drawn marker center to the authored clip origin. */
+    /** Converts the grab point from the drawn marker to the authored clip origin. */
     public static float handleGrabOffset(Rectangle modal, Rectangle handle, float worldX) {
-        return worldX - (handle.x + handle.width / 2f)
-                + HANDLE_REGISTRATION_FROM_CENTER * modal.width / ART_WIDTH;
+        return worldX - handle.x + HANDLE_LEFT * modal.width / ART_WIDTH;
     }
 
     /** Sets the inner fill rectangle for one original special-carrier stat bar. */

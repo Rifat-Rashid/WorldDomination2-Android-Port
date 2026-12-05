@@ -15,6 +15,8 @@ import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.WeaponId;
+import com.example.worlddomination.game.ui.EconomyWarningText;
+import com.example.worlddomination.game.ui.SourceActionMenuState;
 import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.ProductionScreenLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
@@ -214,6 +216,142 @@ public final class SourceProductionSliderBudgetInstrumentedTest {
                 else sounds.put(OriginalAudio.Cue.UNIT_SELECT, original);
             }
         });
+    }
+
+    @Test public void capturedProductionSliderFollowsSourcePhoneRouting() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = openProductionFixture(app);
+            Rectangle modal = (Rectangle) field(WorldDominationGame.class, "modal").get(app);
+            Rectangle logo = (Rectangle) field(WorldDominationGame.class, "logoPanel").get(app);
+            Rectangle[] cards = (Rectangle[]) field(WorldDominationGame.class, "portraitCards").get(app);
+            Rectangle strip = (Rectangle) field(WorldDominationGame.class, "portraitStrip").get(app);
+            int[] track = productionStagePoint(app, modal, 260f, 367f);
+            int[] logoCenter = centerPoint(app, logo);
+            int[] firstFace = centerPoint(app, cards[0]);
+            int[] firstRegard = screen(app, cards[0].x + cards[0].width - 6f,
+                    cards[0].y + cards[0].height - 26f);
+            int[] leftStrip = screen(app, strip.x + strip.width * (9f / 360f),
+                    strip.y + strip.height / 2f);
+            int[] leftMargin = {1, track[1]};
+            int[] rightMargin = {Gdx.graphics.getWidth() - 2, track[1]};
+
+            assertTrue(app.touchDown(track[0], track[1], 0, 0));
+            assertEquals(40, game.getProductionPercent("defense"));
+            // The phone sends an unmapped motion to stage X 799, including the left margin.
+            dragDefense(app, game, "left margin", leftMargin, 100);
+            dragDefense(app, game, "logo crop center (stage X 91)", logoCenter, 0);
+            dragDefense(app, game, "first face crop center (stage X 241.5)", firstFace, 20);
+            dragDefense(app, game, "first regard crop center (stage X 282)", firstRegard, 70);
+            dragDefense(app, game, "second face crop center (stage X 334.5)",
+                    centerPoint(app, cards[1]), 100);
+            dragDefense(app, game, "strip near its left edge (stage X 216)", leftStrip, 0);
+            dragDefense(app, game, "strip center (stage X 387)", centerPoint(app, strip), 100);
+            dragDefense(app, game, "right margin", rightMargin, 100);
+            int[] reentry = productionStagePoint(app, modal, 270f, 357f);
+            dragDefense(app, game, "reentry", reentry, 60);
+            assertTrue(app.touchUp(logoCenter[0], logoCenter[1], 0, 0));
+            assertEquals("Release over the logo keeps the last motion value",
+                    60, game.getProductionPercent("defense"));
+            assertEquals(GameState.Action.PRODUCTION, game.getSelectedAction());
+            assertEquals(0, game.getQueuedActionCount());
+
+            // Reopen to clear the row's authored track latch before grabbing its handle.
+            tapProductionStage(app, modal, 255.7f, 394.5f);
+            assertNull(game.getSelectedAction());
+            navigation(app, GameState.Action.PRODUCTION);
+            tapProductionStage(app, modal, 291.5f, 271f);
+            assertEquals(80, game.getProductionPercent("soldier"));
+            assertEquals(0, game.getProductionPercent("defense"));
+
+            // The source defense handle spans X 214.85–226.35 and Y 361.35–371.8.
+            int[] handle = productionStagePoint(app, modal, 225f, 367f);
+            assertTrue(app.touchDown(handle[0], handle[1], 0, 0));
+            assertEquals("Virgin handle press leaves the allocation unchanged",
+                    0, game.getProductionPercent("defense"));
+            dragDefense(app, game, "handle on left margin with only 20% unallocated",
+                    leftMargin, 20);
+            dragDefense(app, game, "handle over logo", logoCenter, 0);
+            dragDefense(app, game, "handle keeps its grab offset over first face", firstFace, 10);
+            dragDefense(app, game, "handle over first regard meter", firstRegard, 20);
+            int[] leftTrackMargin = productionStagePoint(app, modal, 206f, 357f);
+            assertTrue(app.touchUp(leftTrackMargin[0], leftTrackMargin[1], 0, 0));
+            assertEquals("Release inside the panel does not sample its X",
+                    20, game.getProductionPercent("defense"));
+            assertEquals(80, game.getProductionPercent("soldier"));
+            assertEquals(game.getTurnMoneyMillions(), game.getSelectedProductionTotalBudgetMillions());
+            assertEquals(0, game.getQueuedActionCount());
+            evidence(app, game, "pointer-routing", "settled");
+        });
+    }
+
+    @Test public void sourceProductionSliderBoundsIncludeTheAuthoredEdges() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = openProductionFixture(app);
+            Rectangle modal = (Rectangle) field(WorldDominationGame.class, "modal").get(app);
+
+            // Production's stage crop starts at (205, 135). These track samples
+            // come from the live Flash sliderBG clips, above or beyond the old bands.
+            tapProductionStage(app, modal, 248f, 174f);
+            assertEquals("Above the left track", 0, game.getProductionPercent("rockets"));
+            tapProductionStage(app, modal, 248f, 182f);
+            assertEquals("Inside the left track's upper edge", 30, game.getProductionPercent("rockets"));
+            tapProductionStage(app, modal, 481f, 182f);
+            assertEquals("Inside the right track's upper edge", 30, game.getProductionPercent("warhead"));
+
+            tapProductionStage(app, modal, 331f, 357f);
+            assertEquals("Beyond the defense track's right edge", 0, game.getProductionPercent("defense"));
+            tapProductionStage(app, modal, 260f, 375f);
+            assertEquals("Below the defense track", 0, game.getProductionPercent("defense"));
+            tapProductionStage(app, modal, 325f, 357f);
+            assertEquals("Inside the defense track's right edge", 40, game.getProductionPercent("defense"));
+            evidence(app, game, "pointer-bounds", "selection");
+
+            tapProductionStage(app, modal, 365f, 182f);
+            SourceActionMenuState menu = (SourceActionMenuState)
+                    field(WorldDominationGame.class, "sourceActionMenu").get(app);
+            assertTrue("The middle track reaches its locked-technology warning", menu.isEconomyWarning(game));
+            assertEquals(EconomyWarningText.PRODUCTION_LOCKED, menu.getError());
+            assertEquals(0, game.getProductionPercent("special"));
+            assertEquals(30, game.getProductionPercent("rockets"));
+            assertEquals(30, game.getProductionPercent("warhead"));
+            assertEquals(40, game.getProductionPercent("defense"));
+        });
+    }
+
+    private static GameState openProductionFixture(WorldDominationGame app) throws Exception {
+        GameSetup setup = new GameSetup(0L);
+        for (int leader = 0; leader < 4; leader++) {
+            assertTrue(setup.toggleOpponent(leader));
+        }
+        GameState game = new GameState(setup);
+        SettingsSaveLoadInstrumentedTest.installMatch(app, game);
+        navigation(app, GameState.Action.PRODUCTION);
+        assertEquals(GameState.Action.PRODUCTION, game.getSelectedAction());
+        return game;
+    }
+
+    private static void dragDefense(WorldDominationGame app, GameState game, String landmark,
+                                    int[] point, int expected) {
+        assertTrue(landmark, app.touchDragged(point[0], point[1], 0));
+        assertEquals(landmark, expected, game.getProductionPercent("defense"));
+        assertEquals(landmark, GameState.Action.PRODUCTION, game.getSelectedAction());
+    }
+
+    private static void tapProductionStage(WorldDominationGame app, Rectangle modal,
+                                           float stageX, float stageY) throws Exception {
+        int[] point = productionStagePoint(app, modal, stageX, stageY);
+        assertTrue(app.touchDown(point[0], point[1], 0, 0));
+        assertTrue(app.touchUp(point[0], point[1], 0, 0));
+    }
+
+    private static int[] productionStagePoint(WorldDominationGame app, Rectangle modal,
+                                              float stageX, float stageY) throws Exception {
+        return screen(app, modal.x + (stageX - 205f) * modal.width / 365f,
+                modal.y + (410f - stageY) * modal.height / 275f);
+    }
+
+    private static int[] centerPoint(WorldDominationGame app, Rectangle bounds) throws Exception {
+        return screen(app, bounds.x + bounds.width / 2f, bounds.y + bounds.height / 2f);
     }
 
     private static void assertSlider(GameState game, String category, int value,
