@@ -9,7 +9,10 @@ from check_android_contract import MODEL_PACK, verify_modules
 
 class AndroidModuleContractTests(unittest.TestCase):
     settings = ('include(":app")\n'
-                'if (providers.gradleProperty("wd2QwenPlayModel").isPresent) {\n'
+                'val explicitPlayModel = providers.gradleProperty("wd2QwenPlayModel").isPresent\n'
+                'val useLocalPlayModel = providers.gradleProperty("wd2UseLocalPlayModel").getOrElse("true") == "true"\n'
+                'val localPlayModel = file("local-models/opponent.gguf")\n'
+                'if (explicitPlayModel || (useLocalPlayModel && localPlayModel.isFile)) {\n'
                 '    include(":qwen_model_pack")\n'
                 '}\n')
 
@@ -27,7 +30,7 @@ class AndroidModuleContractTests(unittest.TestCase):
                               f'assetPack {{ dynamicDelivery {{ deliveryType.set("{delivery}") }} }}\n',
                               encoding="utf-8")
 
-    def test_android_app_and_explicitly_selected_asset_pack_are_allowed(self):
+    def test_android_app_and_conditionally_selected_asset_pack_are_allowed(self):
         verify_modules('include(":app")', self.root)
         assets = self.pack / "src/main/assets"
         assets.mkdir(parents=True)
@@ -44,6 +47,13 @@ class AndroidModuleContractTests(unittest.TestCase):
         self.write_pack("com.android.application", "install-time")
         with self.assertRaisesRegex(ValueError, "asset pack plugin"):
             verify_modules(self.settings, self.root)
+
+    def test_local_pack_requires_existing_model_and_enabled_fallback(self):
+        for condition in ("true", "localPlayModel.isFile", "useLocalPlayModel"):
+            with self.subTest(condition=condition):
+                settings = self.settings.replace("useLocalPlayModel && localPlayModel.isFile", condition)
+                with self.assertRaisesRegex(ValueError, "optional local file"):
+                    verify_modules(settings, self.root)
 
     def test_rejects_source_code_or_network_dependent_delivery(self):
         self.write_pack("com.android.asset-pack", "on-demand")
