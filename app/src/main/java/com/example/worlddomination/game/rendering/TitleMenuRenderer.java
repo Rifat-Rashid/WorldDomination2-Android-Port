@@ -32,8 +32,7 @@ public final class TitleMenuRenderer implements Disposable {
     private final Texture continuePlate = texture("orange-plate.png");
     private final Texture newGamePlate = texture("new-game-plate.png");
     private final Texture slotPlate = texture("steel-plate.png");
-    private final BitmapFont titleLettering = loadButtonFont("wd2-title-button-glyphs.fnt");
-    private final BitmapFont buttonFont = loadButtonFont("button-caps.fnt");
+    private final BitmapFont buttonFont = loadButtonFont();
     private final float buttonCapHeight = buttonFont.getCapHeight();
     private final GlyphLayout glyphs = new GlyphLayout();
     private final GlyphLayout shadow = new GlyphLayout();
@@ -90,27 +89,21 @@ public final class TitleMenuRenderer implements Disposable {
     private void drawMainActions(SpriteBatch batch, TitleMenuLayout layout,
                                  TitleMenuLayout.Action pressed) {
         float scale = layout.scale;
-        drawMainButton(batch, "CONTINUE", continuePlate, 325f, layout.continueGame,
+        drawMainButton(batch, "CONTINUE", continuePlate, layout.continueGame,
                 pressed == TitleMenuLayout.Action.CONTINUE, scale);
-        drawMainButton(batch, "NEW GAME", newGamePlate, 305f, layout.newGame,
+        drawMainButton(batch, "NEW GAME", newGamePlate, layout.newGame,
                 pressed == TitleMenuLayout.Action.NEW_GAME, scale);
     }
 
-    private void drawMainButton(SpriteBatch batch, String label, Texture plate, float letteringLeft, Rectangle bounds,
+    private void drawMainButton(SpriteBatch batch, String label, Texture plate, Rectangle bounds,
                                 boolean pressed, float scale) {
         float offset = pressed ? -1.5f * scale : 0f;
-        Color tint = pressed ? PRESSED_PLATE : Color.WHITE;
-        batch.setColor(tint);
+        batch.setColor(pressed ? PRESSED_PLATE : Color.WHITE);
         drawContained(batch, plate, bounds, BUTTON_ART_SCALE, offset);
         batch.setColor(Color.WHITE);
-        // The glyphs and the clean plates were rendered at the same Blender camera scale.
-        float fontScale = containedScale(plate, bounds, BUTTON_ART_SCALE);
-        float left = bounds.x + (bounds.width - plate.getWidth() * fontScale) * .5f;
-        float bottom = bounds.y + (bounds.height - plate.getHeight() * fontScale) * .5f + offset;
-        titleLettering.getData().setScale(fontScale);
-        glyphs.setText(titleLettering, label, tint, 0f, Align.left, false);
-        // Both labels share the cap line at 226 px from the bottom of the 1498 x 302 plate.
-        titleLettering.draw(batch, glyphs, left + letteringLeft * fontScale, bottom + 226f * fontScale);
+        float fontScale = 35f * BUTTON_ART_SCALE * scale / buttonCapHeight;
+        drawCaption(batch, buttonFont, label, bounds, bounds.y + bounds.height * .5f + offset,
+                fontScale, BUTTON_INK, scale);
     }
 
     private void drawSlots(SpriteBatch batch, BitmapFont font, TitleMenuLayout layout,
@@ -189,15 +182,11 @@ public final class TitleMenuRenderer implements Disposable {
 
     private static void drawContained(SpriteBatch batch, Texture texture, Rectangle bounds,
                                       float artScale, float offsetY) {
-        float scale = containedScale(texture, bounds, artScale);
+        float scale = artScale * Math.min(bounds.width / texture.getWidth(), bounds.height / texture.getHeight());
         float width = texture.getWidth() * scale;
         float height = texture.getHeight() * scale;
         batch.draw(texture, bounds.x + (bounds.width - width) * .5f,
                 bounds.y + (bounds.height - height) * .5f + offsetY, width, height);
-    }
-
-    private static float containedScale(Texture texture, Rectangle bounds, float artScale) {
-        return artScale * Math.min(bounds.width / texture.getWidth(), bounds.height / texture.getHeight());
     }
 
     private static Texture texture(String fileName) {
@@ -206,8 +195,8 @@ public final class TitleMenuRenderer implements Disposable {
         return texture;
     }
 
-    private static BitmapFont loadButtonFont(String fileName) {
-        BitmapFont font = new BitmapFont(Gdx.files.internal("title-menu/" + fileName));
+    private static BitmapFont loadButtonFont() {
+        BitmapFont font = new BitmapFont(Gdx.files.internal("title-menu/button-caps.fnt"));
         font.setUseIntegerPositions(false);
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         return font;
@@ -221,7 +210,6 @@ public final class TitleMenuRenderer implements Disposable {
         continuePlate.dispose();
         newGamePlate.dispose();
         slotPlate.dispose();
-        titleLettering.dispose();
         buttonFont.dispose();
     }
 }

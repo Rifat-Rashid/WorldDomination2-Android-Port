@@ -15,7 +15,7 @@ public final class TitleMenuLayoutTest {
         assertEquals(512f, layout.logo.width, 0.01f);
         assertEquals(268f, layout.logo.height, 0.01f);
         assertEquals(new Rectangle(694, 184, 428, 89), layout.continueGame);
-        assertEquals(new Rectangle(694, 56, 428, 89), layout.newGame);
+        assertEquals(new Rectangle(694, 79.875f, 428, 89), layout.newGame);
         boolean[] empty = {false, false, false};
         assertEquals(TitleMenuLayout.Action.CONTINUE, layout.hit(695, 185, false, empty));
         assertEquals(TitleMenuLayout.Action.NEW_GAME, layout.hit(1121, 140, false, empty));
@@ -48,6 +48,11 @@ public final class TitleMenuLayoutTest {
             assertTrue(area.contains(layout.newGame));
             assertEquals(512f / 268f, layout.logo.width / layout.logo.height, 0.001f);
             assertTrue(layout.newGame.y + layout.newGame.height < layout.continueGame.y);
+            // The outer silver rims run from row 8 through 291 in the Blender plate.
+            float bevelHeight = layout.newGame.width * .99f * 284f / 1498f;
+            float visibleGap = layout.continueGame.y - layout.newGame.y - bevelHeight;
+            float formerGap = 128f * layout.scale - bevelHeight;
+            assertEquals(formerGap * .5f, visibleGap, .1f * layout.scale);
             assertTrue(layout.continueGame.y + layout.continueGame.height < layout.logo.y);
             assertTrue(layout.globeX + layout.globeRadius < layout.logo.x);
         }

@@ -214,7 +214,7 @@ public final class TitleMenuInstrumentedTest {
                 ScreenUtils.getFrameBufferPixels(gx - 18, gy - 18, 36, 36, false)));
     }
 
-    /** Compare the live letters and their backing with a separate, single-pass Blender render. */
+    /** Compare the Blender plate and the previous menu's live white type with an offline composite. */
     private static void assertBlenderButton(WorldDominationGame app, Rectangle button, String name) throws Exception {
         Viewport viewport = (Viewport) field("viewport").get(app);
         float width = .99f * Math.min(button.width, button.height * 1498f / 302f);
@@ -232,7 +232,7 @@ public final class TitleMenuInstrumentedTest {
             assertNotNull(expected);
             try {
                 double difference = meanChannelError(actual, w, h, expected);
-                assertTrue(name + " should match the rendered Blender lettering, mean RGB error " + difference,
+                assertTrue(name + " should match the rendered plate and white lettering, mean RGB error " + difference,
                         difference < 14.0);
             } finally {
                 expected.recycle();

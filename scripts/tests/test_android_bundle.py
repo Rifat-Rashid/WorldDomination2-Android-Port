@@ -186,7 +186,7 @@ class GeneratedAudioBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             audio = self.source_directory(temporary)
             for asset in ("orange-plate.png", "new-game-plate.png",
-                          "wd2-title-button-glyphs.fnt", "wd2-title-button-glyphs.png"):
+                          "button-caps.fnt", "button-caps.png"):
                 with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "Title menu asset missing"):
                     check.verify_bundle(self.make_bundle(audio, missing_title=asset), audio)
 

@@ -32,7 +32,8 @@ public final class TitleMenuLayout {
         // The supplied render places the title and both bevels on one centerline.
         place(logo, controlsX, centerY, 58, 512, 268);
         place(continueGame, controlsX, centerY, 335, 428, 89);
-        place(newGame, controlsX, centerY, 463, 428, 89);
+        // The silver rims occupy about 80 points of the touch target; leave 24 points between them.
+        place(newGame, controlsX, centerY, 439.125f, 428, 89);
         for (int i = 0; i < slots.length; i++) {
             place(slots[i], controlsX, centerY, 325 + 60 * i, 400, 54);
         }

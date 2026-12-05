@@ -18,7 +18,6 @@ ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 QWEN_ABIS = ("arm64-v8a", "x86_64")
 TITLE_MENU_ASSETS = ("logo.png", "steel-backlight.png", "continue-halo.png",
                      "orange-plate.png", "new-game-plate.png", "steel-plate.png",
-                     "wd2-title-button-glyphs.fnt", "wd2-title-button-glyphs.png",
                      "button-caps.fnt", "button-caps.png")
 GENERATED_AUDIO_FILES = (
     "anti-air-gun-eight.wav", "anti-air-rotate.wav",
