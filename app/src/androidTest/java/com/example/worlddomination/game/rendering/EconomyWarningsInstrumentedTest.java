@@ -14,6 +14,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.ui.EconomyWarningText;
@@ -47,6 +48,7 @@ public final class EconomyWarningsInstrumentedTest {
                     GameState game = fresh(app);
                     List<String> messages = new ArrayList<>(game.getMessages());
                     navigation(app, GameState.Action.RESEARCH);
+                    awaitResearchArtwork(app);
                     tap(app, ((Rectangle[]) field("technologyCards").get(app))[4]);
                     assertTrue(menu(app).isEconomyWarning(game));
                     assertEquals("research_error-" + game.getHuman().getReligionCode(), menu(app).getKey());
@@ -98,6 +100,17 @@ public final class EconomyWarningsInstrumentedTest {
             assertTrue("Economy warning Android test timed out", done.await(60, TimeUnit.SECONDS));
             if (failure.get() != null) throw new AssertionError("Original economy warnings", failure.get());
         }
+    }
+    private static void awaitResearchArtwork(WorldDominationGame app) throws Exception {
+        OriginalFlashAnimationAssets artwork = (OriginalFlashAnimationAssets)
+                field("flashAnimationAssets").get(app);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(25);
+        while (!artwork.areResearchAssetsLoaded() && System.nanoTime() < deadline) {
+            artwork.update();
+            Thread.sleep(5);
+        }
+        assertTrue("The original Research cards are ready to tap", artwork.areResearchAssetsLoaded());
+        render(app);
     }
     private static GameState fresh(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup(0L); setup.toggleOpponent(0);
