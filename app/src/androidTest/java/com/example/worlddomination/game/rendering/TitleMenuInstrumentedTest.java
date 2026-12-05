@@ -6,6 +6,9 @@ import androidx.lifecycle.Lifecycle;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
@@ -24,6 +27,7 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -55,6 +59,7 @@ public final class TitleMenuInstrumentedTest {
             onGl(scenario, app -> {
                 app.setGameSaveStore(store);
                 capture(app, "title-menu-empty.png");
+                assertReferenceLightingAndRotation(app);
                 TitleMenuLayout title = title(app);
                 tap(app, title.logo);
                 assertOnTitle(app, false);
@@ -116,6 +121,7 @@ public final class TitleMenuInstrumentedTest {
 
             app.setGameSaveStore(store);
             capture(app, "title-menu-continue.png");
+            assertEquals("Slot 2 \u00b7 Turn " + store.latestCompatible().turn, field("titleMetadata").get(app));
             TitleMenuLayout title = title(app);
             tap(app, title.continueGame);
             assertOnTitle(app, true);
@@ -152,6 +158,41 @@ public final class TitleMenuInstrumentedTest {
             tap(app, title.continueGame);
             assertSame("A second touch cannot reload the title checkpoint", loaded, game(app));
         }));
+    }
+
+    private static void assertReferenceLightingAndRotation(WorldDominationGame app) throws Exception {
+        TitleMenuLayout t = title(app);
+        Viewport view = (Viewport) field("viewport").get(app);
+        float s = t.scale;
+        int[] light = colorAt(view, t.logo.x + t.logo.width * .82f, t.logo.y + t.logo.height + 8 * s);
+        int[] gap = colorAt(view, (t.globeX + t.globeRadius + t.logo.x) * .5f, t.globeY);
+        int[] amber = colorAt(view, t.continueGame.x + t.continueGame.width * .5f, t.continueGame.y - s);
+        int[] steel = colorAt(view, t.newGame.x + t.newGame.width * .13f, t.newGame.y + t.newGame.height * .6f);
+        assertTrue("Steel-blue light behind the title", light[2] > 70 && light[2] - light[0] > 35);
+        assertTrue("Blue atmosphere crosses the gap", gap[2] > 30 && light[2] > gap[2] + 12);
+        assertTrue("Amber extends below the Continue bevel", amber[0] > amber[2] + 8);
+        assertTrue("New Game retains its steel finish", steel[2] > steel[0] + 12);
+        Vector2 corner = view.project(new Vector2(t.logo.x, t.newGame.y - 4 * s));
+        Vector2 top = view.project(new Vector2(t.logo.x + t.logo.width, t.logo.y + t.logo.height));
+        int x = (int) corner.x, y = (int) corner.y;
+        int width = (int) top.x - x, height = (int) top.y - y;
+        byte[] menus = ScreenUtils.getFrameBufferPixels(x, y, width, height, false);
+        Vector2 globe = view.project(new Vector2(t.globeX, t.globeY));
+        int gx = (int) globe.x, gy = (int) globe.y;
+        byte[] before = ScreenUtils.getFrameBufferPixels(gx - 18, gy - 18, 36, 36, false);
+        Field rotation = field("titleRotationTurns");
+        rotation.setFloat(app, (rotation.getFloat(app) + .31f) % 1f);
+        render(app);
+        assertArrayEquals("Logo, both controls, and light stay stationary",
+                menus, ScreenUtils.getFrameBufferPixels(x, y, width, height, false));
+        assertFalse("The geography rotates across the disc", Arrays.equals(before,
+                ScreenUtils.getFrameBufferPixels(gx - 18, gy - 18, 36, 36, false)));
+    }
+
+    private static int[] colorAt(Viewport viewport, float x, float y) {
+        Vector2 pixel = viewport.project(new Vector2(x, y));
+        byte[] rgba = ScreenUtils.getFrameBufferPixels(Math.round(pixel.x), Math.round(pixel.y), 1, 1, false);
+        return new int[]{rgba[0] & 255, rgba[1] & 255, rgba[2] & 255};
     }
 
     private static byte[] read(File checkpoint) {

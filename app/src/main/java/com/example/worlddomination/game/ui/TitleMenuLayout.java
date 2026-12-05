@@ -29,10 +29,10 @@ public final class TitleMenuLayout {
         // The decorative hemisphere can extend under the left cutout. Controls stay in the safe area.
         globeX = Math.min(300f * scale, controlsX - 608f * scale);
         globeY = centerY;
-        // Keep the original logo aspect and center the smaller mark above both actions.
-        place(logo, controlsX, centerY, 78, 526f * 0.84f, 280f * 0.84f);
-        place(continueGame, controlsX, centerY, 337, 428, 89);
-        place(newGame, controlsX, centerY, 445, 428, 89);
+        // The supplied render places the title and both bevels on one centerline.
+        place(logo, controlsX, centerY, 58, 512, 268);
+        place(continueGame, controlsX, centerY, 335, 428, 89);
+        place(newGame, controlsX, centerY, 463, 428, 89);
         for (int i = 0; i < slots.length; i++) {
             place(slots[i], controlsX, centerY, 325 + 60 * i, 400, 54);
         }
