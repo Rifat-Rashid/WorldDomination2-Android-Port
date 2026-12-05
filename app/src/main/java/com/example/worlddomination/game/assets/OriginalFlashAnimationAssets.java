@@ -75,6 +75,8 @@ public final class OriginalFlashAnimationAssets implements Disposable {
     public static final int CITY_POPULATION_BACKDROP_SHAPE_ID = 1310;
     /** Original Flash center-screen dialog containing research and mass-media states. */
     public static final int CENTER_UI_SYMBOL_ID = 4444;
+    // Original Research art outside the already loaded 4x artwork atlas.
+    static final int[] RESEARCH_PRIORITY_SHAPES = {3278, 3656, 3658, 3709, 3711, 3713, 3715};
     public static final String CENTER_UI_TIMELINE = "centerScreen";
     /** Alive portrait clip used by both the source setup and gameplay leader cards. */
     public static final int LEADER_PORTRAITS_SYMBOL_ID = 3191;
@@ -326,7 +328,12 @@ public final class OriginalFlashAnimationAssets implements Disposable {
         return earlyUiLoaded;
     }
 
-    /** True once the original center-screen dialog art is available for rendering. */
+    /** Research's nested timelines and non-HD leaves are ready with the portraits. */
+    public boolean areResearchAssetsLoaded() {
+        return setupPortraitsLoaded;
+    }
+
+    /** True once all prioritized original center-screen dialog art is available. */
     public boolean areCenterUiAssetsLoaded() {
         return earlyUiLoaded;
     }
@@ -413,12 +420,19 @@ public final class OriginalFlashAnimationAssets implements Disposable {
                 if (!cachedShape.test(id)) throw new IllegalStateException("Missing diplomacy corner shape " + id);
                 loadedPortraitIds.add(id);
             }
+            FlashAnimationTimeline loadedCenterUi = loadTimelineBySymbolId(scene, CENTER_UI_SYMBOL_ID);
+            int researchFrame = loadedCenterUi.getFrameNumberForLabel("research") - 1;
+            Map<Integer, FlashAnimationTimeline> researchChildren =
+                    loadNestedTimelines(scene, loadedCenterUi, new int[]{researchFrame});
+            for (int id : RESEARCH_PRIORITY_SHAPES) loadedPortraitIds.add(id);
             Map<Integer, ShapeOrigin> loadedShapeOrigins = new LinkedHashMap<>();
             packShapes(portraitPacker, loadedPortraitIds, loadedShapeOrigins);
             beforePortraitPublication.run();
             synchronized (loadLock) {
                 if (disposed) return;
                 timelines = Collections.singletonMap(LEADER_PORTRAITS_TIMELINE, portraits);
+                centerUiTimeline = loadedCenterUi;
+                nestedTimelines = Collections.unmodifiableMap(researchChildren);
                 shapeOrigins = Collections.unmodifiableMap(
                         new LinkedHashMap<>(loadedShapeOrigins));
                 portraitShapeIds = Collections.unmodifiableSet(
@@ -429,21 +443,16 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             }
             Gdx.graphics.requestRendering();
             afterPortraitPublication.run();
+            if (disposed) return;
 
             Map<String, FlashAnimationTimeline> loadedTimelines = loadTimelines(scene);
-            Map<Integer, FlashAnimationTimeline> loadedNestedTimelines = new LinkedHashMap<>();
-            Map<Integer, FlashAnimationTimeline> loadedCityTimelines =
-                    loadCityTimelines(scene);
-            Map<Integer, FlashAnimationTimeline> cityOverlays =
-                    loadCityOverlayTimelines(scene, loadedCityTimelines);
-            FlashAnimationTimeline loadedCenterUi = loadTimelineBySymbolId(
-                    scene, CENTER_UI_SYMBOL_ID);
-            int researchFrame = loadedCenterUi.getFrameNumberForLabel("research") - 1;
             int massMediaFrame = loadedCenterUi.getFrameNumberForLabel("religion") - 1;
             int propagandaFrame = loadedCenterUi.getFrameNumberForLabel("propaganda2") - 1;
             int[] centerUiFrames = {researchFrame, massMediaFrame, propagandaFrame};
-            Map<Integer, FlashAnimationTimeline> centerUiChildren = loadNestedTimelines(
-                    scene, loadedCenterUi, centerUiFrames);
+            Map<Integer, FlashAnimationTimeline> centerUiChildren =
+                    new LinkedHashMap<>(researchChildren);
+            centerUiChildren.putAll(loadNestedTimelines(scene, loadedCenterUi,
+                    new int[]{massMediaFrame, propagandaFrame}));
             Map<Integer, FlashAnimationTimeline> flagChildren = loadNestedTimelines(scene,
                     loadedTimelines.get("flag_pole"));
             Map<Integer, FlashAnimationTimeline> earlyChildren =
@@ -500,7 +509,11 @@ public final class OriginalFlashAnimationAssets implements Disposable {
             }
             Gdx.graphics.requestRendering();
 
-            loadedNestedTimelines.putAll(earlyChildren);
+            Map<Integer, FlashAnimationTimeline> loadedCityTimelines = loadCityTimelines(scene);
+            Map<Integer, FlashAnimationTimeline> cityOverlays =
+                    loadCityOverlayTimelines(scene, loadedCityTimelines);
+            Map<Integer, FlashAnimationTimeline> loadedNestedTimelines =
+                    new LinkedHashMap<>(earlyChildren);
             loadedNestedTimelines.putAll(loadNestedTimelines(scene,
                     loadedTimelines.get("buildings_antiAir")));
             loadedNestedTimelines.putAll(loadNestedTimelines(scene,

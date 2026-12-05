@@ -621,7 +621,19 @@ public final class ActionSlotsInstrumentedTest {
             throws Exception {
         OriginalFlashAnimationAssets assets = (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
         TextureRegion backing = assets.getShape(OriginalFlashAnimationAssets.PORTRAIT_INSTRUCTION_PANEL_SHAPE_ID);
+        GameState.PlayerState opponent = game.getPlayerState(1);
+        TextureRegion strip = assets.getRivalCountryStrip(opponent.getPlayerColor());
+        TextureRegion mask = assets.getRivalRegardMask();
         assertNotNull(backing);
+        assertNotNull(strip);
+        assertNotNull(mask);
+        assertNull(assets.getRivalCountryStrip(0));
+        assertTrue(opponent.getRegardTowardExact(0) > 0d);
+        // Packing may put all three regions on one page. Count the actual texture
+        // transitions for a single occupied well and the remaining empty wells.
+        int groupedCalls = 1 + textureSwitch(backing, strip) + textureSwitch(strip, mask);
+        int alternatingCalls = groupedCalls
+                + (cards.length - 1) * (textureSwitch(mask, backing) + textureSwitch(backing, mask));
         SpriteBatch batch = (SpriteBatch) field("batch").get(app);
         Matrix4 projection = new Matrix4(batch.getProjectionMatrix());
         Matrix4 transform = new Matrix4(batch.getTransformMatrix());
@@ -633,11 +645,11 @@ public final class ActionSlotsInstrumentedTest {
             batch.setTransformMatrix(new Matrix4());
             batch.setColor(.6f, .7f, .8f, .9f);
             byte[] grouped = rasterizeRivalMeters(app, buffer, batch, gameApp -> invoke(gameApp, "drawPortraitMeters"));
-            assertEquals("Grouped draw submits the backing page and the fill page once each", 2, batch.renderCalls);
+            assertEquals("Grouped draw submits the backings before the strips and masks",
+                    groupedCalls, batch.renderCalls);
 
             SourceRivalStatusRenderer interleaved = new SourceRivalStatusRenderer();
             TextureRegion crop = new TextureRegion();
-            GameState.PlayerState opponent = game.getPlayerState(1);
             byte[] alternating = rasterizeRivalMeters(app, buffer, batch, gameApp -> {
                 for (int slot = 0; slot < cards.length; slot++) {
                     Rectangle meter = sourceMeterBounds(cards[slot]);
@@ -651,7 +663,8 @@ public final class ActionSlotsInstrumentedTest {
                             slot == 0 ? opponent.getRegardTowardExact(0) : 100d, 0f);
                 }
             });
-            assertEquals("Alternating backings and fills submits both pages per well", 8, batch.renderCalls);
+            assertEquals("Alternating backings and fills switches pages for each empty well",
+                    alternatingCalls, batch.renderCalls);
             assertArrayEquals("Grouping disjoint wells preserves their rendered pixels", alternating, grouped);
         } finally {
             batch.setProjectionMatrix(projection);
@@ -660,6 +673,10 @@ public final class ActionSlotsInstrumentedTest {
             buffer.dispose();
             ((Viewport) field("viewport").get(app)).apply();
         }
+    }
+
+    private static int textureSwitch(TextureRegion current, TextureRegion next) {
+        return current.getTexture() == next.getTexture() ? 0 : 1;
     }
 
     private static byte[] rasterizeRivalMeters(WorldDominationGame app, FrameBuffer buffer, SpriteBatch batch,
