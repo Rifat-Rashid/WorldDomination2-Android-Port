@@ -270,7 +270,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private int pendingSubmarinePreparations;
     private final SourceBattleRecordClock battleRecordClock = new SourceBattleRecordClock();
     private final SourceBattleInterfaceFrames battleInterfaceFrames = new SourceBattleInterfaceFrames();
-    private final SourceBattleActionFrames battleActionFrames = new SourceBattleActionFrames();
+    private final SourceBattleActionFrames battleActionFrames = new SourceBattleActionFrames(
+            () -> audio.playBattleEffect(OriginalAudio.Cue.SPACE_ROCKET_LAUNCH, 0f),
+            symbolId -> this.flashAnimationAssets.getTimelineBySymbolId(symbolId));
     private final SourceStoppedClipQueue sourceStoppedClips = new SourceStoppedClipQueue();
     private final SourceBattleUnitPlayback sourceUnitPlayback = new SourceBattleUnitPlayback();
     private ReferenceRandom battlePresentationRandom;
@@ -1202,9 +1204,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             synchronizeTurnControls();
             actionSlotAnimation.tick();
         }
+        // BattleMC's parent Unit ticker visits before the retained city and building children.
         if (cityRenderer != null && sourceFrameReady && frameRandom == battlePresentationRandom)
-            cityRenderer.tickSourceCities(game);
+            cityRenderer.tickSourceCities(game, frameRandom == null ? null : battleActionFrames);
         if (frameRandom != null && sourceFrameReady && frameRandom == battlePresentationRandom) {
+            battleActionFrames.visitCapturedSpaceRocketTrails();
             battleActionFrames.tickCapturedFrame();
             if (battleInterfaceFrames.isRunning()) battleInterfaceFrames.tick(frameRandom);
             // MovieClipHost advances this shared child only after every Unit,
@@ -1218,6 +1222,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 cityRenderer.playPropagandaEvents(game, frameRandom);
             // Source interval callbacks dispatch after every retained clip's frame.
             if (hiddenBattleEffects.isActive()) hiddenBattleEffects.dispatchIntervals(hiddenBattleListener);
+            battleActionFrames.advanceWorldTick();
         }
         advanceOutcomeSequence();
     }
@@ -1947,6 +1952,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         for (GameState.ActionBuildingEvent event : game.getLastTurnActionBuildings()) {
             GameState.Action label = SourceActionLabelMapping.actionForFrame(event.frameName);
             if (label != null) resolvedActions.add(label);
+            if (!event.hasPhysicalSlot()) continue;
             FlashActionBuildingAnimation reused = null;
             for (int index = actionBuildingAnimations.size() - 1; index >= 0; index--) {
                 FlashActionBuildingAnimation previous = actionBuildingAnimations.get(index);

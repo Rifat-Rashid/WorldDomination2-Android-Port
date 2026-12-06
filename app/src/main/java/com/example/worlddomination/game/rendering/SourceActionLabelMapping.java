@@ -51,7 +51,8 @@ public final class SourceActionLabelMapping {
         // model's descending key scan therefore visits registrations in order.
         for (int index = 0; index < buildings.size(); index++) {
             GameState.ActionBuildingEvent building = buildings.get(index);
-            if (building.playerId != playerId || actionForFrame(building.frameName) != label) {
+            if (!building.hasPhysicalSlot() || building.playerId != playerId
+                    || actionForFrame(building.frameName) != label) {
                 continue;
             }
             if (label != GameState.Action.PREPARED_ATTACK) return building.slot;

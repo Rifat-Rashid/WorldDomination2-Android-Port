@@ -5,8 +5,10 @@ import com.example.worlddomination.game.persistence.GameSaveCodec;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public final class PreparedCarrierLaunchSlotTest {
@@ -35,7 +37,39 @@ public final class PreparedCarrierLaunchSlotTest {
     }
 
     @Test
-    public void spaceCarrierKeepsItsPreparedSlotWithADifferentCompanionOnLaunch() {
+    public void spaceStrikeWithoutAnOriginKeepsItsLogicalLabelAfterSaveAndLoad() throws IOException {
+        GameState game = prepareSpaceInSecondSlot();
+        GameState restored = GameSaveCodec.decode(GameSaveCodec.encode(game));
+        launchSatellite(game);
+        launchSatellite(restored);
+
+        for (GameState state : new GameState[]{game, restored}) {
+            assertFalse(building(state, "space").hasPhysicalSlot());
+            assertEquals(1, slot(state, "resources"));
+            assertEquals(-1, state.getLastTurnCombatEvents().get(0).actionBuildingSlot);
+        }
+        assertEquals(game.createPresentationRandomCopy().nextDouble(),
+                restored.createPresentationRandomCopy().nextDouble(), 0d);
+    }
+
+    @Test
+    public void spaceStrikeWithAnOriginInALegacySaveKeepsItsSecondSlot() throws Exception {
+        GameState game = prepareSpaceInSecondSlot();
+        // Older Android saves carried the actual prior View location. This
+        // fixture reproduces those bytes and the archived bridged source case.
+        Field slot = GameState.PlayerState.class.getDeclaredField("preparedLaunchSlot");
+        slot.setAccessible(true);
+        slot.setInt(game.getHuman(), 2);
+        GameState restored = GameSaveCodec.decode(GameSaveCodec.encode(game));
+        launchSatellite(restored);
+
+        assertTrue(building(restored, "space").hasPhysicalSlot());
+        assertEquals(2, slot(restored, "space"));
+        assertEquals(1, slot(restored, "resources"));
+        assertEquals(2, restored.getLastTurnCombatEvents().get(0).actionBuildingSlot);
+    }
+
+    private static GameState prepareSpaceInSecondSlot() {
         GameState game = new GameState(0, 0L, false);
         stock(game, WeaponId.SPACE);
         stock(game, WeaponId.SPECIAL_LOAD);
@@ -43,17 +77,15 @@ public final class PreparedCarrierLaunchSlotTest {
         prepare(game, WeaponId.SPACE);
         game.confirmTurn();
         assertEquals(2, slot(game, "space"));
+        return game;
+    }
 
+    private static void launchSatellite(GameState game) {
         game.selectAction(GameState.Action.PREPARED_ATTACK);
         assertTrue(game.configurePreparedLaunch(1, 0, WeaponId.SPECIAL_LOAD));
         assertTrue(game.acceptSelectedAction());
         resources(game);
         game.confirmTurn();
-
-        // Original Medium seed 0, turn 28 kept space on ab0_2 and Resources on ab0_1.
-        assertEquals(2, slot(game, "space"));
-        assertEquals(1, slot(game, "resources"));
-        assertEquals(2, game.getLastTurnCombatEvents().get(0).actionBuildingSlot);
     }
 
     private static void prepare(GameState game, WeaponId carrier) {
@@ -80,8 +112,12 @@ public final class PreparedCarrierLaunchSlotTest {
     }
 
     private static int slot(GameState game, String frame) {
+        return building(game, frame).slot;
+    }
+
+    private static GameState.ActionBuildingEvent building(GameState game, String frame) {
         for (GameState.ActionBuildingEvent event : game.getLastTurnActionBuildings()) {
-            if (event.playerId == 0 && frame.equals(event.frameName)) return event.slot;
+            if (event.playerId == 0 && frame.equals(event.frameName)) return event;
         }
         throw new AssertionError("Missing building " + frame);
     }

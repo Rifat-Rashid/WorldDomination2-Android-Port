@@ -663,11 +663,15 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
+      "spacePreparationPlaysLaunchOnceBeforeTheSatelliteStrike"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
       "satelliteAndConcurrentChinookKeepSourceOrderThroughCleanup"
     ],
     [
       "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",
-      "satelliteLaunchKeepsSecondSlotAndReleasesFirstForResources"
+      "legacySatelliteLaunchKeepsSecondSlotAndReplaysTheFreshClip"
     ],
     [
       "com.example.worlddomination.game.rendering.SatelliteTurnPlaybackInstrumentedTest",

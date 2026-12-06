@@ -39,6 +39,10 @@ final class SourceBattleAudioProbe implements AutoCloseable {
         instrument(cue, sourceName, false, false);
     }
 
+    void instrumentNativeOneShot(OriginalAudio.Cue cue, String sourceName) throws Exception {
+        instrument(cue, sourceName, true, false);
+    }
+
     private SourceAndroidSound instrument(OriginalAudio.Cue cue, String sourceName,
                                           boolean real, boolean finite) throws Exception {
         String asset = sourceName + ".mp3";

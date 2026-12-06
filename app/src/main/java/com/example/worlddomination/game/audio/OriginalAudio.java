@@ -31,6 +31,7 @@ public final class OriginalAudio {
         ACTION_CLOSE("63_interface_closeactiondevice.wav.mp3.gz"),
         SCORE_COUNTER("31_Score counter.Mp3.mp3.gz"),
         SATELLITE_MULTIPLIER("34_Satelite multiplier.Mp3.mp3.gz"),
+        SPACE_ROCKET_LAUNCH("30_building_space_launch.wav.mp3.gz"),
         SATELLITE_FLIGHT("33_Satelite_flight.wav.mp3.gz"),
         SATELLITE_LASER("19_unit_Sattelite Lasershot.wav.mp3.gz"),
         SATELLITE_ATTACK("32_Sattelite attack.wav.mp3.gz"),
@@ -170,6 +171,7 @@ public final class OriginalAudio {
         preload(Cue.ACTION_CLOSE);
         preload(Cue.SCORE_COUNTER);
         preload(Cue.SATELLITE_MULTIPLIER);
+        preload(Cue.SPACE_ROCKET_LAUNCH);
         preload(Cue.SATELLITE_FLIGHT);
         preload(Cue.FLAG_BONUS);
         preload(Cue.SOLDIER_RUNNING);
