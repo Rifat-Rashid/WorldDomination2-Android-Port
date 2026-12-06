@@ -11,18 +11,20 @@ import static org.junit.Assert.assertTrue;
 
 public final class ActionScreenLayoutTest {
     @Test
-    public void researchClipsUseTheirAuthoredGroupsAndStagePositions() {
+    public void researchClipsUseTheirAuthoredGroupsAndCostFieldRegistrations() {
         // Stage origins and desireGroup read from the original running tech1..tech7.
         int[] groups = {1, 6, 7, 2, 3, 4, 5};
         float[] stageX = {214.05f, 215.05f, 345.05f, 445.05f, 445.05f, 214.05f, 214.05f};
         float[] stageY = {175.05f, 228.05f, 174.05f, 172.05f, 216.05f, 277.05f, 330.05f};
-        Rectangle modal = new Rectangle(0, 0, 365, 275);
+        float[] costFieldX = {43.2f, 43.2f, 6.6f, 43.2f, 43.2f, 43.2f, 43.2f};
+        float[] costBaselineY = {7.2f, 7.2f, 76.7f, 7.2f, 7.2f, 6.7f, 7.2f};
         for (int clip = 0; clip < groups.length; clip++) {
             int card = TechnologyScreenLayout.cardForFlashClip(clip);
             assertEquals(groups[clip], TechnologyScreenLayout.sourceGroupAtCard(card));
-            Rectangle box = TechnologyScreenLayout.setCardBounds(card, modal, new Rectangle());
-            assertEquals(stageX[clip], 205 + box.x, 0.001f);
-            assertEquals(stageY[clip], 135 + modal.height - box.y - box.height, 0.001f);
+            assertEquals(stageX[clip] + costFieldX[clip],
+                    205 + TechnologyScreenLayout.cardCostX(card), 0.001f);
+            assertEquals(stageY[clip] + costBaselineY[clip],
+                    135 + TechnologyScreenLayout.cardCostBaselineTop(card), 0.001f);
         }
     }
 
@@ -54,31 +56,6 @@ public final class ActionScreenLayoutTest {
                 assertFalse(cards[i].overlaps(cards[previous]));
             }
         }
-
-        Rectangle selected = TechnologyScreenLayout.setSelectedBounds(modal, new Rectangle());
-        assertTrue(modal.contains(selected));
-        for (Rectangle card : cards) {
-            assertFalse("Selected technology summary stays below the category grid",
-                    selected.overlaps(card));
-        }
-    }
-
-    @Test
-    public void technologyTouchTargetsMatchTheOriginalFlashPanelPositions() {
-        Rectangle modal = new Rectangle(50f, 30f, 365f, 275f);
-        Rectangle first = TechnologyScreenLayout.setCardBounds(0, modal, new Rectangle());
-        Rectangle specialCarrier = TechnologyScreenLayout.setCardBounds(4, modal,
-                new Rectangle());
-        Rectangle warheads = TechnologyScreenLayout.setCardBounds(5, modal, new Rectangle());
-        Rectangle bioloads = TechnologyScreenLayout.setCardBounds(6, modal, new Rectangle());
-
-        assertEquals(modal.x + 9.05f, first.x, 0.001f);
-        assertEquals(modal.y + 275f - 39f - 50f - 1.05f, first.y, 0.001f);
-        assertEquals(modal.x + 140.05f, specialCarrier.x, 0.001f);
-        assertEquals(modal.y + 275f - 38f - 89f - 1.05f, specialCarrier.y, 0.001f);
-        assertEquals(modal.x + 240.05f, warheads.x, 0.001f);
-        assertEquals(modal.x + 240.05f, bioloads.x, 0.001f);
-        assertTrue(ActionScreenLayout.opensCenterDialog(GameState.Action.RESEARCH));
     }
 
     @Test

@@ -97,7 +97,12 @@ class ReportCheckoutTest(unittest.TestCase):
         tasks = re.findall(r'(?m)^            task: (.+)$', self.matrix)
         self.assertEqual(230, len(tasks))
         filters = [pattern for task in tasks for pattern in selectors(task.strip().strip("'"))]
-        self.assertEqual(492, len(filters))
+        self.assertEqual(493, len(filters))
+        technology = 'com.example.worlddomination.game.ui.TechnologyScreenLayoutTest'
+        self.assertEqual(1, filters.count(technology))
+        layout_task = next(task for task in tasks if technology in task)
+        self.assertEqual(['com.example.worlddomination.game.ui.ActionScreenLayoutTest', technology],
+                         selectors(layout_task.strip().strip("'")))
         production = 'com.example.worlddomination.game.ui.ProductionScreenLayoutTest'
         pointer = 'com.example.worlddomination.game.ui.ProductionPointerLayoutTest'
         self.assertEqual(1, filters.count(pointer))

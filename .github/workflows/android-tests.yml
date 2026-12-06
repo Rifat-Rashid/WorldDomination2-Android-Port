@@ -434,7 +434,7 @@ jobs:
             task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.ui.ProductionScreenLayoutTest" --tests "com.example.worlddomination.game.ui.ProductionPointerLayoutTest"'
           - id: action-screen-ui-tests
             check: Action screen mode and responsive UI layout
-            task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.ui.ActionScreenLayoutTest"'
+            task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.ui.ActionScreenLayoutTest" --tests "com.example.worlddomination.game.ui.TechnologyScreenLayoutTest"'
           - id: direct-attack-equipment-selection-tests
             check: Direct attack equipment picker selection
             task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.simulation.GameStateTest.directAttackEquipmentSelectionUpdatesTheActiveWeapon"'
