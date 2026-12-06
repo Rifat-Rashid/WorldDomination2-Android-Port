@@ -150,6 +150,7 @@ import com.example.worlddomination.game.ui.MatchOutcomeSequence;
 import com.example.worlddomination.game.ui.MessageHistoryScrollState;
 import com.example.worlddomination.game.ui.NavigationPanelLayout;
 import com.example.worlddomination.game.ui.ProductionScreenLayout;
+import com.example.worlddomination.game.ui.ProductionPointerLayout;
 import com.example.worlddomination.game.ui.RivalPortraitLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
 import com.example.worlddomination.game.ui.SafeAreaInsets;
@@ -378,6 +379,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle[] equipmentCards = new Rectangle[EquipmentCatalog.groups().size()];
     private final Rectangle productionAccept = new Rectangle();
     private final Rectangle productionCancel = new Rectangle();
+    private final ProductionPointerLayout productionPointer = new ProductionPointerLayout();
     private final Rectangle[] productionSliderHitTargets =
             new Rectangle[ProductionScreenLayout.sliderCount()];
     private final Rectangle[] productionSliderMarkers =
@@ -491,7 +493,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private float lastPointerY;
     private long lastPointerNanos;
     private float gestureVelocityY;
-    private float productionGestureHandleOffsetX;
+    private double productionGestureHandleOffsetX;
     private float messageLineHeight = 1f;
     private float messageLayoutWidth = -1f;
     private float showExitPromptSeconds;
@@ -519,8 +521,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private int researchPage;
     private final boolean[] productionTrackActivated =
             new boolean[ProductionScreenLayout.sliderCount()];
-    // Zero means the handle follows the allocation; otherwise this stores its position plus one.
-    private final int[] productionHandleOverrides = new int[ProductionScreenLayout.sliderCount()];
+    // A slider button keeps its last drawn position even when mouse-up rewrites the draft.
+    private final int[] productionHandlePositions = new int[ProductionScreenLayout.sliderCount()];
     private int productionGestureSlider = -1;
     private int productionGesturePercent;
     private int productionSummaryCount;
@@ -554,6 +556,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             productionSliderHitTargets[i] = new Rectangle();
             productionSliderMarkers[i] = new Rectangle();
         }
+        Arrays.fill(productionHandlePositions, ProductionScreenLayout.INITIAL_HANDLE);
         for (int i = 0; i < technologyCards.length; i++) {
             technologyCards[i] = new Rectangle();
         }
@@ -725,6 +728,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         confirmButton.set(actionPanel.x + actionPanel.width - 35f, tubeY, 27f, 33f);
         SourcePortraitInstructionStrip.layout(centerHeader, portraitStrip);
         ProductionScreenLayout.setModalBounds(mapFrame, modal);
+        productionPointer.update(modal, logoPanel, portraitCards, portraitStrip);
         ActionScreenLayout.setCenterViewButtonBounds(mapBounds, mapFrame, modal, actionMapButton);
         float modalScaleX = modal.width / ProductionScreenLayout.ART_WIDTH;
         float modalScaleY = modal.height / ProductionScreenLayout.ART_HEIGHT;
@@ -4102,15 +4106,25 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private int productionHandlePercent(int slider) {
-        int override = productionHandleOverrides[slider];
-        return override == 0 ? game.getProductionPercent(ProductionScreenLayout.categoryKey(slider))
-                : override - 1;
+        int position = productionHandlePositions[slider];
+        if (position != ProductionScreenLayout.INITIAL_HANDLE) return position;
+        int percent = game.getProductionPercent(ProductionScreenLayout.categoryKey(slider));
+        return percent == 0 ? ProductionScreenLayout.INITIAL_HANDLE : percent;
     }
 
     private void resetProductionSliderControls() {
         Arrays.fill(productionTrackActivated, false);
-        Arrays.fill(productionHandleOverrides, 0);
+        Arrays.fill(productionHandlePositions, ProductionScreenLayout.INITIAL_HANDLE);
         productionGestureSlider = -1;
+    }
+
+    private int productionSliderAt(float x, float y) {
+        for (int i = 0; i < productionSliderHitTargets.length; i++) {
+            Rectangle handle = ProductionScreenLayout.setHandleBounds(i, productionHandlePercent(i),
+                    modal, productionSliderMarkers[i]);
+            if (handle.contains(x, y) || productionSliderHitTargets[i].contains(x, y)) return i;
+        }
+        return -1;
     }
 
     private void beginProductionSliderGesture(int slider, float x, float y) {
@@ -4121,26 +4135,28 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             Gdx.graphics.requestRendering();
             return;
         }
-        Rectangle handle = ProductionScreenLayout.setHandleBounds(
-                slider, productionHandlePercent(slider), modal, productionSliderMarkers[slider]);
+        int position = productionHandlePercent(slider);
+        Rectangle handle = ProductionScreenLayout.setHandleBounds(slider, position,
+                modal, productionSliderMarkers[slider]);
         // The authored handle and background share one control object. The background
         // flag stays set until Production rebuilds that row's callbacks.
         productionTrackActivated[slider] |= !handle.contains(x, y);
         productionGestureSlider = slider;
         productionGesturePercent = 0;
-        productionGestureHandleOffsetX = productionTrackActivated[slider] ? 0f
-                : ProductionScreenLayout.handleGrabOffset(modal, handle, x);
+        double stageX = productionPointer.stageX(x, y);
+        productionGestureHandleOffsetX = productionTrackActivated[slider] ? 0d
+                : stageX - ProductionScreenLayout.handleStageX(slider, position);
         game.selectProductionCategory(category);
-        if (productionTrackActivated[slider]) sampleProductionSlider(x);
+        if (productionTrackActivated[slider]) sampleProductionSlider(stageX);
     }
 
-    private void sampleProductionSlider(float worldX) {
+    private void sampleProductionSlider(double stageX) {
         int slider = productionGestureSlider;
         if (slider < 0 || game == null || game.getSelectedAction() != GameState.Action.PRODUCTION) return;
-        int percent = ProductionScreenLayout.percentAt(slider, modal, worldX,
+        int percent = ProductionScreenLayout.percentAtStageX(slider, stageX,
                 productionGestureHandleOffsetX, game.getSelectedProductionMaximumPercent());
         if (applyProductionSliderPercent(slider, percent)) {
-            productionHandleOverrides[slider] = 0;
+            productionHandlePositions[slider] = percent;
             updateProductionFooterFromDraft();
             if (percent != productionGesturePercent) audio.play(OriginalAudio.Cue.UNIT_SELECT);
             productionGesturePercent = percent;
@@ -4153,10 +4169,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (slider < 0 || game == null || game.getSelectedAction() != GameState.Action.PRODUCTION) return;
         // Mouse-up writes the listener's last value. A handle with no motion
         // can clear an allocation without moving its authored marker.
-        int displayed = productionHandlePercent(slider);
-        if (applyProductionSliderPercent(slider, productionGesturePercent)) {
-            productionHandleOverrides[slider] = displayed == productionGesturePercent ? 0 : displayed + 1;
-        }
+        productionHandlePositions[slider] = productionHandlePercent(slider);
+        applyProductionSliderPercent(slider, productionGesturePercent);
     }
 
     private boolean applyProductionSliderPercent(int slider, int percent) {
@@ -4174,7 +4188,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
 
     private void dismissEconomyWarning() {
         sourceActionMenu.dismissError(game);
-        if (game.getSelectedAction() == GameState.Action.PRODUCTION) updateProductionFooterFromDraft();
+        if (game.getSelectedAction() == GameState.Action.PRODUCTION) {
+            resetProductionSliderControls();
+            for (int i = 0; i < productionHandlePositions.length; i++) {
+                productionHandlePositions[i] = game.getProductionPercent(ProductionScreenLayout.categoryKey(i));
+            }
+            updateProductionFooterFromDraft();
+        }
     }
 
     private void drawSettingsMenu() {
@@ -4649,13 +4669,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (game != null && portraitPlayerAt(x, y) > 0) return GESTURE_PORTRAIT;
         if (!helpState.isOpen() && modalOpen && game != null && !hasPendingHumanDiplomacy()
                 && !sourceActionMenu.isEconomyWarning(game)
-                && game.getSelectedAction() == GameState.Action.PRODUCTION) {
-            for (int i = 0; i < productionSliderHitTargets.length; i++) {
-                if (productionSliderHitTargets[i].contains(x, y)) {
-                    return GESTURE_PRODUCTION;
-                }
-            }
-        }
+                && game.getSelectedAction() == GameState.Action.PRODUCTION
+                && productionSliderAt(x, y) >= 0) return GESTURE_PRODUCTION;
         if (navViewport.contains(x, y)) {
             return GESTURE_NAV;
         }
@@ -5494,13 +5509,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                     cancelActionSelection(false);
                     return;
                 }
-                for (int i = 0; i < productionSliderHitTargets.length; i++) {
-                    if (productionSliderHitTargets[i].contains(x, y)) {
-                        beginProductionSliderGesture(i, x, y);
-                        finishProductionSliderGesture();
-                        return;
-                    }
-                }
                 return;
             }
             if (action == GameState.Action.RESEARCH) {
@@ -6120,12 +6128,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         productionGestureSlider = -1;
         if (gestureArea == GESTURE_PRODUCTION) {
-            for (int i = 0; i < productionSliderHitTargets.length; i++) {
-                if (productionSliderHitTargets[i].contains(pointer.x, pointer.y)) {
-                    beginProductionSliderGesture(i, pointer.x, pointer.y);
-                    break;
-                }
-            }
+            int slider = productionSliderAt(pointer.x, pointer.y);
+            if (slider >= 0) beginProductionSliderGesture(slider, pointer.x, pointer.y);
         }
         return true;
     }
@@ -6262,7 +6266,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return true;
         }
         if (gestureArea == GESTURE_PRODUCTION) {
-            sampleProductionSlider(pointer.x);
+            sampleProductionSlider(productionPointer.stageX(pointer.x, pointer.y));
             return true;
         }
         if (gestureArea == GESTURE_MESSAGE) {

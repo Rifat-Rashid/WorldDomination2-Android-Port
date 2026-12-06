@@ -99,17 +99,63 @@ public final class ProductionScreenLayoutTest {
                 ProductionScreenLayout.ART_WIDTH, ProductionScreenLayout.ART_HEIGHT);
         Rectangle track = ProductionScreenLayout.setSliderHitBounds(
                 2, modal, new Rectangle());
-        Rectangle zeroHandle = ProductionScreenLayout.setHandleBounds(
+        Rectangle freshHandle = ProductionScreenLayout.setHandleBounds(
+                2, ProductionScreenLayout.INITIAL_HANDLE, modal, new Rectangle());
+        Rectangle sampledZeroHandle = ProductionScreenLayout.setHandleBounds(
                 2, 0, modal, new Rectangle());
         Rectangle fullHandle = ProductionScreenLayout.setHandleBounds(
                 2, 100, modal, new Rectangle());
 
-        assertTrue(track.contains(zeroHandle.x + zeroHandle.width / 2f,
-                zeroHandle.y + zeroHandle.height / 2f));
+        // RealTest slide3 uses stage origin 330.05, a fresh _x of 2.10, and a left hit edge of 330.05.
+        assertEquals(125.05f, track.x, .001f);
+        assertEquals(114.1747004f, track.width, .001f);
+        assertEquals(127.10f, freshHandle.x, .001f);
+        assertEquals(125.00f, sampledZeroHandle.x, .001f);
+        assertTrue(track.contains(freshHandle.x + freshHandle.width / 2f,
+                freshHandle.y + freshHandle.height / 2f));
         assertTrue(track.contains(fullHandle.x + fullHandle.width / 2f,
                 fullHandle.y + fullHandle.height / 2f));
-        assertEquals(96.5f, fullHandle.x + fullHandle.width / 2f
-                - (zeroHandle.x + zeroHandle.width / 2f), 0.001f);
+        assertEquals(98.1179352f, fullHandle.x - sampledZeroHandle.x, .001f);
+    }
+
+    @Test
+    public void rocketsUsesAuthoredTrackAndButtonRatherThanThePaddedBand() {
+        Rectangle modal = new Rectangle(205f, 135f, 365f, 275f);
+        Rectangle track = ProductionScreenLayout.setSliderHitBounds(0, modal, new Rectangle());
+        Rectangle fresh = ProductionScreenLayout.setHandleBounds(
+                0, ProductionScreenLayout.INITIAL_HANDLE, modal, new Rectangle());
+        // Desktop and phone both resolve these in-panel points to the same stage controls.
+        // The stage is top-down, so in this test y=545-stageY.
+        assertTrue(track.contains(270f, 545f - 183f));
+        assertTrue(track.contains(325f, 545f - 188f));
+        assertFalse(track.contains(270f, 545f - 203f));
+        assertFalse(track.contains(211f, 545f - 196f));
+        assertTrue(track.contains(217f, 545f - 193f));
+        assertTrue("The handle takes precedence over the track in their overlap", fresh.contains(217f, 545f - 193f));
+        assertFalse("Above the button only the track is hit", fresh.contains(220f, 545f - 185f));
+        assertTrue(track.contains(220f, 545f - 185f));
+        assertTrue("The bottom quarter point belongs only to the handle", fresh.contains(220f, 545f - 198.7f));
+        assertFalse(track.contains(220f, 545f - 198.7f));
+        assertEquals(214.85f, fresh.x, .001f);
+        assertEquals(346.2f, fresh.y, .001f);
+        assertEquals(11.5f, fresh.width, .001f);
+        assertEquals(10.45f, fresh.height, .001f);
+    }
+
+    @Test
+    public void sampledRocketsPositionsUseTheStageWidthAndResetTowardTheLeftMargin() {
+        Rectangle modal = new Rectangle(205f, 135f, 365f, 275f);
+        Rectangle track = ProductionScreenLayout.setSliderHitBounds(0, modal, new Rectangle());
+        Rectangle sampledZero = ProductionScreenLayout.setHandleBounds(0, 0, modal, new Rectangle());
+        Rectangle full = ProductionScreenLayout.setHandleBounds(0, 100, modal, new Rectangle());
+
+        assertEquals(213.0f, sampledZero.x, .001f);
+        assertEquals(311.117935f, full.x, .001f);
+        assertEquals(322.617935f, full.x + full.width, .001f);
+        assertTrue(track.contains(212.7f, 545f - 187f));
+        assertFalse(full.contains(212.7f, 545f - 187f));
+        assertEquals(0, ProductionScreenLayout.percentAtStageX(0, 212.7, 0d, 100));
+        assertEquals(100, ProductionScreenLayout.percentAtStageX(0, 325d, 0d, 100));
     }
 
     @Test
@@ -173,6 +219,21 @@ public final class ProductionScreenLayoutTest {
         assertEquals("A short drag keeps the original clip registration", 30, afterDrag);
         assertEquals("Treating the drag as a track tap would incorrectly snap to 40%", 40,
                 ProductionScreenLayout.percentAt(0, modal, pointerDownX + 6f, 100));
+    }
+
+    @Test
+    public void worldAndStageSamplingKeepTheSameRegisteredGrabAndBuckets() {
+        Rectangle modal = new Rectangle(95f, 45f, 730f, 550f);
+        // RealTest's fresh slide6 handle at stage (220.6, 279.575) has regPoint 5.7.
+        double registration = ProductionScreenLayout.handleStageX(5, ProductionScreenLayout.INITIAL_HANDLE);
+        assertEquals(214.9, registration, .000001);
+        double grabOffset = 220.6 - registration;
+        double draggedStageX = 256.85562969722673;
+        float draggedWorldX = (float) (modal.x + (draggedStageX - 205d) * 2d);
+        assertEquals(30, ProductionScreenLayout.percentAtStageX(5, draggedStageX, grabOffset, 100));
+        assertEquals(40, ProductionScreenLayout.percentAtStageX(5, draggedStageX, 0d, 100));
+        assertEquals(30, ProductionScreenLayout.percentAt(5, modal, draggedWorldX, (float) (2d * grabOffset), 100));
+        assertEquals(20, ProductionScreenLayout.percentAtStageX(5, draggedStageX, grabOffset, 20));
     }
 
     @Test

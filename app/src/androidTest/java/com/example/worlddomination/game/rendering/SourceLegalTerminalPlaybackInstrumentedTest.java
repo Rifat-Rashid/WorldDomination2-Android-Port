@@ -471,9 +471,7 @@ public final class SourceLegalTerminalPlaybackInstrumentedTest {
                     if (words[1].equals(ProductionScreenLayout.categoryKey(i))) index = i;
                 assertTrue("Source production category", index >= 0);
                 int percent = Integer.parseInt(words[2]);
-                Rectangle handle = ProductionScreenLayout.setHandleBounds(index, percent,
-                        (Rectangle) value(app, "modal"), new Rectangle());
-                tap(app, handle);
+                SourceProductionTrackTouch.tap(app, (Rectangle) value(app, "modal"), index, percent);
                 assertEquals("Actual slider touch", percent, state.getProductionPercent(words[1]));
             } else if (action == GameState.Action.ATTACK) {
                 equipment(app, words[1]);

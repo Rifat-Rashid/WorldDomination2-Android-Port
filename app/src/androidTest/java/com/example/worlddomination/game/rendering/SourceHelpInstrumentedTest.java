@@ -20,7 +20,6 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.WeaponId;
-import com.example.worlddomination.game.ui.ProductionScreenLayout;
 import com.example.worlddomination.game.ui.SourceHelpState;
 import java.io.File;
 import java.lang.reflect.Field;
@@ -46,7 +45,7 @@ public final class SourceHelpInstrumentedTest {
             tap(app, ((Rectangle[]) field("navRows").get(app))[1]);
             Rectangle modal = (Rectangle) field("modal").get(app);
             Rectangle modeButton = (Rectangle) field("actionMapButton").get(app);
-            tap(app, ProductionScreenLayout.setHandleBounds(0, 51, modal, new Rectangle()));
+            SourceProductionTrackTouch.tap(app, modal, 0, 50);
             assertEquals(50, game.getProductionPercent("rockets"));
             tap(app, modeButton);
             assertFalse(field("modalOpen").getBoolean(app));
@@ -87,7 +86,7 @@ public final class SourceHelpInstrumentedTest {
             assertEquals("The Production row from Help opens a fresh draft",
                     0, game.getProductionPercent("rockets"));
             assertEquals(65, game.getTurnMoneyMillions());
-            tap(app, ProductionScreenLayout.setHandleBounds(0, 51, modal, new Rectangle()));
+            SourceProductionTrackTouch.tap(app, modal, 0, 50);
             assertEquals(50, game.getProductionPercent("rockets"));
             tap(app, (Rectangle) field("productionAccept").get(app));
             assertEquals(1, game.getQueuedActionCount()); assertEquals(32, game.getHuman().turnMoneyMillions);

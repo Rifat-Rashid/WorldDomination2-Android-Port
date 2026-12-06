@@ -55,7 +55,7 @@ public final class SourceProductionFooterInstrumentedTest {
                     Rectangle modal=(Rectangle)field("modal").get(app);
                     int[] sliders=five?new int[]{0,1,5,6,7}:new int[]{0};
                     for(int index:sliders) {
-                        tap(app,ProductionScreenLayout.setHandleBounds(index,five?11:51,modal,new Rectangle()));
+                        SourceProductionTrackTouch.tap(app, modal, index, five ? 10 : 50);
                         assertEquals(five?10:50,game.getProductionPercent(ProductionScreenLayout.categoryKey(index)));
                     }
                     assertEquals(five?5:1,field("productionSummaryCount").getInt(app));

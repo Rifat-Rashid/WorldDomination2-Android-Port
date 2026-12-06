@@ -431,7 +431,7 @@ jobs:
             task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.ui.ProductionScreenLayoutTest.summaryRowsUseSourceFieldClipsAndSeparateLineSpacing" --tests "com.example.worlddomination.game.ui.ProductionScreenLayoutTest.summaryTotalUsesCroppedSourceFieldAndAnchors"'
           - id: production-screen-layout-tests
             check: Original production slider layout and touch mapping
-            task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.ui.ProductionScreenLayoutTest"'
+            task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.ui.ProductionScreenLayoutTest" --tests "com.example.worlddomination.game.ui.ProductionPointerLayoutTest"'
           - id: action-screen-ui-tests
             check: Action screen mode and responsive UI layout
             task: ':app:testDebugUnitTest --tests "com.example.worlddomination.game.ui.ActionScreenLayoutTest"'

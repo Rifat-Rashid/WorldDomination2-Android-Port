@@ -256,6 +256,8 @@ PRODUCTION_REPORT = (
     "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest")
 PRODUCTION_REPORT_EVIDENCE = {"source-production-mixed-stock-report.png",
                               "source-production-mixed-stock-refund.png"}
+PRODUCTION_POINTER_EVIDENCE = {"source-production-pointer-routing-settled.png",
+                               "source-production-pointer-bounds-selection.png"}
 
 
 MASS_MEDIA_FIELDS = "com.example.worlddomination.game.rendering.MassMediaValueLayoutInstrumentedTest"
@@ -501,6 +503,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (SCORE_PANEL, SCORE_PANEL_EVIDENCE, "score panel"),
                     (MASS_MEDIA_FIELDS, MASS_MEDIA_FIELDS_EVIDENCE, "Mass Media source fields"),
                     (PRODUCTION_REPORT, PRODUCTION_REPORT_EVIDENCE, "production reports"),
+                    (PRODUCTION_REPORT, PRODUCTION_POINTER_EVIDENCE, "production slider gestures"),
                     (PHONE_TOOLBAR_AUDIO, PHONE_TOOLBAR_AUDIO_EVIDENCE, "phone toolbar audio"),
                     (MESSAGE_WHOLE_LINES, MESSAGE_WHOLE_LINES_EVIDENCE, "message whole lines"),
                     (PHONE_PANELS, PHONE_PANELS_EVIDENCE, "phone panels"),
