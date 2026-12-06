@@ -42,6 +42,7 @@ ACTION_MENUS_EVIDENCE = {
     "source-defense-antiRocket-wrong-equipment.png",
     "source-propaganda-strength-0.png", "source-propaganda-strength-65.png",
     "source-propaganda-strength-100.png",
+    "source-propaganda-target-after-drag.png",
     "nav-resources-entry.png", "nav-production-entry.png", "nav-research-entry.png",
     "nav-mass_media-entry.png", "nav-attack-entry.png", "nav-prepared_attack-entry.png",
     "nav-defense-entry.png", "nav-propaganda-entry.png", "nav-diplomacy-entry.png",

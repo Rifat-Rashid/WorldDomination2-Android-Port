@@ -218,14 +218,13 @@ public final class SourceActionMenuState {
         if (action == GameState.Action.PROPAGANDA) return cityChosen;
         if (action == GameState.Action.ATTACK) return weaponChosen && cityChosen;
         if (action == GameState.Action.PREPARED_ATTACK && shipStrikeCount > 0
-                && (key.startsWith("ship1-") || "preAttack4-ship".equals(key))) return true;
+                && key.startsWith("ship1-")) return true;
         return key != null && (key.startsWith("preAttack-") || key.startsWith("preAttack3-")
                 || "preAttack_space".equals(key) || "ship2".equals(key));
     }
 
     public boolean isCancelVisible() {
-        return isAcceptVisible() || "preAttack2".equals(key) || key != null
-                && (key.startsWith("ship1-") || "preAttack4-ship".equals(key));
+        return isAcceptVisible() || "preAttack2".equals(key) || key != null && key.startsWith("ship1-");
     }
 
     public boolean isMapSelection() {
