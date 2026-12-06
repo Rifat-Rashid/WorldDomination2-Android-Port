@@ -15,7 +15,7 @@ public final class TurnActionDisplay {
         if (next == null) return;
         int players = 0;
         for (GameState.ActionBuildingEvent building : buildings) {
-            if (SourceActionLabelMapping.selectsBuilding(building.frameName, next)) {
+            if (building.hasPhysicalSlot() && SourceActionLabelMapping.selectsBuilding(building.frameName, next)) {
                 players |= 1 << building.playerId;
             }
         }

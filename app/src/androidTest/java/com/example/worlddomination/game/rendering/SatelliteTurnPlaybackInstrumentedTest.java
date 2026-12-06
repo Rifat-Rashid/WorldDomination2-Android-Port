@@ -22,8 +22,11 @@ import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.audio.SatelliteAudioPlayback;
+import com.example.worlddomination.game.persistence.GameSaveCodec;
+import com.example.worlddomination.game.ui.TurnActionDisplay;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.ReferenceRandom;
 import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.testing.GameActivityScenario;
@@ -50,12 +53,17 @@ import static org.junit.Assert.*;
 public final class SatelliteTurnPlaybackInstrumentedTest {
     private static final int LAST_TICK = 533;
 
-    @Test public void satelliteLaunchKeepsSecondSlotAndReleasesFirstForResources() throws Exception {
+    @Test public void legacySatelliteLaunchKeepsSecondSlotAndReplaysTheFreshClip() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
-            GameState game = prepareTurn28(true, 0);
-            // Medium seed 0, source turn 27: factory at ab0_1 and space at ab0_2.
-            assertTrue(game.getLastTurnActionBuildings().stream().anyMatch(building ->
+            GameState queued = prepareTurn28(true, 0);
+            // Medium seed 0 prepares in ab0_2. The archived source oracle
+            // bridged that private View position into the fresh strike scene.
+            assertTrue(queued.getLastTurnActionBuildings().stream().anyMatch(building ->
                     building.playerId == 0 && building.slot == 2 && "space".equals(building.frameName)));
+            Field savedSlot = SourceBattleCleanupInstrumentedTest.field(
+                    GameState.PlayerState.class, "preparedLaunchSlot");
+            savedSlot.setInt(queued.getHuman(), 2);
+            GameState game = GameSaveCodec.decode(GameSaveCodec.encode(queued));
             field("game").set(app, game);
             ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
             ((SourceBattleRecordClock) field("battleRecordClock").get(app)).reset();
@@ -72,7 +80,259 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
             assertNotNull(space);
             assertEquals("resources", resources.frameName);
             assertEquals("space", space.frameName);
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            boolean soundWasEnabled = audio.isSoundEnabled();
+            if (!soundWasEnabled) audio.toggleSound();
+            try (SourceBattleAudioProbe probe = new SourceBattleAudioProbe(audio)) {
+                probe.instrumentOneShot(OriginalAudio.Cue.SPACE_ROCKET_LAUNCH,
+                        "30_building_space_launch.wav");
+                for (int tick = 1; tick <= 210; tick++) {
+                    probe.tick = tick;
+                    advance(app);
+                    if (tick == 116 || tick == 117 || tick == 210) {
+                        assertEquals("Fresh legacy sprite at tick " + tick,
+                                Math.min(tick - 116, 94), space.getNestedFrameIndex(5638, 95));
+                    }
+                    assertEquals(tick < 117 ? 0 : 1, probe.voices.size());
+                }
+                assertEquals(117, probe.voices.get(0).start);
+                TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+                for (int tick = 211; tick <= 600 && playback.isBlockingInput(); tick++) {
+                    probe.tick = tick;
+                    advance(app);
+                }
+                assertFalse("Legacy satellite playback hands off", playback.isBlockingInput());
+                assertEquals("Source handoff with the saved launch location", 554, probe.tick);
+                probe.assertRegistryCleared();
+            } finally {
+                if (!soundWasEnabled) audio.toggleSound();
+            }
         });
+    }
+
+    @Test public void spacePreparationPlaysLaunchOnceBeforeTheSatelliteStrike()
+            throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = seed109ReadyToPrepareSpace();
+            field("game").set(app, game);
+            ((BattlefieldCityRenderer) field("cityRenderer").get(app)).reset(game);
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            boolean soundWasEnabled = audio.isSoundEnabled();
+            boolean outputWasMuted = audio.isOutputMuted();
+            if (!soundWasEnabled) audio.toggleSound();
+            if (outputWasMuted) audio.toggleOutputMuted();
+            try (SourceBattleAudioProbe probe = new SourceBattleAudioProbe(audio)) {
+                probe.instrumentNativeOneShot(OriginalAudio.Cue.SPACE_ROCKET_LAUNCH,
+                        "30_building_space_launch.wav");
+                invoke(app, "confirmTurnAndPreparePlayback");
+                assertEquals(10, game.getTurn());
+                BattlefieldDisplayState display = (BattlefieldDisplayState) field("battlefieldDisplay").get(app);
+                FlashActionBuildingAnimation space = (FlashActionBuildingAnimation)
+                        display.actionBuilding(0, 1).getValue().owner;
+                assertNotNull(space);
+                assertEquals("space", space.frameName);
+                OriginalFlashAnimationAssets assets =
+                        (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
+                int[] symbols = {5632, 5638, 5644, 5649, 5655};
+                for (int symbol : symbols) {
+                    FlashAnimationTimeline rocket = assets.getTimelineBySymbolId(symbol);
+                    assertNotNull("Packaged launch artwork " + symbol, rocket);
+                    assertEquals(95, rocket.getFrameCount());
+                }
+                TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+                for (int tick = 1; tick <= 500 && playback.isBlockingInput(); tick++) {
+                    probe.tick = tick;
+                    advance(app);
+                    if (tick == 119 || tick == 163 || tick == 232 || tick == 309) {
+                        assertSourceExhaustState(app, space, tick);
+                    }
+                    if (tick == 116 || tick == 117 || tick == 142 || tick == 163 || tick == 210) {
+                        assertEquals("Source sprite frame at " + tick, Math.min(tick - 116, 94),
+                                space.getNestedFrameIndex(5644, 95));
+                    }
+                    assertEquals("Space prep cue count after tick " + tick, tick < 117 ? 0 : 1,
+                            probe.voices.size());
+                    if (tick == 116 || tick == 163 || tick == 210) {
+                        assertSpaceRocketInk(app, space, tick);
+                        SourceBattleCleanupInstrumentedTest.capture(app,
+                                "space-prepare-seed109-t" + tick + ".png");
+                    }
+                }
+                assertFalse("Space preparation hands off", playback.isBlockingInput());
+                assertEquals("Source preparation handoff", 431, probe.tick);
+                assertEquals(1, probe.voices.size());
+                SourceBattleAudioProbe.Voice voice = probe.voices.get(0);
+                assertEquals(117, voice.start);
+                assertEquals(1, voice.plays);
+                assertEquals(0f, voice.initialPan, 0f);
+                assertEquals(1f, voice.initialVolume, 0f);
+                assertTrue("Private battle stops its retained voice", voice.stop > voice.start);
+                probe.assertRegistryCleared();
+
+                assertNull(game.getPendingHumanDiplomacyProposal());
+                game.selectAction(GameState.Action.PREPARED_ATTACK);
+                assertTrue(game.configurePreparedLaunch(1, 4, WeaponId.SPECIAL_LOAD));
+                assertTrue(game.acceptSelectedAction());
+                resources(game);
+                invoke(app, "confirmTurnAndPreparePlayback");
+                assertEquals(11, game.getTurn());
+                assertTrue("Source space row still schedules the Prepared Attack label",
+                        game.getLastTurnActionBuildings().stream().anyMatch(building ->
+                                building.playerId == 0 && "space".equals(building.frameName)
+                                        && !building.hasPhysicalSlot()));
+                FlashActionBuildingAnimation resources = (FlashActionBuildingAnimation)
+                        display.actionBuilding(0, 1).getValue().owner;
+                assertNotNull(resources);
+                assertEquals("resources", resources.frameName);
+                assertNull("The ordinary Space strike has no authored building",
+                        display.actionBuilding(0, 2).getValue().owner);
+                TurnActionDisplay actionDisplay = (TurnActionDisplay) field("turnActionDisplay").get(app);
+                for (int tick = 1; tick <= 600 && playback.isBlockingInput(); tick++) {
+                    probe.tick = tick;
+                    advance(app);
+                    assertEquals("Do not replay Space preparation on satellite strike", 1,
+                            probe.voices.size());
+                    if (tick == 154) {
+                        assertEquals(GameState.Action.PREPARED_ATTACK, playback.getCurrentAction());
+                        assertFalse(actionDisplay.getAction() == GameState.Action.PREPARED_ATTACK
+                                && actionDisplay.includesPlayer(0));
+                    }
+                }
+                assertFalse("Satellite strike hands off", playback.isBlockingInput());
+                assertEquals("Source satellite handoff", 576, probe.tick);
+            } finally {
+                if (outputWasMuted) audio.toggleOutputMuted();
+                if (!soundWasEnabled) audio.toggleSound();
+            }
+        });
+    }
+
+    private static void assertSourceExhaustState(WorldDominationGame app,
+            FlashActionBuildingAnimation space, int tick) throws Exception {
+        ReferenceRandom battle = (ReferenceRandom) field("battlePresentationRandom").get(app);
+        SourceSpaceRocketTrail trail = space.getSourceSpaceRocketTrail(5644);
+        if (tick == 309) {
+            assertNull("8000 ms timer removed all trail siblings", trail);
+            assertEquals(0.8075059251457655d, battle.copy().nextDouble(), 0d);
+            return;
+        }
+        assertNotNull("Emitter still active at tick " + tick, trail);
+        assertEquals(tick - 118, trail.getCreatedCount());
+        int newest = trail.getCreatedCount() - 1;
+        assertEquals(5 + newest, trail.getDepth(newest));
+        if (tick == 119) {
+            assertEquals(64.4d, trail.getX(newest), 0d);
+            assertEquals(80.4d, trail.getY(newest), 0d);
+            assertEquals(0.13356211459672962d, battle.copy().nextDouble(), 0d);
+        } else if (tick == 163) {
+            assertEquals(78.4d, trail.getX(0), 0d);
+            assertEquals(81.95d, trail.getY(0), 0d);
+            assertEquals(67.4d, trail.getX(newest), 0d);
+            assertEquals(39.15d, trail.getY(newest), 0d);
+            assertEquals(0.6255471812600141d, battle.copy().nextDouble(), 0d);
+        } else {
+            // A separate earlier display callback consumes four draws on tick 232.
+            assertEquals(69.4d, trail.getX(newest), 0d);
+            assertEquals(-498.6d, trail.getY(newest), 0d);
+            assertEquals(0.06177721027588878d, battle.copy().nextDouble(), 0d);
+        }
+    }
+
+    private static void assertSpaceRocketInk(WorldDominationGame app,
+            FlashActionBuildingAnimation space, int tick) throws Exception {
+        FlashBattleUnitRenderer renderer = (FlashBattleUnitRenderer) field("battleUnitRenderer").get(app);
+        int width = 800, height = 600;
+        SpriteBatch batch = new SpriteBatch();
+        FrameBuffer buffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false, true);
+        try {
+            buffer.begin();
+            byte[] pixels;
+            try {
+                Gdx.gl.glClearColor(0f, 0f, 0f, 0f);
+                Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_STENCIL_BUFFER_BIT);
+                batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0, 0, width, height));
+                batch.begin();
+                try {
+                    renderer.drawActionBuilding(batch, new Rectangle(0, 0, width, height), space);
+                } finally { batch.end(); }
+                pixels = ScreenUtils.getFrameBufferPixels(0, 0, width, height, true);
+            } finally { buffer.end(); }
+
+            // The independently CPU-rendered Flash building at stage size has
+            // 673 alpha>64 pixels in this crop on tick 163, and none on 116/210.
+            int ink = 0;
+            int left = 430, right = 375, top = 235;
+            for (int y = 195; y < 235; y++) {
+                for (int x = 375; x < 430; x++) {
+                    if ((pixels[(y * width + x) * 4 + 3] & 255) <= 64) continue;
+                    ink++;
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                    top = Math.min(top, y);
+                }
+            }
+            if (tick == 163) {
+                assertTrue("Rocket ink near 673 source pixels: " + ink, ink >= 400 && ink <= 850);
+                assertEquals("Source rocket left", 391, left, 3);
+                assertEquals("Source rocket right", 413, right, 3);
+                assertEquals("Source rocket top", 198, top, 3);
+                // At source stage size this area beneath the nozzle has 409
+                // bright neutral pixels with trail sprites and 32 without them.
+                int brightExhaust = 0;
+                for (int y = 270; y < 324; y++) {
+                    for (int x = 382; x < 411; x++) {
+                        int offset = (y * width + x) * 4;
+                        int red = pixels[offset] & 255;
+                        int green = pixels[offset + 1] & 255;
+                        int blue = pixels[offset + 2] & 255;
+                        int low = Math.min(red, Math.min(green, blue));
+                        int high = Math.max(red, Math.max(green, blue));
+                        if (low >= 170 && high - low <= 18) brightExhaust++;
+                    }
+                }
+                assertTrue("Original white launch exhaust beneath nozzle: " + brightExhaust,
+                        brightExhaust >= 200 && brightExhaust <= 650);
+            } else {
+                assertEquals("Source crop is empty at tick " + tick, 0, ink);
+            }
+        } finally {
+            buffer.dispose();
+            batch.dispose();
+        }
+    }
+
+    private static GameState seed109ReadyToPrepareSpace() {
+        GameSetup setup = new GameSetup(109L);
+        setup.setDifficulty(0);
+        for (int leader = 0; leader < 4; leader++) assertTrue(setup.toggleOpponent(leader));
+        GameState game = new GameState(setup);
+        for (String[] choices : new String[][]{
+                {"rocket3", "warhead3", "soldier3"}, {"rocket4", "warhead4", "soldier4"},
+                {"sub"}, {"ship"}, {"space"}, {"specialLoad"}}) {
+            game.selectAction(GameState.Action.RESEARCH);
+            for (String name : choices) assertTrue(name, game.selectResearchTechnology(name));
+            assertTrue(game.acceptSelectedAction());
+            resources(game);
+            game.confirmTurn();
+        }
+        for (int i = 0; i < 3; i++) {
+            game.selectAction(GameState.Action.PRODUCTION);
+            assertTrue(game.configureProductionSlider("special", 100));
+            assertTrue(game.acceptSelectedAction());
+            resources(game);
+            game.confirmTurn();
+        }
+        GameState.DiplomacyProposal proposal = game.getPendingHumanDiplomacyProposal();
+        assertNotNull(proposal);
+        assertEquals(3, proposal.proposerId);
+        assertEquals(1, proposal.optionIndex);
+        assertTrue(game.respondToDiplomacyProposal(false));
+        game.selectAction(GameState.Action.PREPARED_ATTACK);
+        assertTrue(game.configurePreparedCarrier(WeaponId.SPACE));
+        assertTrue(game.acceptSelectedAction());
+        resources(game);
+        return game;
     }
 
     @Test public void satelliteAndConcurrentChinookKeepSourceOrderThroughCleanup()

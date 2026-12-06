@@ -8,6 +8,7 @@ import com.example.worlddomination.game.simulation.ReferenceRandom;
 import org.junit.Test;
 
 import java.lang.reflect.Field;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 
@@ -88,6 +89,69 @@ public final class SourceCityPhysicalCallbackOrderTest {
         assertEquals(sevenBefore, cloudSeven.getSourceX(0), 0d);
         assertEquals(expected.nextDouble(), fixture.random.nextDouble(), 0d);
         assertEquals(50, five.getDepth());
+    }
+
+    @Test
+    public void cloudAndRocketExhaustUseCapturedDepthOrderAndSkipDetachedClips() throws Exception {
+        Fixture fixture = new Fixture();
+        GameState.ActionBuildingEvent event = SourceBattleActionFramesTest.spaceEvent(0, 1);
+        FlashActionBuildingAnimation building = new FlashActionBuildingAnimation(event);
+        FlashAnimationTimeline rocket = SourceBattleActionFramesTest.sourceRocket(5644);
+        SourceBattleActionFrames actions = new SourceBattleActionFrames(() -> { }, symbol -> rocket);
+        SourceDisplayList.Entry<BattlefieldDisplayState.Item> cityEntry =
+                fixture.display.attach(Kind.CITY, 5, "city5", null, 10);
+        SourceDisplayList.Entry<BattlefieldDisplayState.Item> buildingEntry =
+                fixture.display.attach(Kind.ACTION_BUILDING, 0, "ab0_1", building, 20);
+        fixture.clouds.createSourceCloud(5, 0, fixture.random, false);
+        BioloadCloudAnimation cloud = fixture.city.getSourceCloudCohort(5, 0);
+        actions.begin(List.of(building), List.of(event), fixture.random);
+        building.playSelection(GameState.Action.PREPARED_ATTACK);
+        actions.tick(fixture.display); // Attach the emitter.
+        actions.tick(fixture.display); // First visit consumes no randomness.
+        SourceSpaceRocketTrail trail = building.getSourceSpaceRocketTrail(5644);
+
+        ReferenceRandom expected = fixture.random.copy();
+        SourceSpaceRocketTrail expectedTrail = new SourceSpaceRocketTrail(expected, 84.4d, 1);
+        expectedTrail.visit(66.4d, 84.4d, () -> 5);
+        setFirstAlphaToZero(cloud);
+        CloudDraw cloudFirst = CloudDraw.next(expected);
+        expectedTrail.visit(66.4d, 84.4d, () -> 5);
+        fixture.city.captureSourceCityFrame(fixture.display);
+        actions.captureFrameOrder(fixture.display);
+        fixture.display.clips().swapDepths(buildingEntry, 5);
+        finishCapturedFrame(fixture, actions);
+        cloudFirst.assertOn(cloud);
+        assertEquals(expectedTrail.getX(0), trail.getX(0), 0d);
+        assertEquals(expectedTrail.getAlpha(0), trail.getAlpha(0), 0d);
+        assertEquals(expected.copy().nextDouble(), fixture.random.copy().nextDouble(), 0d);
+
+        setFirstAlphaToZero(cloud);
+        expectedTrail.visit(66.4d, 84.35d, () -> 6);
+        CloudDraw cloudSecond = CloudDraw.next(expected);
+        fixture.city.captureSourceCityFrame(fixture.display);
+        actions.captureFrameOrder(fixture.display);
+        finishCapturedFrame(fixture, actions);
+        cloudSecond.assertOn(cloud);
+        assertEquals(expectedTrail.getY(1), trail.getY(1), 0d);
+        assertEquals(expectedTrail.getAlpha(1), trail.getAlpha(1), 0d);
+        assertEquals(expected.copy().nextDouble(), fixture.random.copy().nextDouble(), 0d);
+
+        setFirstAlphaToZero(cloud);
+        fixture.city.captureSourceCityFrame(fixture.display);
+        actions.captureFrameOrder(fixture.display);
+        fixture.display.remove(cityEntry);
+        fixture.display.remove(buildingEntry);
+        finishCapturedFrame(fixture, actions);
+        assertEquals(2, trail.getCreatedCount());
+        assertEquals(0d, cloud.getSourceAlpha(0), 0d);
+        assertEquals(expected.nextDouble(), fixture.random.nextDouble(), 0d);
+    }
+
+    private static void finishCapturedFrame(Fixture fixture, SourceBattleActionFrames actions) {
+        fixture.city.tickSourceCities(fixture.game, actions);
+        actions.visitCapturedSpaceRocketTrails();
+        actions.tickCapturedFrame();
+        actions.advanceWorldTick();
     }
 
     private static void setFirstAlphaToZero(BioloadCloudAnimation cloud) throws Exception {

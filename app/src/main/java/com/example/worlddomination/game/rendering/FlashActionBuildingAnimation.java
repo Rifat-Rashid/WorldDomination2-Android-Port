@@ -1,6 +1,10 @@
 package com.example.worlddomination.game.rendering;
 
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.simulation.ReferenceRandom;
+import com.example.worlddomination.game.simulation.SourceCarrierBuildingFrames;
+
+import java.util.function.IntSupplier;
 
 /** Fixed-tick nested playback for a persistent source action-building clip. */
 public final class FlashActionBuildingAnimation {
@@ -11,6 +15,8 @@ public final class FlashActionBuildingAnimation {
     public static final int DISCO_SYMBOL_ID = 4084;
     public static final int ACTION_SELECTION_SYMBOL_ID = 5277;
     public static final int ACTION_SELECTION_FRAME_COUNT = 30;
+    private static final int SPACE_LAUNCH_STOP_FRAME = 95;
+    private static final int SPACE_TRAIL_EMITTER_SYMBOL_ID = 4939;
     static final int PROPAGANDA_BEAM_SYMBOL_ID = 4425;
     private static final int PROPAGANDA_INTRO_TICKS = 19;
     private static final int PROPAGANDA_LOOP_START_FRAME = 2;
@@ -26,6 +32,11 @@ public final class FlashActionBuildingAnimation {
     public final String religionCode;
     public final int sequenceIndex;
 
+    private final boolean spaceLaunchClip;
+    private int spaceLaunchFrame;
+    private FlashAnimationTimeline spaceRocketTimeline;
+    private SourceSpaceRocketTrail spaceRocketTrail;
+    private IntSupplier spaceTrailDepth;
     private String sourceFrameOverride;
     private long playbackTicks;
     private int factorySmokeFrame;
@@ -67,6 +78,7 @@ public final class FlashActionBuildingAnimation {
         sourceReligionCode = event.religionCode;
         religionCode = disco && "religion".equals(frameName) ? "disco" : event.religionCode;
         sequenceIndex = event.sequenceIndex;
+        spaceLaunchClip = SourceCarrierBuildingFrames.SPACE_ROCKET.equals(frameName);
         if (previous != null && previous.playerId == playerId && previous.slot == slot
                 && previous.frameName.equals(frameName)
                 && previous.sourceReligionCode.equals(sourceReligionCode)
@@ -75,6 +87,9 @@ public final class FlashActionBuildingAnimation {
             playbackTicks = previous.playbackTicks;
             factorySmokeFrame = previous.factorySmokeFrame;
             factorySmokePlaying = previous.factorySmokePlaying;
+            if (spaceLaunchClip && previous.spaceLaunchClip) {
+                spaceLaunchFrame = previous.spaceLaunchFrame;
+            }
             selectionFrame = previous.selectionFrame;
             selectionPlaying = previous.selectionPlaying;
             propagandaBeamTicks = previous.propagandaBeamTicks;
@@ -103,9 +118,95 @@ public final class FlashActionBuildingAnimation {
     public void playSelection(GameState.Action revealedAction) {
         selectionFrame = 0;
         selectionPlaying = true;
+        if (revealedAction == GameState.Action.PREPARED_ATTACK
+                && spaceLaunchClip && spaceLaunchFrame == 0) {
+            spaceLaunchFrame = 1;
+        }
         if (revealedAction == GameState.Action.PRODUCTION && "factory".equals(frameName)) {
             factorySmokePlaying = true;
         }
+    }
+
+    boolean isSpaceLaunchPlaying() {
+        return spaceLaunchFrame > 0 && spaceLaunchFrame < SPACE_LAUNCH_STOP_FRAME;
+    }
+
+    /** The five authored space clips play the launch cue once on frame 2. */
+    boolean advanceSpaceLaunchFrame() {
+        return isSpaceLaunchPlaying() && ++spaceLaunchFrame == 2;
+    }
+
+    int sourceSpaceRocketSymbol() {
+        switch (religionCode) {
+            case "mus": return 5632;
+            case "jew": return 5638;
+            case "com": return 5644;
+            case "chr": return 5649;
+            case "bhu": return 5655;
+            default: return 0;
+        }
+    }
+
+    void attachSourceSpaceRocketTrail(FlashAnimationTimeline timeline, ReferenceRandom random,
+                                      int hostTick) {
+        if (timeline == null) return;
+        spaceRocketTimeline = timeline;
+        FlashAnimationTimeline.Layer emitter = spaceTrailEmitter();
+        if (emitter == null) return;
+        spaceRocketTrail = new SourceSpaceRocketTrail(random, authoredPixels(emitter.ty), hostTick);
+        spaceTrailDepth = this::nextSpaceTrailDepth;
+    }
+
+    boolean hasSourceSpaceRocketTrail() {
+        return spaceRocketTrail != null && !spaceRocketTrail.isFinished();
+    }
+
+    /** Dynamic smoke siblings in the selected rocket's local display list. */
+    public SourceSpaceRocketTrail getSourceSpaceRocketTrail(int nestedSymbolId) {
+        return hasSourceSpaceRocketTrail() && spaceRocketTimeline.symbolId == nestedSymbolId
+                ? spaceRocketTrail : null;
+    }
+
+    void visitSourceSpaceRocketTrail() {
+        FlashAnimationTimeline.Layer emitter = spaceTrailEmitter();
+        if (emitter == null) {
+            spaceRocketTrail.detachEmitter();
+        } else {
+            spaceRocketTrail.visit(authoredPixels(emitter.tx), authoredPixels(emitter.ty),
+                    spaceTrailDepth);
+        }
+    }
+
+    boolean advanceSourceSpaceRocketTrail(int hostTick, boolean ownerAttached) {
+        if (!ownerAttached) spaceRocketTrail.detachEmitter();
+        return spaceRocketTrail.advanceWorldTick(hostTick);
+    }
+
+    void clearSourceSpaceRocketTrail() {
+        spaceRocketTrail = null;
+        spaceRocketTimeline = null;
+        spaceTrailDepth = null;
+    }
+
+    private FlashAnimationTimeline.Layer spaceTrailEmitter() {
+        for (FlashAnimationTimeline.Layer layer : spaceRocketTimeline.getFrame(spaceLaunchFrame - 1).layers) {
+            if (layer.shapeId == SPACE_TRAIL_EMITTER_SYMBOL_ID) return layer;
+        }
+        return null;
+    }
+
+    private int nextSpaceTrailDepth() {
+        FlashAnimationTimeline.Layer[] layers = spaceRocketTimeline.getFrame(spaceLaunchFrame - 1).layers;
+        int depth = layers[layers.length - 1].depth;
+        int count = spaceRocketTrail.getCreatedCount();
+        if (count > 0) depth = Math.max(depth, spaceRocketTrail.getDepth(count - 1));
+        return depth + 1;
+    }
+
+    private static double authoredPixels(float value) {
+        // Flash stores translations as integer twips; recover the authored
+        // double before the emitter's inclusive range arithmetic.
+        return Math.round((double) value * 20d) / 20d;
     }
 
     /** Presenter.doPropaganda plays the physical transmitter without seeking it. */
@@ -131,6 +232,10 @@ public final class FlashActionBuildingAnimation {
         }
         if (symbolId == ACTION_SELECTION_SYMBOL_ID) {
             return Math.min(selectionFrame, frameCount - 1);
+        }
+        if (symbolId == 5632 || symbolId == 5638 || symbolId == 5644
+                || symbolId == 5649 || symbolId == 5655) {
+            return Math.min(Math.max(0, spaceLaunchFrame - 1), frameCount - 1);
         }
         if (symbolId == FACTORY_SMOKE_SYMBOL_ID) {
             return Math.min(factorySmokeFrame, frameCount - 1);
@@ -191,6 +296,7 @@ public final class FlashActionBuildingAnimation {
         return "resources".equals(frameName) || "tech".equals(frameName)
                 || ("religion".equals(frameName) && "disco".equals(religionCode))
                 || factorySmokePlaying || selectionPlaying || propagandaBeamTicks >= 0
+                || isSpaceLaunchPlaying() || hasSourceSpaceRocketTrail()
                 || flameCharacterId != 0
                 || sourceAntiCharacterId != 0;
     }

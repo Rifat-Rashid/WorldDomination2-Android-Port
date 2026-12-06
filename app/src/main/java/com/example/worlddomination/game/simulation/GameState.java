@@ -198,12 +198,16 @@ public final class GameState {
     public static final class ActionBuildingEvent {
         public final int playerId;
         public final Action action;
+        /** One-based physical slot, or -1 when this row only schedules its source label. */
         public final int slot;
         public final String frameName;
         public final String religionCode;
         public final int sequenceIndex;
         /** One-based source battle record start number, or zero outside the battle script. */
         public final int battleStartNum;
+        public boolean hasPhysicalSlot() {
+            return slot > 0;
+        }
 
         private ActionBuildingEvent(int playerId, Action action, int slot,
                                     String frameName, String religionCode,
@@ -4476,6 +4480,7 @@ public final class GameState {
                     || order.actionBuildingFrameName == null) {
                 continue;
             }
+            if (isSpaceStrikeWithoutPhysicalSlot(order)) continue;
             if (shipPreparation[order.playerId]) {
                 // The ship's dummy battle record visits an empty frame in the
                 // init queue. Later visits reuse slot two until the next turn.
@@ -4621,8 +4626,8 @@ public final class GameState {
     private void collectActionBuildingEvents(List<ActionOrder> turnOrders) {
         Set<String> seen = new LinkedHashSet<>();
         for (ActionOrder order : sourceActionBuildingOrder(turnOrders)) {
-            if (order.actionBuildingFrameName == null || order.actionBuildingSlot < 1
-                    || order.actionBuildingSlot > 2) {
+            if (order.actionBuildingFrameName == null || order.actionBuildingSlot > 2
+                    || (order.actionBuildingSlot < 1 && !isSpaceStrike(order))) {
                 continue;
             }
             if (order.action == Action.ATTACK && isSpyWeapon(order)
@@ -5060,6 +5065,19 @@ public final class GameState {
         }
     }
 
+    private static boolean isSpaceStrike(ActionOrder order) {
+        return order.action == Action.PREPARED_ATTACK && order.weaponName == WeaponId.SPACE
+                && !order.prepareCarrier;
+    }
+
+    private boolean isSpaceStrikeWithoutPhysicalSlot(ActionOrder order) {
+        // The phone adapter discards the private preparation's preLocation.
+        // Older Android checkpoints may explicitly carry that launch location.
+        if (!isSpaceStrike(order)) return false;
+        PlayerState player = playerById(order.playerId);
+        return player.preparedCarrierName != WeaponId.SPACE || player.preparedLaunchSlot < 1;
+    }
+
     private static boolean usesFixedPreparedLaunchSlot(String frame) {
         return SourceCarrierBuildingFrames.SILO.equals(frame)
                 || SourceCarrierBuildingFrames.AIRFIELD.equals(frame)
@@ -5075,7 +5093,8 @@ public final class GameState {
             PlayerState player = playerById(preparation.playerId);
             player.preparedCarrierName = preparation.weaponName;
             player.expiredShipPreparation = false;
-            player.preparedLaunchSlot = usesFixedPreparedLaunchSlot(preparation.actionBuildingFrameName)
+            player.preparedLaunchSlot = preparation.weaponName != WeaponId.SPACE
+                    && usesFixedPreparedLaunchSlot(preparation.actionBuildingFrameName)
                     ? preparation.actionBuildingSlot : -1;
         }
     }
