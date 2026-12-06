@@ -206,9 +206,10 @@ public final class SourceProductionSliderBudgetInstrumentedTest {
                 assertArrayEquals("Mouse-up does not move the authored handle", movedHandle, handlePoint(app, 5));
 
                 app.touchDown(movedHandle[0], movedHandle[1], 0, 0);
-                app.touchDragged(movedHandle[0] + 1, movedHandle[1], 0);
+                // Keep the grabbed X fixed. One horizontal pixel can cross a step boundary.
+                app.touchDragged(movedHandle[0], movedHandle[1] + 1, 0);
                 assertSlider(game, "soldier", 20, plays, 5);
-                app.touchUp(movedHandle[0] + 1, movedHandle[1], 0, 0);
+                app.touchUp(movedHandle[0], movedHandle[1] + 1, 0, 0);
                 assertSlider(game, "soldier", 20, plays, 5);
                 evidence(app, game, "gesture", "selection");
             } finally {
