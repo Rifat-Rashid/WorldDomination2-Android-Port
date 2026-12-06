@@ -4862,7 +4862,9 @@ public final class GameState {
         }
         for (Map.Entry<WeaponId, Integer> used : payloadUse.entrySet()) {
             WeaponState payload = attacker.weapons.get(used.getKey());
-            if (payload.inStock < used.getValue()) {
+            // The original AI can commit three sorties with one remaining
+            // payload. Settlement charges the already committed sorties.
+            if (attacker.human && payload.inStock < used.getValue()) {
                 addMessage(attacker, "Ship strike cancelled: selected payload stock is unavailable.");
                 return;
             }

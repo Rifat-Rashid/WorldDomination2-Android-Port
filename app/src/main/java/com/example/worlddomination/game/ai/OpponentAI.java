@@ -236,7 +236,8 @@ public final class OpponentAI {
             // weapons before getTarget chooses the attack route.
             Decision precedingOrder = planRankedAction(state, player, first,
                     random, 1, plannedWeaponUse);
-            if (precedingOrder == null) {
+            boolean precedingOrderAcceptedInitially = precedingOrder != null;
+            if (!precedingOrderAcceptedInitially) {
                 // Model.doTurn retries a rejected first-slot target before it
                 // advances to the scored second-slot attack. Some targets,
                 // especially research with no affordable choice, consume RNG
@@ -251,11 +252,12 @@ public final class OpponentAI {
             AttackAttempt attack = new AttackAttempt();
             List<Decision> attackPlan = planSourceAttack(state, player, random,
                     false, plannedWeaponUse, attack, precedingOrder != null);
-            if (attackPlan.isEmpty() && precedingOrder != null) {
+            if (attackPlan.isEmpty() && precedingOrderAcceptedInitially) {
                 // The source keeps the second-slot ActionTarget on its initial
                 // score for one more getTarget call before it advances to a
                 // lower-ranked action. This matters when the first city or
                 // weapon candidate is rejected and the retry becomes available.
+                // A first-slot retry has already advanced that score cursor.
                 // If the preceding action failed, this attack instead belongs
                 // to the first slot's advancing score cursor and gets one try.
                 attackPlan = planSourceAttack(state, player, random,
@@ -1406,7 +1408,7 @@ public final class OpponentAI {
         availablePayloadUnits.sort(Comparator.comparingInt(
                 (GameState.WeaponState weapon) -> weapon.definition.maxKillsMillions)
                 .reversed());
-        if (availablePayloadUnits.size() < 3) {
+        if (availablePayloadUnits.isEmpty()) {
             return null;
         }
         List<Integer> populated = new ArrayList<>();
@@ -1424,7 +1426,10 @@ public final class OpponentAI {
         }
         List<GameState.ShipStrike> strikes = new ArrayList<>(3);
         for (int index = 0; index < 3; index++) {
-            GameState.WeaponState payload = availablePayloadUnits.get(index);
+            // Model.getTarget keeps the last selected payload when its next
+            // scan finds no eligible stock. It still schedules all three sorties.
+            GameState.WeaponState payload = availablePayloadUnits.get(
+                    Math.min(index, availablePayloadUnits.size() - 1));
             int cityIndex = populated.get(randomInclusive(random, 0, populated.size() - 1));
             strikes.add(new GameState.ShipStrike(target.id, cityIndex,
                     payload.definition.id));
