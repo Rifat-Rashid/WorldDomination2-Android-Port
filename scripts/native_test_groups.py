@@ -291,6 +291,11 @@ TECHNOLOGY_FIELDS_EVIDENCE = {
     "source-technology-original-empty.png", "source-technology-original-selected.png",
     "source-technology-wrapped-name.png", "source-technology-six-selected.png",
 }
+RESEARCH_CARD_GESTURE_EVIDENCE = {
+    "source-research-card-pressed.png", "source-research-card-after-drag.png",
+    "source-research-card-right-edge.png", "source-research-card-locked-press.png",
+    "source-research-card-warning-dismissed.png",
+}
 
 
 PHONE_TOOLBAR_AUDIO = "com.example.worlddomination.game.audio.PhoneToolbarAudioInstrumentedTest"
@@ -511,6 +516,7 @@ def verify_group_artifact(manifest: dict, group: dict, artifact: Path) -> tuple[
                     (RESOURCE_MODAL_CONTEXT, RESOURCE_MODAL_CONTEXT_EVIDENCE,
                      "resource modal context recovery"),
                     (TECHNOLOGY_FIELDS, TECHNOLOGY_FIELDS_EVIDENCE, "technology fields"),
+                    (TECHNOLOGY_FIELDS, RESEARCH_CARD_GESTURE_EVIDENCE, "research card gestures"),
                     (BIOLOGICAL_PLAYBACK, CONTAMINATION_REPORT_EVIDENCE, "contamination report"),
                     (BIOLOGICAL_PLAYBACK, PARKED_SUBMARINE_EVIDENCE, "parked submarine composition"),
                     (CONTROL_HAZARDS, CONTROL_HAZARDS_EVIDENCE, "control hazard"),

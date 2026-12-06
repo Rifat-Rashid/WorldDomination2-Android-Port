@@ -131,6 +131,7 @@ class NativeGroupTests(unittest.TestCase):
                             (groups.RESOURCE_MODAL_CONTEXT,
                              groups.RESOURCE_MODAL_CONTEXT_EVIDENCE),
                             (groups.TECHNOLOGY_FIELDS, groups.TECHNOLOGY_FIELDS_EVIDENCE),
+                            (groups.TECHNOLOGY_FIELDS, groups.RESEARCH_CARD_GESTURE_EVIDENCE),
                             (groups.BIOLOGICAL_PLAYBACK,
                              groups.CONTAMINATION_REPORT_EVIDENCE),
                             (groups.BIOLOGICAL_PLAYBACK, groups.PARKED_SUBMARINE_EVIDENCE),
@@ -288,6 +289,21 @@ class NativeGroupTests(unittest.TestCase):
                 groups.verify_artifacts(self.manifest, self.root)
             image.write_bytes(PNG)
 
+    def test_research_card_gestures_require_press_drag_and_warning_screenshots(self):
+        self.fixture()
+        self.assertEqual({"source-research-card-pressed.png", "source-research-card-after-drag.png",
+                          "source-research-card-right-edge.png", "source-research-card-locked-press.png",
+                          "source-research-card-warning-dismissed.png"},
+                         groups.RESEARCH_CARD_GESTURE_EVIDENCE)
+        folder = self.root / "android-native-b-results/reports/androidTests/beta-ui-evidence"
+        for filename in sorted(groups.RESEARCH_CARD_GESTURE_EVIDENCE):
+            image = folder / filename
+            image.unlink()
+            with self.subTest(image=filename), self.assertRaisesRegex(
+                    ValueError, "Missing required research card gestures screenshots"):
+                groups.verify_artifacts(self.manifest, self.root)
+            image.write_bytes(PNG)
+
     def test_mass_media_fields_require_source_oracle_and_wrong_religion_controls(self):
         self.fixture()
         self.assertEqual({f"source-mass-media-{variant}-{width}.png"
@@ -404,7 +420,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(133, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(339, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(344, sum(row["requiredPngs"] for row in result.values()))
 
     def test_parked_submarine_requires_the_hidden_hull_control(self):
         self.fixture()
@@ -685,7 +701,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(339, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(344, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

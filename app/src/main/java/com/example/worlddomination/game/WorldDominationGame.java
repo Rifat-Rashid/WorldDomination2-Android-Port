@@ -195,6 +195,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final int GESTURE_MESSAGE = 4;
     private static final int GESTURE_PORTRAIT = 5;
     private static final int GESTURE_PLAYBACK_MUTE = 6;
+    private static final int GESTURE_RESEARCH = 7;
 
     private static final GameState.Action[] ACTIONS = GameState.Action.navigationValues();
     private static final Color PANEL = new Color(0.025f, 0.075f, 0.105f, 0.97f);
@@ -4186,6 +4187,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         productionFooterVisible = game.getSelectedProductionAllocatedPercent() > 0;
     }
 
+    private void dismissEconomyWarningAt(float x, float y) {
+        String control = sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu);
+        if (control != null && control.endsWith("btnOK")) dismissEconomyWarning();
+    }
+
     private void dismissEconomyWarning() {
         sourceActionMenu.dismissError(game);
         if (game.getSelectedAction() == GameState.Action.PRODUCTION) {
@@ -4667,10 +4673,14 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (settingsMenu.isOpen() || isOpponentPlanning()) return GESTURE_NONE;
         if (outcomeSequence.isEndgameVisible()) return GESTURE_NONE;
         if (game != null && portraitPlayerAt(x, y) > 0) return GESTURE_PORTRAIT;
-        if (!helpState.isOpen() && modalOpen && game != null && !hasPendingHumanDiplomacy()
-                && !sourceActionMenu.isEconomyWarning(game)
-                && game.getSelectedAction() == GameState.Action.PRODUCTION
-                && productionSliderAt(x, y) >= 0) return GESTURE_PRODUCTION;
+        if (!helpState.isOpen() && modalOpen && game != null && !hasPendingHumanDiplomacy()) {
+            if (game.getSelectedAction() == GameState.Action.RESEARCH && modal.contains(x, y)
+                    && !MatchOutcomePresentation.isFinished(game.getMatchStatus())
+                    && !isResearchArtworkPending()) return GESTURE_RESEARCH;
+            if (game.getSelectedAction() == GameState.Action.PRODUCTION
+                    && !sourceActionMenu.isEconomyWarning(game)
+                    && productionSliderAt(x, y) >= 0) return GESTURE_PRODUCTION;
+        }
         if (navViewport.contains(x, y)) {
             return GESTURE_NAV;
         }
@@ -4709,6 +4719,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private boolean canActivateTap(Rectangle pressedRow, float x, float y) {
         if (game == null) return true;
         int releaseArea = pointArea(x, y);
+        // The source dispatches Research on press. Releasing into or out of the panel
+        // cannot target a newly shown card, warning, footer, or battlefield control.
+        if (gestureArea == GESTURE_RESEARCH || releaseArea == GESTURE_RESEARCH) return false;
         if (!isPanelGesture(gestureArea)) return !isPanelGesture(releaseArea);
         // The panel remembers its clipped target from touch down. Empty space
         // owns the scroll gesture but cannot activate another control on release.
@@ -5391,6 +5404,30 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         helpState.close();
     }
 
+    private void pressResearchPanel(float x, float y) {
+        if (sourceActionMenu.isEconomyWarning(game)) {
+            dismissEconomyWarningAt(x, y);
+            return;
+        }
+        for (int i = 0; i < technologyCards.length; i++) {
+            if (!technologyCards[i].contains(x, y)) continue;
+            updateResearchChoiceCards(game.getResearchChoices());
+            String technology = researchChoiceByCard[i];
+            if (technology != null) {
+                if (!game.selectResearchTechnology(technology)) {
+                    String warning = EconomyWarningText.research(game, technology);
+                    if (warning != null) sourceActionMenu.showEconomyWarning(game, warning);
+                }
+                audio.play(OriginalAudio.Cue.UNIT_SELECT);
+            }
+            return;
+        }
+        if (game.getSelectedTechnology() != null) {
+            if (technologyAccept.contains(x, y)) acceptActionSelection(false);
+            else if (technologyCancel.contains(x, y)) cancelActionSelection(false);
+        }
+    }
+
     private void activateAt(float x, float y) {
         populationPopupCity = populationPopupCityAt(x, y);
         if (populationPopupCity >= 0) {
@@ -5478,10 +5515,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         if (sourceActionMenu.isEconomyWarning(game)) {
             if (navViewport.contains(x, y)) activateNavigationRow(x, y);
-            else {
-                String control = sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu);
-                if (control != null && control.endsWith("btnOK")) dismissEconomyWarning();
-            }
+            else dismissEconomyWarningAt(x, y);
             return;
         }
         if (SourceActionMenuState.supports(game.getSelectedAction())) {
@@ -5508,29 +5542,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 if (productionFooterVisible && productionCancel.contains(x, y)) {
                     cancelActionSelection(false);
                     return;
-                }
-                return;
-            }
-            if (action == GameState.Action.RESEARCH) {
-                updateResearchChoiceCards(game.getResearchChoices());
-                for (int i = 0; i < technologyCards.length; i++) {
-                    if (!technologyCards[i].contains(x, y)) {
-                        continue;
-                    }
-                    String technology = researchChoiceByCard[i];
-                    if (technology != null) {
-                        boolean selected = game.selectResearchTechnology(technology);
-                        if (!selected) {
-                            String warning = EconomyWarningText.research(game, technology);
-                            if (warning != null) sourceActionMenu.showEconomyWarning(game, warning);
-                        }
-                        audio.play(OriginalAudio.Cue.UNIT_SELECT);
-                    }
-                    return;
-                }
-                if (game.getSelectedTechnology() != null) {
-                    if (technologyAccept.contains(x, y)) acceptActionSelection(false);
-                    else if (technologyCancel.contains(x, y)) cancelActionSelection(false);
                 }
                 return;
             }
@@ -6130,6 +6141,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (gestureArea == GESTURE_PRODUCTION) {
             int slider = productionSliderAt(pointer.x, pointer.y);
             if (slider >= 0) beginProductionSliderGesture(slider, pointer.x, pointer.y);
+        } else if (gestureArea == GESTURE_RESEARCH) {
+            pressResearchPanel(pointer.x, pointer.y);
+            Gdx.graphics.requestRendering();
         }
         return true;
     }
@@ -6236,6 +6250,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (pointerIndex != 0) {
             return false;
         }
+        if (gestureArea == GESTURE_RESEARCH) return true;
         if (game == null) {
             unproject(screenX, screenY);
             updateSetupLeaderName(pointer.x, pointer.y);

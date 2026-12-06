@@ -22,13 +22,17 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.MainActivity;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
+import com.example.worlddomination.game.ui.EconomyWarningText;
+import com.example.worlddomination.game.ui.SourceActionMenuState;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -37,124 +41,321 @@ import static org.junit.Assert.*;
 /** Validates the original research compositing through Android's actual GLES renderer. */
 @RunWith(AndroidJUnit4.class)
 public final class TechnologyUiInstrumentedTest {
+    private static final float FIRST_CARD_X = 260.410f;
+    private static final float FIRST_CARD_Y = 199.823f;
+
     @Test public void originalResearchIsClippedWhiteTintedAndTouchAligned() throws Exception {
+        withGame(1, (app, game) -> {
+            OriginalFlashAnimationAssets art = (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
+            Rectangle modal = (Rectangle) field("modal").get(app);
+            float scale = modal.width / 365;
+            float outsideX = modal.x + modal.width / 2;
+            float outsideY = modal.y + modal.height + 8 * scale;
+            SpriteBatch batch = (SpriteBatch) field("batch").get(app);
+            Object previousShader = batch.getShader();
+            Rectangle row = ((Rectangle[]) field("navRows").get(app))[GameState.Action.RESEARCH.ordinal()];
+            tap(app, row);
+            assertEquals(GameState.Action.RESEARCH, game.getSelectedAction());
+            // Both samples use Details chrome, which replaces the map frame.
+            Method drawBackdrop = WorldDominationGame.class
+                    .getDeclaredMethod("drawPanelsAndMap", boolean.class);
+            drawBackdrop.setAccessible(true);
+            drawBackdrop.invoke(app, false);
+            int outsideBefore = pixel(app, outsideX, outsideY);
+            render(app);
+            assertEquals("Oversized source backing cannot overwrite the top HUD", outsideBefore,
+                    pixel(app, outsideX, outsideY));
+            assertSame("Restore the caller's shader", previousShader, batch.getShader());
+            assertFalse("Restore scissor state after the menu", Gdx.gl.glIsEnabled(GL20.GL_SCISSOR_TEST));
+            // Render the same source clip with scissoring omitted to prove this
+            // sample distinguishes an oversized draw from the normal clipped draw.
+            FlashCenterUiRenderer center = (FlashCenterUiRenderer) field("centerUiRenderer").get(app);
+            int[] researchFrames = (int[]) field("researchFrameIndexes").get(app);
+            batch.begin();
+            try {
+                assertTrue(center.draw(batch, art, modal, FlashCenterUiRenderer.RESEARCH_FRAME,
+                        game.getHuman().getReligionCode(), researchFrames, false));
+            } finally {
+                batch.end();
+            }
+            assertNotEquals("Unclipped source backing must reach the outside sample",
+                    outsideBefore, pixel(app, outsideX, outsideY));
+            render(app);
+            int white = pixel(app, modal.x + 300 * scale,
+                    modal.y + modal.height - 132 * scale);
+            int red = white >>> 24 & 255, green = white >>> 16 & 255, blue = white >>> 8 & 255;
+            assertTrue("Source white list bar must not remain orange: " + Integer.toHexString(white),
+                    red > 180 && green > 180 && blue > 180
+                            && Math.abs(red - green) < 12 && Math.abs(green - blue) < 12);
+            Vector2 cancel = sourcePoint(app, modal, 255.7f, 394.5f);
+            Vector2 accept = sourcePoint(app, modal, 506.7f, 394.5f);
+            assertTrue("The empty source Cancel area shows its orange backing",
+                    sourceFooterAreaIsBlank(app, modal, 228.2f));
+            assertTrue("The empty source Accept area shows its orange backing",
+                    sourceFooterAreaIsBlank(app, modal, 479.2f));
+            int initialFunds = game.getTurnMoneyMillions();
+            java.util.List<String> messages = new java.util.ArrayList<>(game.getMessages());
+            tap(app, cancel);
+            tap(app, accept);
+            assertEquals(GameState.Action.RESEARCH, game.getSelectedAction());
+            assertTrue(field("modalOpen").getBoolean(app));
+            assertEquals(0, game.getQueuedActionCount());
+            assertEquals(initialFunds, game.getTurnMoneyMillions());
+            assertEquals(messages, game.getMessages());
+            capture(app, "source-technology-original-empty.png");
+            String[] choices = (String[]) field("researchChoiceByCard").get(app);
+            Rectangle[] cards = (Rectangle[]) field("technologyCards").get(app);
+            int available = -1;
+            for (int i = 0; i < choices.length; i++)
+                if (choices[i] != null && game.isResearchAvailable(choices[i])) { available = i; break; }
+            assertTrue(available >= 0);
+            String technology = choices[available];
+            int cost = game.getTechnologyCost(technology);
+            tap(app, cards[available]);
+            assertTrue(game.isResearchTechnologySelected(technology));
+            capture(app, "source-technology-original-selected.png");
+            // The same oracle must reject the old always-visible state in both regions.
+            assertFalse("Populated Cancel reveals the authored button",
+                    sourceFooterAreaIsBlank(app, modal, 228.2f));
+            assertFalse("Populated Accept reveals the authored button",
+                    sourceFooterAreaIsBlank(app, modal, 479.2f));
+            tap(app, cards[available]);
+            render(app);
+            assertTrue("Deselecting the last item hides Cancel again",
+                    sourceFooterAreaIsBlank(app, modal, 228.2f));
+            assertTrue("Deselecting the last item hides Accept again",
+                    sourceFooterAreaIsBlank(app, modal, 479.2f));
+            tap(app, cards[available]);
+            tap(app, cancel);
+            assertNull(game.getSelectedAction());
+            assertEquals(initialFunds, game.getTurnMoneyMillions());
+            tap(app, row);
+            tap(app, cards[available]);
+            render(app);
+            assertSourceResearchFields(app, game, choices, cards, available);
+            assertMinifiedSelectedTextRetainsWhiteInk(app);
+            int funds = game.getTurnMoneyMillions();
+            tap(app, accept);
+            assertEquals(GameState.Action.RESEARCH, game.getQueuedAction(0));
+            assertEquals(funds - cost, game.getTurnMoneyMillions());
+            assertEquals(GL20.GL_NO_ERROR, Gdx.gl.glGetError());
+        });
+    }
+
+    @Test public void researchCardPressOwnsTheFullGesture() throws Exception {
+        withResearchOpen((app, game, modal, cues) -> {
+            int funds = game.getTurnMoneyMillions();
+            Vector2 firstCard = sourcePoint(app, modal, FIRST_CARD_X, FIRST_CARD_Y);
+            // Source phone traces cross the first card, reach tech2, and leave the panel.
+            // Exercise the same motion with a release over the now-visible Accept, too.
+            Vector2[] destinations = {
+                    sourcePoint(app, modal, 299.049f, FIRST_CARD_Y),
+                    sourcePoint(app, modal, 272.431f, 247.115f),
+                    sourcePoint(app, modal, 506.7f, 394.5f),
+                    new Vector2(1f, firstCard.y)
+            };
+            String[] releaseTargets = {"same card", "another card", "Accept", "outside panel"};
+            for (int i = 0; i < destinations.length; i++) {
+                String target = releaseTargets[i];
+                int priorCues = cues.voices.size();
+                press(app, firstCard);
+                assertResearchDraft("Press before dragging to " + target, game, funds, true);
+                assertEquals("One selection cue on press", priorCues + 1, cues.voices.size());
+                if (i == 0) {
+                    capture(app, "source-research-card-pressed.png");
+                    assertFalse("The authored Accept button is already drawn before release",
+                            sourceFooterAreaIsBlank(app, modal, 479.2f));
+                }
+                drag(app, destinations[i]);
+                assertResearchDraft("Drag to " + target, game, funds, true);
+                assertEquals("No repeat cue during the drag", priorCues + 1, cues.voices.size());
+                release(app, destinations[i]);
+                assertResearchDraft("Release over " + target, game, funds, true);
+                assertEquals("No repeat cue on release", priorCues + 1, cues.voices.size());
+                if (i == destinations.length - 1) {
+                    capture(app, "source-research-card-after-drag.png");
+                    assertFalse("The authored Accept button stays visible after leaving the panel",
+                            sourceFooterAreaIsBlank(app, modal, 479.2f));
+                }
+
+                press(app, firstCard);
+                assertResearchDraft("Second press deselects immediately", game, funds, false);
+                assertEquals("One cue for deselection", priorCues + 2, cues.voices.size());
+                release(app, firstCard);
+                assertResearchDraft("Release preserves deselection", game, funds, false);
+                assertEquals("No cue on deselection release", priorCues + 2, cues.voices.size());
+            }
+
+            Rectangle researchRow = ((Rectangle[]) field("navRows").get(app))[GameState.Action.RESEARCH.ordinal()];
+            Vector2 navigation = screenCenter(app, researchRow);
+            tap(app, firstCard);
+            int priorCues = cues.voices.size();
+            press(app, sourcePoint(app, modal, 255.7f, 394.5f));
+            assertNull("Cancel clears the draft on press", game.getSelectedAction());
+            assertTrue(game.getSelectedResearchTechnologies().isEmpty());
+            assertEquals(0, game.getQueuedActionCount());
+            assertEquals(funds, game.getTurnMoneyMillions());
+            assertEquals("Cancel plays one authored footer cue", priorCues + 1, cues.voices.size());
+            assertEquals(OriginalAudio.Cue.ACTION_ACCEPT, cues.voices.get(priorCues).cue);
+            release(app, navigation);
+            assertNull("Cancel release does not reopen Research", game.getSelectedAction());
+            assertEquals("Cancel release is silent", priorCues + 1, cues.voices.size());
+
+            tap(app, navigation);
+            tap(app, firstCard);
+            priorCues = cues.voices.size();
+            press(app, sourcePoint(app, modal, 506.7f, 394.5f));
+            assertNull("Accept closes Research on press", game.getSelectedAction());
+            assertEquals(1, game.getQueuedActionCount());
+            assertEquals(GameState.Action.RESEARCH, game.getQueuedAction(0));
+            assertEquals(funds - 10, game.getTurnMoneyMillions());
+            assertEquals("Accept plays one authored footer cue", priorCues + 1, cues.voices.size());
+            assertEquals(OriginalAudio.Cue.ACTION_ACCEPT, cues.voices.get(priorCues).cue);
+            release(app, navigation);
+            assertNull("Accept release does not reopen Research", game.getSelectedAction());
+            assertEquals(1, game.getQueuedActionCount());
+            assertEquals(funds - 10, game.getTurnMoneyMillions());
+            assertEquals("Accept release is silent", priorCues + 1, cues.voices.size());
+        });
+    }
+
+    @Test public void researchCardRightEdgeMatchesSource() throws Exception {
+        withResearchOpen((app, game, modal, cues) -> {
+            int funds = game.getTurnMoneyMillions();
+            // Python at 1194x552 maps (501, 174) to this point, inside tech1's right
+            // edge at 328.76875. The old 111-point Android box ended at 325.05.
+            Vector2 sourceEdge = sourcePoint(app, modal, 327.383f, FIRST_CARD_Y);
+            Vector2 outsideEdge = sourcePoint(app, modal, 331f, FIRST_CARD_Y);
+            press(app, sourceEdge);
+            assertResearchDraft("Authored right edge selects tech1 on press", game, funds, true);
+            assertEquals("Right edge emits one selection cue", 1, cues.voices.size());
+            capture(app, "source-research-card-right-edge.png");
+            release(app, sourceEdge);
+            assertResearchDraft("Right-edge release keeps the existing draft", game, funds, true);
+            assertEquals("Right-edge release is silent", 1, cues.voices.size());
+            press(app, sourceEdge);
+            assertResearchDraft("The same right edge deselects tech1 on a new press", game, funds, false);
+            release(app, sourceEdge);
+            assertEquals("Right-edge deselection emits one cue", 2, cues.voices.size());
+
+            press(app, outsideEdge);
+            assertResearchDraft("Press just outside the authored right edge", game, funds, false);
+            drag(app, sourceEdge);
+            release(app, sourceEdge);
+            assertResearchDraft("Arriving at the card on release cannot select it", game, funds, false);
+            assertEquals("The gesture started outside the card and is silent", 2, cues.voices.size());
+        });
+    }
+
+    @Test public void lockedResearchCardWarnsOnPressAndRetainsDraft() throws Exception {
+        withResearchOpen((app, game, modal, cues) -> {
+            int funds = game.getTurnMoneyMillions();
+            Vector2 firstCard = sourcePoint(app, modal, FIRST_CARD_X, FIRST_CARD_Y);
+            Vector2 lockedCard = sourcePoint(app, modal, 382f, 224f);
+            Vector2 ok = sourcePoint(app, modal, 383.512f, 295.201f);
+            SourceActionMenuState menu = (SourceActionMenuState) field("sourceActionMenu").get(app);
+            tap(app, firstCard);
+            assertResearchDraft("Draft before locked card press", game, funds, true);
+            int priorCues = cues.voices.size();
+
+            press(app, lockedCard);
+            assertTrue("The locked card opens its warning on press", menu.isEconomyWarning(game));
+            assertEquals(EconomyWarningText.RESEARCH_SPECIAL, menu.getError());
+            assertResearchDraft("Locked press retains the draft", game, funds, true);
+            assertEquals("Locked press emits one tech cue", priorCues + 1, cues.voices.size());
+            capture(app, "source-research-card-locked-press.png");
+            drag(app, ok);
+            release(app, ok);
+            assertTrue("Release over OK cannot dismiss the warning it just opened",
+                    menu.isEconomyWarning(game));
+            assertEquals("Releasing the locked press is silent", priorCues + 1, cues.voices.size());
+            tap(app, firstCard);
+            assertTrue("A card behind the warning cannot handle presses", menu.isEconomyWarning(game));
+            assertResearchDraft("Obscured card keeps its selection", game, funds, true);
+            assertEquals("The obscured card is silent", priorCues + 1, cues.voices.size());
+            press(app, ok);
+            assertFalse("A separate OK press dismisses the warning", menu.isEconomyWarning(game));
+            assertResearchDraft("OK restores the original draft", game, funds, true);
+            assertEquals("OK press is silent", priorCues + 1, cues.voices.size());
+            capture(app, "source-research-card-warning-dismissed.png");
+            release(app, firstCard);
+            assertResearchDraft("OK release cannot retarget the restored card", game, funds, true);
+            assertEquals("OK release is silent", priorCues + 1, cues.voices.size());
+        });
+    }
+
+    private interface ResearchCheck {
+        void run(WorldDominationGame app, GameState game, Rectangle modal, SourceBattleAudioProbe cues)
+                throws Exception;
+    }
+
+    private static void withResearchOpen(ResearchCheck check) throws Exception {
+        withGame(4, (app, game) -> {
+            assertEquals("Normal-difficulty source fixture starts with 65 million", 65, game.getTurnMoneyMillions());
+            tap(app, ((Rectangle[]) field("navRows").get(app))[GameState.Action.RESEARCH.ordinal()]);
+            render(app);
+            assertEquals(GameState.Action.RESEARCH, game.getSelectedAction());
+            assertTrue(field("modalOpen").getBoolean(app));
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            boolean restoreDisabled = !audio.isSoundEnabled();
+            if (restoreDisabled) audio.toggleSound();
+            try (SourceBattleAudioProbe cues = new SourceBattleAudioProbe(audio)) {
+                cues.instrumentOneShot(OriginalAudio.Cue.UNIT_SELECT, "59_interface_select unit bleep.wav");
+                cues.instrumentOneShot(OriginalAudio.Cue.ACTION_ACCEPT, "64_interface_Accept action bleep.wav");
+                check.run(app, game, (Rectangle) field("modal").get(app), cues);
+            } finally {
+                if (restoreDisabled) audio.toggleSound();
+            }
+        });
+    }
+
+    private interface GameCheck {
+        void run(WorldDominationGame app, GameState game) throws Exception;
+    }
+
+    private static void withGame(int opponentCount, GameCheck check) throws Exception {
         try (GameActivityScenario scenario = GameActivityScenario.launch(MainActivity.class)) {
             CountDownLatch done = new CountDownLatch(1);
             AtomicReference<Throwable> failure = new AtomicReference<>();
             scenario.onActivity(activity -> Gdx.app.postRunnable(() -> {
                 try {
                     WorldDominationGame app = (WorldDominationGame) Gdx.app.getApplicationListener();
-                    invoke(app, "initializeGameplayAssets");
-                    OriginalFlashAnimationAssets art = (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
-                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-                    while (!art.areCenterUiAssetsLoaded() && System.nanoTime() < deadline) {
-                        art.update(); Thread.sleep(10);
-                    }
-                    assertTrue("Load the original research artwork", art.areCenterUiAssetsLoaded());
-                    Object splash = field("splashState").get(app);
-                    splash.getClass().getMethod("dismiss").invoke(splash);
-                    GameSetup setup = new GameSetup(0L); setup.toggleOpponent(0);
-                    GameState game = new GameState(setup);
-                    field("game").set(app, game); field("modalOpen").setBoolean(app, false);
-                    render(app);
-                    Rectangle modal = (Rectangle) field("modal").get(app);
-                    float scale = modal.width / 365;
-                    float outsideX = modal.x + modal.width / 2;
-                    float outsideY = modal.y + modal.height + 8 * scale;
-                    SpriteBatch batch = (SpriteBatch) field("batch").get(app);
-                    Object previousShader = batch.getShader();
-                    Rectangle row = ((Rectangle[]) field("navRows").get(app))[GameState.Action.RESEARCH.ordinal()];
-                    tap(app, row);
-                    assertEquals(GameState.Action.RESEARCH, game.getSelectedAction());
-                    // Both samples use Details chrome, which replaces the map frame.
-                    Method drawBackdrop = WorldDominationGame.class
-                            .getDeclaredMethod("drawPanelsAndMap", boolean.class);
-                    drawBackdrop.setAccessible(true);
-                    drawBackdrop.invoke(app, false);
-                    int outsideBefore = pixel(app, outsideX, outsideY);
-                    render(app);
-                    assertEquals("Oversized source backing cannot overwrite the top HUD", outsideBefore,
-                            pixel(app, outsideX, outsideY));
-                    assertSame("Restore the caller's shader", previousShader, batch.getShader());
-                    assertFalse("Restore scissor state after the menu", Gdx.gl.glIsEnabled(GL20.GL_SCISSOR_TEST));
-                    // Render the same source clip with scissoring omitted to prove this
-                    // sample distinguishes an oversized draw from the normal clipped draw.
-                    FlashCenterUiRenderer center = (FlashCenterUiRenderer) field("centerUiRenderer").get(app);
-                    int[] researchFrames = (int[]) field("researchFrameIndexes").get(app);
-                    batch.begin();
-                    try {
-                        assertTrue(center.draw(batch, art, modal, FlashCenterUiRenderer.RESEARCH_FRAME,
-                                game.getHuman().getReligionCode(), researchFrames, false));
-                    } finally {
-                        batch.end();
-                    }
-                    assertNotEquals("Unclipped source backing must reach the outside sample",
-                            outsideBefore, pixel(app, outsideX, outsideY));
-                    render(app);
-                    int white = pixel(app, modal.x + 300 * scale,
-                            modal.y + modal.height - 132 * scale);
-                    int red = white >>> 24 & 255, green = white >>> 16 & 255, blue = white >>> 8 & 255;
-                    assertTrue("Source white list bar must not remain orange: " + Integer.toHexString(white),
-                            red > 180 && green > 180 && blue > 180
-                                    && Math.abs(red - green) < 12 && Math.abs(green - blue) < 12);
-                    Vector2 cancel = sourcePoint(app, modal, 255.7f, 394.5f);
-                    Vector2 accept = sourcePoint(app, modal, 506.7f, 394.5f);
-                    assertTrue("The empty source Cancel area shows its orange backing",
-                            sourceFooterAreaIsBlank(app, modal, 228.2f));
-                    assertTrue("The empty source Accept area shows its orange backing",
-                            sourceFooterAreaIsBlank(app, modal, 479.2f));
-                    int initialFunds = game.getTurnMoneyMillions();
-                    java.util.List<String> messages = new java.util.ArrayList<>(game.getMessages());
-                    tap(app, cancel);
-                    tap(app, accept);
-                    assertEquals(GameState.Action.RESEARCH, game.getSelectedAction());
-                    assertTrue(field("modalOpen").getBoolean(app));
-                    assertEquals(0, game.getQueuedActionCount());
-                    assertEquals(initialFunds, game.getTurnMoneyMillions());
-                    assertEquals(messages, game.getMessages());
-                    capture(app, "source-technology-original-empty.png");
-                    String[] choices = (String[]) field("researchChoiceByCard").get(app);
-                    Rectangle[] cards = (Rectangle[]) field("technologyCards").get(app);
-                    int available = -1;
-                    for (int i = 0; i < choices.length; i++)
-                        if (choices[i] != null && game.isResearchAvailable(choices[i])) { available = i; break; }
-                    assertTrue(available >= 0);
-                    String technology = choices[available];
-                    int cost = game.getTechnologyCost(technology);
-                    tap(app, cards[available]);
-                    assertTrue(game.isResearchTechnologySelected(technology));
-                    capture(app, "source-technology-original-selected.png");
-                    // The same oracle must reject the old always-visible state in both regions.
-                    assertFalse("Populated Cancel reveals the authored button",
-                            sourceFooterAreaIsBlank(app, modal, 228.2f));
-                    assertFalse("Populated Accept reveals the authored button",
-                            sourceFooterAreaIsBlank(app, modal, 479.2f));
-                    tap(app, cards[available]);
-                    render(app);
-                    assertTrue("Deselecting the last item hides Cancel again",
-                            sourceFooterAreaIsBlank(app, modal, 228.2f));
-                    assertTrue("Deselecting the last item hides Accept again",
-                            sourceFooterAreaIsBlank(app, modal, 479.2f));
-                    tap(app, cards[available]);
-                    tap(app, cancel);
-                    assertNull(game.getSelectedAction());
-                    assertEquals(initialFunds, game.getTurnMoneyMillions());
-                    tap(app, row);
-                    tap(app, cards[available]);
-                    render(app);
-                    assertSourceResearchFields(app, game, choices, cards, available);
-                    assertMinifiedSelectedTextRetainsWhiteInk(app);
-                    int funds = game.getTurnMoneyMillions();
-                    tap(app, accept);
-                    assertEquals(GameState.Action.RESEARCH, game.getQueuedAction(0));
-                    assertEquals(funds - cost, game.getTurnMoneyMillions());
-                    assertEquals(GL20.GL_NO_ERROR, Gdx.gl.glGetError());
+                    check.run(app, prepareGame(app, opponentCount));
                 } catch (Throwable error) { failure.set(error); }
                 finally { done.countDown(); }
             }));
-            assertTrue("Original research UI timed out", done.await(60, TimeUnit.SECONDS));
-            if (failure.get() != null) throw new AssertionError("Original research UI", failure.get());
+            assertTrue("Research UI timed out", done.await(60, TimeUnit.SECONDS));
+            if (failure.get() != null) throw new AssertionError("Research UI", failure.get());
         }
+    }
+
+    private static GameState prepareGame(WorldDominationGame app, int opponentCount) throws Exception {
+        invoke(app, "initializeGameplayAssets");
+        OriginalFlashAnimationAssets art = (OriginalFlashAnimationAssets) field("flashAnimationAssets").get(app);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (!art.areCenterUiAssetsLoaded() && System.nanoTime() < deadline) {
+            art.update();
+            Thread.sleep(10);
+        }
+        assertTrue("Load the original research artwork", art.areCenterUiAssetsLoaded());
+        assertTrue("Research cards are ready to handle input", art.areResearchAssetsLoaded());
+        Object splash = field("splashState").get(app);
+        splash.getClass().getMethod("dismiss").invoke(splash);
+        GameSetup setup = new GameSetup(0L);
+        for (int leader = 0; leader < opponentCount; leader++) setup.toggleOpponent(leader);
+        GameState game = new GameState(setup);
+        field("game").set(app, game);
+        field("modalOpen").setBoolean(app, false);
+        render(app);
+        return game;
+    }
+
+    private static void assertResearchDraft(String event, GameState game, int funds, boolean rocketSelected) {
+        assertEquals(event, GameState.Action.RESEARCH, game.getSelectedAction());
+        assertEquals(event, rocketSelected ? List.of("rocket2") : List.of(), game.getSelectedResearchTechnologies());
+        assertEquals(event, rocketSelected ? 10 : 0, game.getSelectedResearchCostMillions());
+        assertEquals(event, funds, game.getTurnMoneyMillions());
+        assertEquals(event, 0, game.getQueuedActionCount());
     }
 
     private static void assertSourceResearchFields(WorldDominationGame app, GameState game,
@@ -428,14 +629,33 @@ public final class TechnologyUiInstrumentedTest {
         }
     }
     private static void tap(WorldDominationGame app, Rectangle bounds) throws Exception {
-        Vector2 screen = ((Viewport) field("viewport").get(app))
+        tap(app, screenCenter(app, bounds));
+    }
+
+    private static Vector2 screenCenter(WorldDominationGame app, Rectangle bounds) throws Exception {
+        return ((Viewport) field("viewport").get(app))
                 .project(new Vector2(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
-        tap(app, screen);
     }
 
     private static void tap(WorldDominationGame app, Vector2 screen) {
-        int x = Math.round(screen.x), y = Gdx.graphics.getHeight() - Math.round(screen.y);
-        app.touchDown(x, y, 0, 0); app.touchUp(x, y, 0, 0);
+        press(app, screen);
+        release(app, screen);
+    }
+
+    private static void press(WorldDominationGame app, Vector2 screen) {
+        app.touchDown(Math.round(screen.x), touchY(screen), 0, 0);
+    }
+
+    private static void drag(WorldDominationGame app, Vector2 screen) {
+        app.touchDragged(Math.round(screen.x), touchY(screen), 0);
+    }
+
+    private static void release(WorldDominationGame app, Vector2 screen) {
+        app.touchUp(Math.round(screen.x), touchY(screen), 0, 0);
+    }
+
+    private static int touchY(Vector2 screen) {
+        return Gdx.graphics.getHeight() - Math.round(screen.y);
     }
     private static int pixel(WorldDominationGame app, float x, float y) throws Exception {
         Vector2 screen = ((Viewport) field("viewport").get(app)).project(new Vector2(x, y));

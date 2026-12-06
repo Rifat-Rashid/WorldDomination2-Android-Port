@@ -10,19 +10,23 @@ public final class TechnologyScreenLayout {
     public static final float SOURCE_ORIGIN_Y = 1.05f;
     public static final float ART_WIDTH = 365f;
     public static final float ART_HEIGHT = 275f;
-    // Hit areas run down the left column first, then across the other columns.
+    // Cards run down the left column first, then across the other columns.
     private static final int[] SOURCE_GROUP_ORDER = {1, 6, 4, 5, 7, 2, 3};
-    // Flash instances tech1..tech7 are rockets, aircraft, carriers, warheads,
-    // bioloads, infantry and intelligence, independently of their screen order.
+    // Flash instances tech1..tech7 follow timeline depth rather than screen order.
     private static final int[] CARD_BY_FLASH_CLIP = {0, 1, 4, 5, 6, 2, 3};
     private static final float[] SOURCE_X = {14f, 15f, 14f, 14f, 145f, 245f, 245f};
     private static final float[] SOURCE_Y = {39f, 92f, 141f, 194f, 38f, 36f, 80f};
-    private static final float[] SOURCE_WIDTH = {111f, 111f, 111f, 111f, 96f, 110f, 110f};
-    private static final float[] SOURCE_HEIGHT = {50f, 46f, 50f, 50f, 89f, 42f, 47f};
-    private static final float SELECTED_LEFT = 126f;
-    private static final float SELECTED_BOTTOM = 130f;
-    private static final float SELECTED_WIDTH = 230f;
-    private static final float SELECTED_HEIGHT = 112f;
+    // Live clip bounds (left, top, right, bottom) in the (205, 135, 365, 275) phone crop.
+    // Every authored frame, including locked, selected and completed cards, has these bounds.
+    private static final double[][] CARD_HIT_BOUNDS = {
+            {9.55, 41, 123.76875, 89.65},
+            {10.05, 94.05, 124.26875, 129.4},
+            {9.05, 143.05, 123.7875, 187.6},
+            {9.05, 196.65, 124.034375, 237.2},
+            {140.05, 41.5, 223.08123474121095, 123.05},
+            {240.55, 39.55, 354.76875, 81.3485290527344},
+            {240.55, 83.05, 354.76875, 124.8485290527344}
+    };
     private static final float STANDARD_COST_FIELD_X = 43.2f;
     private static final float STANDARD_COST_FIELD_Y = 2.2f;
     private static final float INFANTRY_COST_FIELD_Y = 1.7f;
@@ -104,24 +108,17 @@ public final class TechnologyScreenLayout {
         return SOURCE_ORIGIN_Y + ESTIMATED_TOTAL_FIELD_Y + 2f;
     }
 
+    /** Source control bounds in world coordinates. Rectangle.contains includes all four edges. */
     public static Rectangle setCardBounds(int cardIndex, Rectangle modal, Rectangle output) {
         checkCard(cardIndex);
         float scaleX = modal.width / ART_WIDTH;
         float scaleY = modal.height / ART_HEIGHT;
-        return output.set(modal.x + (SOURCE_ORIGIN_X + SOURCE_X[cardIndex]) * scaleX,
-                modal.y + modal.height - (SOURCE_ORIGIN_Y + SOURCE_Y[cardIndex] + SOURCE_HEIGHT[cardIndex])
-                        * scaleY,
-                SOURCE_WIDTH[cardIndex] * scaleX,
-                SOURCE_HEIGHT[cardIndex] * scaleY);
-    }
-
-    public static Rectangle setSelectedBounds(Rectangle modal, Rectangle output) {
-        float scaleX = modal.width / ART_WIDTH;
-        float scaleY = modal.height / ART_HEIGHT;
-        return output.set(modal.x + (SOURCE_ORIGIN_X + SELECTED_LEFT) * scaleX,
-                modal.y + (ART_HEIGHT - SOURCE_ORIGIN_Y - SELECTED_BOTTOM - SELECTED_HEIGHT) * scaleY,
-                SELECTED_WIDTH * scaleX,
-                SELECTED_HEIGHT * scaleY);
+        double[] bounds = CARD_HIT_BOUNDS[cardIndex];
+        float left = (float) (modal.x + bounds[0] * scaleX);
+        float top = (float) (modal.y + modal.height - bounds[1] * scaleY);
+        float right = (float) (modal.x + bounds[2] * scaleX);
+        float bottom = (float) (modal.y + modal.height - bounds[3] * scaleY);
+        return output.set(left, bottom, right - left, top - bottom);
     }
 
     /** Authored button bounds in the (205, 135, 365, 275) phone crop. */

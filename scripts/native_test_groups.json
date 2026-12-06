@@ -422,6 +422,18 @@
       "originalResearchIsClippedWhiteTintedAndTouchAligned"
     ],
     [
+      "com.example.worlddomination.game.rendering.TechnologyUiInstrumentedTest",
+      "researchCardPressOwnsTheFullGesture"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.TechnologyUiInstrumentedTest",
+      "researchCardRightEdgeMatchesSource"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.TechnologyUiInstrumentedTest",
+      "lockedResearchCardWarnsOnPressAndRetainsDraft"
+    ],
+    [
       "com.example.worlddomination.game.rendering.BattlefieldFlagsInstrumentedTest",
       "flagsUseSelectedColorsAnimateAndRemoveUnusedBakedFlags"
     ],
