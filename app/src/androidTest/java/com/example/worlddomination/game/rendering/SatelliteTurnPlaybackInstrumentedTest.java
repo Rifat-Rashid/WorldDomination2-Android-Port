@@ -103,6 +103,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
                     advance(app);
                 }
                 assertFalse("Legacy satellite playback hands off", playback.isBlockingInput());
+                assertEquals("Source handoff with the saved launch location", 554, probe.tick);
                 probe.assertRegistryCleared();
             } finally {
                 if (!soundWasEnabled) audio.toggleSound();
@@ -159,6 +160,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
                     }
                 }
                 assertFalse("Space preparation hands off", playback.isBlockingInput());
+                assertEquals("Source preparation handoff", 431, probe.tick);
                 assertEquals(1, probe.voices.size());
                 SourceBattleAudioProbe.Voice voice = probe.voices.get(0);
                 assertEquals(117, voice.start);
@@ -198,6 +200,7 @@ public final class SatelliteTurnPlaybackInstrumentedTest {
                     }
                 }
                 assertFalse("Satellite strike hands off", playback.isBlockingInput());
+                assertEquals("Source satellite handoff", 576, probe.tick);
             } finally {
                 if (outputWasMuted) audio.toggleOutputMuted();
                 if (!soundWasEnabled) audio.toggleSound();
