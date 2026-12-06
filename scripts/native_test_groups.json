@@ -499,6 +499,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "showingMapDuringNonTargetingActionsKeepsCityButtonsInactive"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "phoneMapAndDetailsKeepDraftsAndRestoreBattlefield"
     ],
     [
