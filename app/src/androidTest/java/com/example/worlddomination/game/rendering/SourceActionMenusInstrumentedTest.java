@@ -458,7 +458,8 @@ public final class SourceActionMenusInstrumentedTest {
 
                 int priorCues = cues.voices.size();
                 app.touchDown((int) accept.x, (int) accept.y, 0, 0);
-                assertEquals("The phone's Accept tap queues on release", 0, state.getQueuedActionCount());
+                assertEquals("The authored center Accept queues on press", 1, state.getQueuedActionCount());
+                assertEquals(priorCues + 1, cues.voices.size());
                 app.touchUp((int) accept.x, (int) accept.y, 0, 0);
                 assertEquals(1, state.getQueuedActionCount());
                 assertEquals(GameState.Action.PROPAGANDA, state.getQueuedAction(0));
@@ -663,6 +664,41 @@ public final class SourceActionMenusInstrumentedTest {
     private static Vector2 screenTouch(Viewport viewport, Vector2 world) {
         Vector2 screen = viewport.project(world);
         return screen.set(Math.round(screen.x), Gdx.graphics.getHeight() - Math.round(screen.y));
+    }
+
+    @Test public void diplomacyCenterControlsOwnEachPressAcrossPanelChanges() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = installFourRivalTargetingMatch(app);
+            begin(app, GameState.Action.DIPLOMACY);
+            Viewport viewport = (Viewport) field("viewport").get(app);
+            Vector2 leader = screenTouch(viewport, sourcePoint(app, 50, 80));
+            Vector2 offer = screenTouch(viewport, sourcePoint(app, 70, 169));
+            Vector2 accept = screenTouch(viewport, sourcePoint(app, 307, 258));
+            Vector2 cancel = screenTouch(viewport, sourcePoint(app, 55, 258));
+            app.touchDown((int) leader.x, (int) leader.y, 0, 0);
+            assertTrue("The portrait chooses the rival on press", menu(app).hasLeader());
+            assertEquals(1, game.getSelectedTargetPlayer());
+            app.touchDragged((int) offer.x, (int) offer.y, 0);
+            app.touchUp((int) offer.x, (int) offer.y, 0, 0);
+            assertFalse(menu(app).hasOption());
+
+            app.touchDown((int) offer.x, (int) offer.y, 0, 0);
+            assertTrue("The offer is selected on press", menu(app).hasOption());
+            assertEquals(0, game.getSelectedDiplomacyOption());
+            app.touchUp((int) accept.x, (int) accept.y, 0, 0);
+            assertEquals(0, game.getQueuedActionCount());
+
+            int budget = game.getHuman().turnMoneyMillions;
+            app.touchDown((int) accept.x, (int) accept.y, 0, 0);
+            assertEquals(GameState.Action.DIPLOMACY, game.getQueuedAction(0));
+            assertEquals(1, game.getQueuedTargetPlayer(0));
+            assertEquals(budget - 10, game.getHuman().turnMoneyMillions);
+            byte[] settled = GameSaveCodec.encode(game);
+            app.touchDragged((int) cancel.x, (int) cancel.y, 0);
+            app.touchUp((int) cancel.x, (int) cancel.y, 0, 0);
+            assertArrayEquals("Releasing over Cancel cannot change the accepted offer",
+                    settled, GameSaveCodec.encode(game));
+        });
     }
 
 
@@ -1424,9 +1460,14 @@ public final class SourceActionMenusInstrumentedTest {
                 GameState game = fresh(app);
                 begin(app, GameState.Action.RESOURCES);
                 played.clear();
-                tap(app, (Rectangle) field("modalCancel").get(app));
+                Viewport viewport = (Viewport) field("viewport").get(app);
+                Rectangle resourceCancel = (Rectangle) field("modalCancel").get(app);
+                Vector2 cancel = screenTouch(viewport, resourceCancel.getCenter(new Vector2()));
+                app.touchDown((int) cancel.x, (int) cancel.y, 0, 0);
                 assertNull(game.getSelectedAction());
                 assertCancelCue("Resources Details", played);
+                app.touchUp((int) cancel.x, (int) cancel.y, 0, 0);
+                assertTrue("Release after cancelling Resources is silent", played.isEmpty());
 
                 begin(app, GameState.Action.MASS_MEDIA);
                 played.clear();
@@ -1438,10 +1479,13 @@ public final class SourceActionMenusInstrumentedTest {
                 assertEquals(0, game.getQueuedActionCount());
                 assertTrue("MAP and console taps are silent", played.isEmpty());
                 showDetails(app);
-                sourceTap(app, 55, 258);
+                cancel = screenTouch(viewport, sourcePoint(app, 55, 258));
+                app.touchDown((int) cancel.x, (int) cancel.y, 0, 0);
                 assertNull(game.getSelectedAction());
                 assertEquals(0, game.getQueuedActionCount());
                 assertCancelCue("Mass Media Details", played);
+                app.touchUp((int) cancel.x, (int) cancel.y, 0, 0);
+                assertTrue("Release after cancelling Mass Media is silent", played.isEmpty());
 
                 begin(app, GameState.Action.PROPAGANDA);
                 played.clear();
@@ -1520,10 +1564,14 @@ public final class SourceActionMenusInstrumentedTest {
         render(app);
         tap(app, (Rectangle) field("actionMapButton").get(app));
         played.clear();
-        sourceTap(app, 55, 258);
+        Viewport viewport = (Viewport) field("viewport").get(app);
+        Vector2 cancel = screenTouch(viewport, sourcePoint(app, 55, 258));
+        app.touchDown((int) cancel.x, (int) cancel.y, 0, 0);
         assertNull(game.getPendingHumanDiplomacyProposal());
         assertFalse(game.getHuman().hasCeasefireWith(2));
         assertCancelCue("Reject incoming diplomacy", played);
+        app.touchUp((int) cancel.x, (int) cancel.y, 0, 0);
+        assertTrue("Releasing an answered proposal is silent", played.isEmpty());
     }
 
     private static void assertCancelCue(String control, List<OriginalAudio.Cue> played) {

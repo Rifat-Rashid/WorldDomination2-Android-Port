@@ -495,6 +495,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "diplomacyCenterControlsOwnEachPressAcrossPanelChanges"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "phoneMapAndDetailsKeepDraftsAndRestoreBattlefield"
     ],
     [

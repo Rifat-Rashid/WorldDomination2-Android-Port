@@ -4671,21 +4671,20 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (settingsMenu.isOpen() || isOpponentPlanning()) return GESTURE_NONE;
         if (outcomeSequence.isEndgameVisible()) return GESTURE_NONE;
         if (game != null && portraitPlayerAt(x, y) > 0) return GESTURE_PORTRAIT;
-        if (game != null && !helpState.isOpen() && !hasPendingHumanDiplomacy()) {
-            GameState.Action action = game.getSelectedAction();
-            if (!MatchOutcomePresentation.isFinished(game.getMatchStatus())) {
-                if (action == GameState.Action.RESEARCH && modalOpen && modal.contains(x, y)
-                        && !isResearchArtworkPending()) return GESTURE_RESEARCH;
-                if (isSelectingActionCity() && mapBounds.contains(x, y))
-                    return GESTURE_SOURCE_ACTION_PRESS;
-                if (action == GameState.Action.PREPARED_ATTACK && game.getPreparedCarrierName(0) == WeaponId.SHIP
-                        && showsActionCenterArtwork() && modal.contains(x, y)
-                        && sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu) != null)
-                    return GESTURE_SOURCE_ACTION_PRESS;
+        if (game != null && !helpState.isOpen() && !MatchOutcomePresentation.isFinished(game.getMatchStatus())) {
+            if (hasPendingHumanDiplomacy()) {
+                if (!pendingDiplomacyMapOpen && modal.contains(x, y)) return GESTURE_SOURCE_ACTION_PRESS;
+            } else if (isSelectingActionCity()) {
+                if (mapBounds.contains(x, y)) return GESTURE_SOURCE_ACTION_PRESS;
+            } else if (showsActionCenterArtwork() && modal.contains(x, y)) {
+                GameState.Action action = game.getSelectedAction();
+                if (action == GameState.Action.RESEARCH) return GESTURE_RESEARCH;
+                if (action == GameState.Action.PRODUCTION && !sourceActionMenu.isEconomyWarning(game)
+                        && productionSliderAt(x, y) >= 0) return GESTURE_PRODUCTION;
+                // Details hit-tests on press. Starting on blank artwork and releasing on a
+                // button cannot activate it, even if both points fall within the tap slop.
+                if (action != null) return GESTURE_SOURCE_ACTION_PRESS;
             }
-            if (action == GameState.Action.PRODUCTION && modalOpen
-                    && !sourceActionMenu.isEconomyWarning(game)
-                    && productionSliderAt(x, y) >= 0) return GESTURE_PRODUCTION;
         }
         if (navViewport.contains(x, y)) {
             return GESTURE_NAV;

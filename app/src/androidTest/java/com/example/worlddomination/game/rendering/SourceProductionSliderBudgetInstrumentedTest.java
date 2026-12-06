@@ -518,9 +518,13 @@ public final class SourceProductionSliderBudgetInstrumentedTest {
             if(split)assertEquals("50 % ( $ 32.500.000 )",summaries[1]);
             evidence(app,game,split,"selection");
             assertEquals(65,game.getTurnMoneyMillions());assertEquals(65,game.getHuman().moneyMillions);
-            tap(app,(Rectangle)field(WorldDominationGame.class,"modalAccept").get(app));
+            int[] accept = centerPoint(app, (Rectangle) field(WorldDominationGame.class, "productionAccept").get(app));
+            assertTrue(app.touchDown(accept[0], accept[1], 0, 0));
             assertEquals(GameState.Action.PRODUCTION,game.getQueuedAction(0));
             assertEquals(split?0:32,game.getTurnMoneyMillions());assertEquals(65,game.getHuman().moneyMillions);
+            assertTrue(app.touchUp(accept[0], accept[1], 0, 0));
+            assertEquals(1, game.getQueuedActionCount());
+            assertEquals(split ? 0 : 32, game.getTurnMoneyMillions());
             @SuppressWarnings("unchecked") List<Object> queued=(List<Object>)field(GameState.class,"queuedActions").get(game);
             Object order=queued.get(0);Field slider=order.getClass().getDeclaredField("sliderProductionBudgets");slider.setAccessible(true);
             @SuppressWarnings("unchecked") Map<String,Double> amounts=(Map<String,Double>)slider.get(order);
