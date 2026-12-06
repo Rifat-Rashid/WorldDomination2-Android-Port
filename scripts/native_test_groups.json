@@ -1402,6 +1402,10 @@
       "gameplaySaveAndReloadConsistentlyRestoreQueuedOrdersAndRandomStream"
     ],
     [
+      "com.example.worlddomination.game.rendering.SettingsSaveLoadInstrumentedTest",
+      "gameplaySaveAndReloadPreservesRivalCombatMemory"
+    ],
+    [
       "com.example.worlddomination.game.rendering.ManualSaveProcessRestartInstrumentedTest",
       "manualSaveRestoresAfterProcessDeath"
     ],

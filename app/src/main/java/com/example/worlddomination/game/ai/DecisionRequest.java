@@ -111,10 +111,10 @@ public final class DecisionRequest {
         Map<String, Object> memory = fields("own_last", game.getPriorOwnActions(actorId),
                 "last_attacker", actor.getLastAttackedByPlayerId(), "priority", preference);
         if (version >= 2) {
-            List<GameState.CombatEvent> previous = game.getPriorKnownCombat(actorId);
+            List<GameState.CombatObservation> previous = game.getPriorKnownCombat(actorId);
             List<Object> recent = new ArrayList<>(3);
             for (int index = Math.max(0, previous.size() - 3); index < previous.size(); index++) {
-                GameState.CombatEvent combat = previous.get(index);
+                GameState.CombatObservation combat = previous.get(index);
                 recent.add(fields("event", combat.type, "from", combat.attackerPlayerId,
                         "to", combat.defenderPlayerId, "city", combat.cityIndex,
                         "casualties", combat.casualtiesMillions));

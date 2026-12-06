@@ -777,6 +777,7 @@ class NativeGroupTests(unittest.TestCase):
             [name, "setupDisablesSaveAndLoadsAStoredMatch"],
             [name, "overwriteWritesOnlySelectedSlotAfterLoadCancellation"],
             [name, "gameplaySaveAndReloadConsistentlyRestoreQueuedOrdersAndRandomStream"],
+            [name, "gameplaySaveAndReloadPreservesRivalCombatMemory"],
         ], [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         folder = self.root / "android-native-a-results/reports/androidTests/beta-ui-evidence"

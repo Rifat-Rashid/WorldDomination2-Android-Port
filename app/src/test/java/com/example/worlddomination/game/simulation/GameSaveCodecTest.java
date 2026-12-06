@@ -273,7 +273,7 @@ public final class GameSaveCodecTest {
         assertThrows(IOException.class,
                 () -> GameSaveCodec.decode(new byte[GameSaveCodec.MAX_SAVE_BYTES + 1]));
         byte[] wrongVersion = valid.clone();
-        wrongVersion[7] = 3;
+        wrongVersion[7] = 4;
         assertThrows(IOException.class, () -> GameSaveCodec.decode(wrongVersion));
         byte[] corrupt = valid.clone();
         corrupt[corrupt.length - 1] ^= 1;

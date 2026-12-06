@@ -32,17 +32,30 @@ public final class GameState {
         STRIKE_INTERCEPTED
     }
 
-    public static final class CombatEvent {
+    /** What the two participants can recall when planning their next turn. */
+    public static class CombatObservation {
         public final CombatEventType type;
         public final int attackerPlayerId;
         public final int defenderPlayerId;
         public final int cityIndex;
+        public final int casualtiesMillions;
+
+        private CombatObservation(CombatEventType type, int attackerPlayerId, int defenderPlayerId,
+                                  int cityIndex, int casualtiesMillions) {
+            this.type = type;
+            this.attackerPlayerId = attackerPlayerId;
+            this.defenderPlayerId = defenderPlayerId;
+            this.cityIndex = cityIndex;
+            this.casualtiesMillions = casualtiesMillions;
+        }
+    }
+
+    public static final class CombatEvent extends CombatObservation {
         public final WeaponId weaponName;
         public final WeaponId payloadName;
         /** Source result _bioload, distinct from canonical city cloud visibility. */
         public final boolean bioload;
         public final WeaponId counterWeaponName;
-        public final int casualtiesMillions;
         /** Source action-building slot used to launch a soldier2 Apache attack (1 or 2). */
         public final int actionBuildingSlot;
         /** Source action-building slot used by the defending anti-air turret (1 or 2). */
@@ -53,14 +66,11 @@ public final class GameState {
         public final int battleStartNum;
 
         private CombatEvent(Builder builder) {
-            type = builder.type;
-            attackerPlayerId = builder.attackerPlayerId;
-            defenderPlayerId = builder.defenderPlayerId;
-            cityIndex = builder.cityIndex;
+            super(builder.type, builder.attackerPlayerId, builder.defenderPlayerId,
+                    builder.cityIndex, builder.casualtiesMillions);
             weaponName = builder.weaponName;
             payloadName = builder.payloadName;
             bioload = builder.bioload;
-            casualtiesMillions = builder.casualtiesMillions;
             counterWeaponName = builder.counterWeaponName;
             actionBuildingSlot = builder.actionBuildingSlot;
             counterActionBuildingSlot = builder.counterActionBuildingSlot;
@@ -824,7 +834,7 @@ public final class GameState {
     private final List<DiplomacyProposal> rejectedHumanDiplomacy = new ArrayList<>();
     private List<AiDiplomacyResponse> pendingAiDiplomacyResponses;
     private List<List<Action>> pendingPreviousActions = Collections.emptyList();
-    private List<CombatEvent> pendingPreviousCombat = Collections.emptyList();
+    private final List<CombatObservation> previousCombat = new ArrayList<>();
     private List<List<TurnPlan.Order>> lastCommittedOrders = Collections.emptyList();
     final Object planIdentity = new Object();
     private ReferenceRandom lastTurnBattleRandom;
@@ -996,7 +1006,7 @@ public final class GameState {
                 ? ((ReferenceRandom) random).copy() : null;
     }
 
-    private GameState(DataInput input, boolean hasExpiredShipState) throws IOException {
+    private GameState(DataInput input, int checkpointVersion) throws IOException {
         difficulty = readCheckpointInt(input, 0, 2, "difficulty");
         opponentTurnsEnabled = input.readBoolean();
         initialPlayerCount = readCheckpointInt(input, 2, players.length, "nation count");
@@ -1010,7 +1020,7 @@ public final class GameState {
         hiddenCommands.restore(flags, scoreCorrupt);
         boolean hasLivingOpponent = false;
         for (int playerId = 0; playerId < players.length; playerId++) {
-            players[playerId] = readCheckpointPlayer(input, playerId, hasExpiredShipState);
+            players[playerId] = readCheckpointPlayer(input, playerId, checkpointVersion >= 2);
             hasLivingOpponent |= playerId != 0 && players[playerId].alive;
         }
         if (!getHuman().alive || !hasLivingOpponent) {
@@ -1029,10 +1039,18 @@ public final class GameState {
             queuedActions.add(order);
         }
         readCheckpointSelection(input);
+        if (checkpointVersion >= 3) readCombatMemory(input);
     }
 
     /** Writes the platform-independent payload understood by the versioned save codec. */
     public void writeCheckpoint(DataOutput output) throws IOException {
+        writeCheckpoint(output, true);
+    }
+
+    public void writeCheckpoint(DataOutput output, boolean includeCombatMemory) throws IOException {
+        if (!includeCombatMemory && hasCombatMemory()) {
+            throw new IOException("Cannot omit combat observations from this checkpoint");
+        }
         if (isOpponentPlanningPending()) {
             throw new IOException("Cannot save while confirming a turn");
         }
@@ -1060,16 +1078,52 @@ public final class GameState {
         output.writeInt(queuedActions.size());
         for (ActionOrder order : queuedActions) writeCheckpointOrder(output, order);
         writeCheckpointSelection(output);
+        if (includeCombatMemory) {
+            output.writeInt(previousCombat.size());
+            for (CombatObservation combat : previousCombat) {
+                output.writeUTF(combat.type.name());
+                output.writeInt(combat.attackerPlayerId);
+                output.writeInt(combat.defenderPlayerId);
+                output.writeInt(combat.cityIndex);
+                output.writeInt(combat.casualtiesMillions);
+            }
+        }
     }
 
     /** Reconstructs a new match directly from a validated save payload. */
     public static GameState readCheckpoint(DataInput input) throws IOException {
-        return readCheckpoint(input, true);
+        return readCheckpoint(input, 3);
     }
 
     /** Version-one payloads did not record expired ship preparation. */
     public static GameState readCheckpoint(DataInput input, boolean hasExpiredShipState) throws IOException {
-        return new GameState(input, hasExpiredShipState);
+        return readCheckpoint(input, hasExpiredShipState ? 2 : 1);
+    }
+
+    public static GameState readCheckpoint(DataInput input, int version) throws IOException {
+        if (version < 1 || version > 3) throw new IOException("Unsupported checkpoint version");
+        return new GameState(input, version);
+    }
+
+    private void readCombatMemory(DataInput input) throws IOException {
+        // Each of the two orders per nation can launch at most three ship payloads.
+        int count = readCheckpointInt(input, 0, players.length * MAX_TURN_ACTIONS * 3,
+                "combat observation count");
+        for (int i = 0; i < count; i++) {
+            CombatEventType type = readCheckpointEnum(input.readUTF(), CombatEventType.class);
+            int from = readCheckpointInt(input, 0, players.length - 1, "combat attacker");
+            int to = readCheckpointInt(input, 0, players.length - 1, "combat defender");
+            int city = readCheckpointInt(input, 0, players[to].getCities().size() - 1, "combat city");
+            int casualties = readCheckpointInt(input, 0, Integer.MAX_VALUE, "combat casualties");
+            if (type == CombatEventType.STRIKE_INTERCEPTED && casualties != 0) {
+                throw new IOException("Invalid saved combat observation");
+            }
+            previousCombat.add(new CombatObservation(type, from, to, city, casualties));
+        }
+    }
+
+    public boolean hasCombatMemory() {
+        return !previousCombat.isEmpty();
     }
 
     private static void writeCheckpointPlayer(DataOutput output, PlayerState player)
@@ -3486,7 +3540,6 @@ public final class GameState {
             for (PlayerState actor : players) {
                 pendingPreviousActions.add(new ArrayList<>(actor.lastTurnActions));
             }
-            pendingPreviousCombat = new ArrayList<>(lastTurnCombatEvents);
         }
         // Sub_presenter.turnResults resets reports and counters for active nations.
         for (PlayerState player : players) {
@@ -3518,11 +3571,9 @@ public final class GameState {
                 : Collections.unmodifiableList(pendingPreviousActions.get(playerId));
     }
 
-    public List<CombatEvent> getPriorKnownCombat(int playerId) {
-        List<CombatEvent> visible = new ArrayList<>();
-        List<CombatEvent> previous = isOpponentPlanningPending() ? pendingPreviousCombat
-                : lastTurnCombatEvents;
-        for (CombatEvent combat : previous) {
+    public List<CombatObservation> getPriorKnownCombat(int playerId) {
+        List<CombatObservation> visible = new ArrayList<>();
+        for (CombatObservation combat : previousCombat) {
             if (combat.attackerPlayerId == playerId || combat.defenderPlayerId == playerId) {
                 visible.add(combat);
             }
@@ -3554,7 +3605,6 @@ public final class GameState {
         }
         pendingAiDiplomacyResponses = null;
         pendingPreviousActions = Collections.emptyList();
-        pendingPreviousCombat = Collections.emptyList();
         List<ActionOrder> turnOrders = new ArrayList<>(players.length * MAX_TURN_ACTIONS);
         turnOrders.addAll(queuedActions);
         for (ActionOrder order : queuedActions) {
@@ -3652,6 +3702,9 @@ public final class GameState {
                 }
             }
         }
+        // Planning can still recall this turn after the presentation clips have been discarded.
+        previousCombat.clear();
+        previousCombat.addAll(lastTurnCombatEvents);
         // turnResults expires old ready carriers even when defeat later
         // prevents updatePlayerVars_2 from settling this turn's preparations.
         expirePreparedAttacks();
