@@ -51,6 +51,71 @@ import static org.junit.Assert.*;
 /** Real viewport/touch routing for source empty-tube Skip and fixed-slot cancellation. */
 @RunWith(AndroidJUnit4.class)
 public final class ActionSlotsInstrumentedTest {
+    @Test public void turnTubesAndHatchRequireTheSameTargetOnPressAndRelease() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = prepareOpenHatch(app);
+            Rectangle[] tubes = (Rectangle[]) field("actionSlots").get(app);
+            Rectangle hatch = (Rectangle) field("confirmButton").get(app);
+            ConfirmTurnAnimation confirm = (ConfirmTurnAnimation) field("confirmTurnAnimation").get(app);
+            for (Rectangle target : new Rectangle[]{tubes[0], tubes[1], hatch}) {
+                float x = target.x + target.width / 2f;
+                Vector2 outside = screenPoint(app, x, target.y - 2f);
+                Vector2 inside = screenPoint(app, x, target.y + 2f);
+                app.touchDown((int) outside.x, (int) outside.y, 0, 0);
+                app.touchUp((int) inside.x, (int) inside.y, 0, 0);
+                assertEquals("Releasing into a tube preserves both orders", 2, game.getQueuedActionCount());
+                assertFalse("Releasing into the hatch cannot confirm", confirm.isPending());
+                app.touchDown((int) inside.x, (int) inside.y, 0, 0);
+                app.touchCancelled((int) inside.x, (int) inside.y, 0, 0);
+                app.touchUp((int) inside.x, (int) inside.y, 0, 0);
+                assertEquals("An interrupted press cannot cancel an order", 2, game.getQueuedActionCount());
+                assertFalse(confirm.isPending());
+            }
+            Vector2 first = screenPoint(app, tubes[0].x + tubes[0].width - 1f, tubes[0].y + 15f);
+            Vector2 second = screenPoint(app, tubes[1].x + 1f, tubes[1].y + 15f);
+            app.touchDown((int) first.x, (int) first.y, 0, 0);
+            app.touchUp((int) second.x, (int) second.y, 0, 0);
+            assertEquals(GameState.Action.MASS_MEDIA, game.getQueuedAction(1));
+            Rectangle panel = (Rectangle) field("actionPanel").get(app);
+            tap(app, tubes[0].x + tubes[0].width / 2f, panel.y + panel.height - 17f);
+            assertNull(game.getQueuedAction(0));
+            assertEquals(GameState.Action.MASS_MEDIA, game.getQueuedAction(1));
+        });
+    }
+
+    @Test public void leftEdgeOfOpenConfirmKeepsTheSecondOrderAndClosesTheHatch() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = prepareOpenHatch(app);
+            Rectangle hatch = (Rectangle) field("confirmButton").get(app);
+            ConfirmTurnAnimation confirm = (ConfirmTurnAnimation) field("confirmTurnAnimation").get(app);
+            capture(app, "source-open-hatch-and-two-orders.png");
+            tap(app, hatch.x + 2f, hatch.y + hatch.height / 2f);
+            assertEquals("Left bevel belongs to Confirm", 2, game.getQueuedActionCount());
+            assertTrue(confirm.isPending());
+            advance(app, 20);
+            assertEquals(1, game.getTurn());
+        });
+    }
+
+    private static GameState prepareOpenHatch(WorldDominationGame app) throws Exception {
+        GameSetup setup = new GameSetup(1L);
+        setup.setDifficulty(1);
+        assertTrue(setup.toggleOpponent(0));
+        assertTrue(setup.toggleOpponent(1));
+        GameState game = new GameState(setup);
+        Method activate = WorldDominationGame.class.getDeclaredMethod("activateGame", GameState.class);
+        activate.setAccessible(true);
+        activate.invoke(app, game);
+        queueEconomy(app, game);
+        advance(app, 12);
+        return game;
+    }
+
+    private static Vector2 screenPoint(WorldDominationGame app, float x, float y) throws Exception {
+        Vector2 point = ((Viewport) field("viewport").get(app)).project(new Vector2(x, y));
+        return point.set(Math.round(point.x), Gdx.graphics.getHeight() - Math.round(point.y));
+    }
+
     // Include adjacent source samples so a runner's physical pixel grid cannot
     // quantize away the sub-one-point change at a small handset resolution.
     private static final float[] ORANGE_REGARD_TRANSITION = {.70f, .71f, .72f, .735f, .75f, .76f, .77f};

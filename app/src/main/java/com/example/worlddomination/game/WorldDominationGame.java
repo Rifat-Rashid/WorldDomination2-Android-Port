@@ -501,6 +501,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private float showExitPromptSeconds;
     private int gestureArea;
     private Rectangle pressedPanelRow;
+    private Rectangle pressedTurnControl;
     private int messageDragStartScroll = 1;
     private int cachedMessageCount = -1;
     private int cachedMessageTurn = -1;
@@ -722,12 +723,13 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         scorePanel.set(messagePanel.x + messagePanel.width + 4f, contentY,
                 centerRight - messagePanel.x - messagePanel.width - 4f, footerHeight);
         actionPanel.set(rightPanel.x, contentY, rightWidth, footerHeight);
-        float firstWidth = (actionPanel.width - 42f) * 0.5f;
         float tubeY = actionPanel.y + 5f;
-        actionSlots[0].set(actionPanel.x + 8f, tubeY, firstWidth, 33f);
-        actionSlots[1].set(actionSlots[0].x + firstWidth + 4f, tubeY,
-                firstWidth, 33f);
         confirmButton.set(actionPanel.x + actionPanel.width - 35f, tubeY, 27f, 33f);
+        float firstX = actionPanel.x + 8f;
+        float gap = 2f;
+        float tubeWidth = (confirmButton.x - firstX - 2f * gap) / 2f;
+        actionSlots[0].set(firstX, tubeY, tubeWidth, 33f);
+        actionSlots[1].set(firstX + tubeWidth + gap, tubeY, tubeWidth, 33f);
         SourcePortraitInstructionStrip.layout(centerHeader, portraitStrip);
         ProductionScreenLayout.setModalBounds(mapFrame, modal);
         productionPointer.update(modal, logoPanel, portraitCards, portraitStrip);
@@ -4731,8 +4733,20 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return area == GESTURE_RESEARCH || area == GESTURE_SOURCE_ACTION_PRESS;
     }
 
-    private boolean canActivateTap(Rectangle pressedRow, float x, float y) {
+    /** The original phone targets include the captions above both tubes and the hatch. */
+    private Rectangle turnControlAt(float x, float y) {
+        if (game == null || settingsMenu.isOpen() || isOpponentPlanning()
+                || outcomeSequence.isEndgameVisible() || y < confirmButton.y
+                || y > actionPanel.y + actionPanel.height - 9f) return null;
+        for (Rectangle slot : actionSlots) {
+            if (x >= slot.x && x < slot.x + slot.width) return slot;
+        }
+        return x >= confirmButton.x && x < confirmButton.x + confirmButton.width ? confirmButton : null;
+    }
+
+    private boolean canActivateTap(Rectangle pressedRow, Rectangle initialTurnControl, float x, float y) {
         if (game == null) return true;
+        if (initialTurnControl != turnControlAt(x, y)) return false;
         int releaseArea = pointArea(x, y);
         // A release over another source control or a newly opened confirmation cannot activate it.
         if (activatesOnPress(gestureArea) || activatesOnPress(releaseArea)) return false;
@@ -5494,11 +5508,12 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 activateEquipmentRow(x, y);
                 return;
             } else {
-                boolean turnControl = confirmButton.contains(x, y)
+                Rectangle pressed = turnControlAt(x, y);
+                boolean turnControl = pressed == confirmButton
                         && game.getQueuedActionCount() == 2
                         && confirmTurnAnimation.getFrame() == ConfirmTurnAnimation.OPEN_FRAME;
                 for (int slot = 0; slot < actionSlots.length; slot++) {
-                    turnControl |= actionSlots[slot].contains(x, y)
+                    turnControl |= pressed == actionSlots[slot]
                             && game.getQueuedAction(slot) != null;
                 }
                 if (!turnControl) {
@@ -5512,8 +5527,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 closeHelp();
             }
         }
+        Rectangle turnControl = turnControlAt(x, y);
         for (int slot = 0; slot < actionSlots.length; slot++) {
-            if (actionSlots[slot].contains(x, y)) {
+            if (turnControl == actionSlots[slot]) {
                 activateActionSlot(slot);
                 return;
             }
@@ -5561,7 +5577,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             activateNavigationRow(x, y);
         } else if (mapFrame.contains(x, y) && hasActiveBattlefieldCities()) {
             activateBattlefieldCity(x, y);
-        } else if (confirmButton.contains(x, y)) {
+        } else if (turnControl == confirmButton) {
             if (confirmTurnAnimation.press(game.getQueuedActionCount(), turnPlaybackSequence.isBlockingInput())) {
                 leaderMonitorStartup.clear();
                 audio.play(OriginalAudio.Cue.CONFIRM_CLOSE);
@@ -6106,6 +6122,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return false;
         }
         pressedPanelRow = null;
+        pressedTurnControl = null;
         playbackPresentationGesture = false;
         if (splashState.isVisible()) {
             unproject(screenX, screenY);
@@ -6133,6 +6150,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (gestureArea == GESTURE_NAV) navigationScroll.beginGesture();
         else if (gestureArea == GESTURE_EQUIPMENT) equipmentScroll.beginGesture();
         if (playbackPresentationGesture) return true;
+        pressedTurnControl = turnControlAt(pointer.x, pointer.y);
         boolean relationshipChanged = gestureArea == GESTURE_PORTRAIT
                 ? pointAtRivalRelationship(pointer.x, pointer.y) : rivalRelationship.leave();
         if (relationshipChanged) Gdx.graphics.requestRendering();
@@ -6167,6 +6185,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         Rectangle pressedRow = pressedPanelRow;
         pressedPanelRow = null;
+        Rectangle initialTurnControl = pressedTurnControl;
+        pressedTurnControl = null;
         if (splashPointerDown) {
             splashPointerDown = false;
             TitleMenuLayout.Action pressed = titlePressed;
@@ -6209,9 +6229,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 equipmentScroll.endGesture(gestureVelocityY);
             }
         } else if (!presentationOnly && !dragging
-                && (isPanelGesture(gestureArea) ? ScrollPaneState.canReleaseAsTap(distance)
+                && (initialTurnControl != null || isPanelGesture(gestureArea)
+                        ? ScrollPaneState.canReleaseAsTap(distance)
                         : distance < TAP_SLOP)
-                && canActivateTap(pressedRow, pointer.x, pointer.y)) {
+                && canActivateTap(pressedRow, initialTurnControl, pointer.x, pointer.y)) {
             activateAt(pointer.x, pointer.y);
         }
         gestureArea = GESTURE_NONE;
@@ -6233,6 +6254,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             playbackPresentationGesture = false;
             gestureArea = GESTURE_NONE;
             pressedPanelRow = null;
+            pressedTurnControl = null;
             productionGestureSlider = -1;
             productionGestureHandleOffsetX = 0f;
             dragging = false;
@@ -6368,6 +6390,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         splashPointerDown = false;
         titlePressed = TitleMenuLayout.Action.NONE;
         pressedPanelRow = null;
+        pressedTurnControl = null;
         if (playbackPresentationGesture) gestureArea = GESTURE_NONE;
         productionGestureSlider = -1;
         populationPopupCity = -1;

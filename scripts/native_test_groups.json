@@ -399,6 +399,14 @@
     ],
     [
       "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "turnTubesAndHatchRequireTheSameTargetOnPressAndRelease"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "leftEdgeOfOpenConfirmKeepsTheSecondOrderAndClosesTheHatch"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
       "planningAndCancelingOrdersKeepThePreviousTurnReportInTheFooter"
     ],
     [
