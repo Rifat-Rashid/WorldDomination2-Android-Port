@@ -83,6 +83,7 @@ public final class BattlefieldCityRenderer {
     @SuppressWarnings("unchecked")
     private final SourceDisplayList.Entry<BattlefieldDisplayState.Item>[] capturedCityEntries =
             new SourceDisplayList.Entry[CITY_COUNT];
+    private final int[] capturedCityDepths = new int[CITY_COUNT];
     private int capturedCityCount;
     private boolean cityFrameCaptured;
     private final FlashAffineTransform[] beamTransforms = createBeamTransforms();
@@ -403,8 +404,10 @@ public final class BattlefieldCityRenderer {
         SourceDisplayList<BattlefieldDisplayState.Item> clips = display.clips();
         for (int index = 0; index < clips.size(); index++) {
             SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = clips.entryAt(index);
-            if (entry.getValue().kind == BattlefieldDisplayState.Kind.CITY)
+            if (entry.getValue().kind == BattlefieldDisplayState.Kind.CITY) {
+                capturedCityDepths[capturedCityCount] = entry.getDepth();
                 capturedCityEntries[capturedCityCount++] = entry;
+            }
         }
         cityFrameCaptured = true;
     }
@@ -421,10 +424,17 @@ public final class BattlefieldCityRenderer {
     }
 
     public void tickSourceCities(GameState game) {
+        tickSourceCities(game, null);
+    }
+
+    /** City cloud and rocket exhaust callbacks share the captured battlefield traversal. */
+    public void tickSourceCities(GameState game, SourceBattleActionFrames actionFrames) {
         if (cityFrameCaptured) {
             for (int index = 0; index < capturedCityCount; index++) {
                 SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry =
                         capturedCityEntries[index];
+                if (actionFrames != null)
+                    actionFrames.visitCapturedSpaceRocketTrailsBefore(capturedCityDepths[index]);
                 if (entry.isAttached()) tickSourceCity(game, entry.getValue().index);
             }
             clearCapturedCityFrame();

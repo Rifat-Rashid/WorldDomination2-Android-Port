@@ -3,10 +3,12 @@ package com.example.worlddomination.game.rendering;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.ReferenceRandom;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.IntFunction;
 
-/** Shared source RNG clock for action-building religion flames and their label sound. */
+/** Advances authored action-building frame callbacks in physical display order. */
 public final class SourceBattleActionFrames {
     private static final int SLOT_COUNT = 10;
     // BattleMC (5766) placement depths 176,180,...,212 in scene.json.gz.
@@ -20,9 +22,30 @@ public final class SourceBattleActionFrames {
     @SuppressWarnings("unchecked")
     private final SourceDisplayList.Entry<BattlefieldDisplayState.Item>[] capturedEntries =
             new SourceDisplayList.Entry[SLOT_COUNT];
-    private final int[] capturedSlots = new int[SLOT_COUNT];
+    private final FlashActionBuildingAnimation[] capturedAnimations =
+            new FlashActionBuildingAnimation[SLOT_COUNT];
+    private final int[] capturedDepths = new int[SLOT_COUNT];
+    private final List<SpaceRocketOwner> spaceRocketOwners = new ArrayList<>();
+    private final Runnable playSpaceLaunch;
+    private final IntFunction<FlashAnimationTimeline> rocketTimeline;
     private int capturedCount;
+    private int nextCapturedVisit;
+    private int hostTick;
     private ReferenceRandom random;
+
+    public SourceBattleActionFrames() {
+        this(() -> { });
+    }
+
+    public SourceBattleActionFrames(Runnable playSpaceLaunch) {
+        this(playSpaceLaunch, symbolId -> null);
+    }
+
+    public SourceBattleActionFrames(Runnable playSpaceLaunch,
+                                    IntFunction<FlashAnimationTimeline> rocketTimeline) {
+        this.playSpaceLaunch = Objects.requireNonNull(playSpaceLaunch, "playSpaceLaunch");
+        this.rocketTimeline = Objects.requireNonNull(rocketTimeline, "rocketTimeline");
+    }
 
     /** Rebinds retained physical slots; new frame-1 callbacks run in Presenter order. */
     public void begin(List<FlashActionBuildingAnimation> all,
@@ -49,6 +72,7 @@ public final class SourceBattleActionFrames {
         }
         for (GameState.ActionBuildingEvent event : shown) {
             Objects.requireNonNull(event, "event");
+            if (!event.hasPhysicalSlot()) continue;
             int index = slotIndex(event.playerId, event.slot);
             lastShown[index] = event;
             int characterId = "religion".equals(event.frameName)
@@ -123,24 +147,47 @@ public final class SourceBattleActionFrames {
     /** Battle depth swaps change the host's callback order as well as its drawing. */
     public void tick(BattlefieldDisplayState display) {
         captureFrameOrder(display);
+        visitCapturedSpaceRocketTrails();
         tickCapturedFrame();
+        advanceWorldTick();
     }
 
     /** MovieClipHost fixes traversal order before any Unit can swap peer depths. */
     public void captureFrameOrder(BattlefieldDisplayState display) {
         clearCapturedFrame();
+        hostTick++;
         SourceDisplayList<BattlefieldDisplayState.Item> clips =
                 Objects.requireNonNull(display, "display").clips();
         for (int index = 0; index < clips.size(); index++) {
             SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = clips.entryAt(index);
             BattlefieldDisplayState.Item item = entry.getValue();
-            if (item.kind != BattlefieldDisplayState.Kind.ACTION_BUILDING) continue;
+            if (item.kind != BattlefieldDisplayState.Kind.ACTION_BUILDING
+                    || !(item.owner instanceof FlashActionBuildingAnimation)) continue;
+            FlashActionBuildingAnimation animation = (FlashActionBuildingAnimation) item.owner;
             Flame flame = flames[item.index];
-            if (flame != null && flame.animation == item.owner) {
-                capturedEntries[capturedCount] = entry;
-                capturedFlames[capturedCount] = flame;
-                capturedSlots[capturedCount++] = item.index;
-            }
+            if (flame != null && flame.animation != animation) flame = null;
+            if (flame == null && !animation.isSpaceLaunchPlaying()
+                    && !animation.hasSourceSpaceRocketTrail()) continue;
+            capturedEntries[capturedCount] = entry;
+            capturedFlames[capturedCount] = flame;
+            capturedDepths[capturedCount] = entry.getDepth();
+            capturedAnimations[capturedCount++] = animation;
+        }
+    }
+
+    /** Stopped timelines still receive onEnterFrame at their occupied depth. */
+    public void visitCapturedSpaceRocketTrails() {
+        visitCapturedSpaceRocketTrailsBefore(Integer.MAX_VALUE);
+    }
+
+    /** Merge rocket callbacks with the separately captured city children. */
+    void visitCapturedSpaceRocketTrailsBefore(int depth) {
+        while (nextCapturedVisit < capturedCount && capturedDepths[nextCapturedVisit] < depth) {
+            int index = nextCapturedVisit++;
+            SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = capturedEntries[index];
+            FlashActionBuildingAnimation animation = capturedAnimations[index];
+            if (entry.isAttached() && entry.getValue().owner == animation
+                    && animation.hasSourceSpaceRocketTrail()) animation.visitSourceSpaceRocketTrail();
         }
     }
 
@@ -149,18 +196,39 @@ public final class SourceBattleActionFrames {
         for (int index = 0; index < capturedCount; index++) {
             Flame flame = capturedFlames[index];
             SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry = capturedEntries[index];
-            if (entry.isAttached() && entry.getValue().owner == flame.animation
-                    && flames[capturedSlots[index]] == flame) advance(flame);
+            FlashActionBuildingAnimation animation = capturedAnimations[index];
+            if (!entry.isAttached() || entry.getValue().owner != animation) continue;
+            if (flame != null) {
+                if (flames[entry.getValue().index] == flame) advance(flame);
+            } else if (animation.advanceSpaceLaunchFrame()) {
+                playSpaceLaunch.run();
+                animation.attachSourceSpaceRocketTrail(
+                        rocketTimeline.apply(animation.sourceSpaceRocketSymbol()), random, hostTick);
+                if (animation.hasSourceSpaceRocketTrail())
+                    spaceRocketOwners.add(new SpaceRocketOwner(entry, animation));
+            }
         }
         clearCapturedFrame();
+    }
+
+    /** Source timers dispatch after all the current frame's clip callbacks. */
+    public void advanceWorldTick() {
+        for (int index = spaceRocketOwners.size() - 1; index >= 0; index--) {
+            SpaceRocketOwner owner = spaceRocketOwners.get(index);
+            boolean attached = owner.entry.isAttached() && owner.entry.getValue().owner == owner.animation;
+            if (owner.animation.advanceSourceSpaceRocketTrail(hostTick, attached))
+                spaceRocketOwners.remove(index);
+        }
     }
 
     private void clearCapturedFrame() {
         for (int index = 0; index < capturedCount; index++) {
             capturedEntries[index] = null;
             capturedFlames[index] = null;
+            capturedAnimations[index] = null;
         }
         capturedCount = 0;
+        nextCapturedVisit = 0;
     }
 
     private void advance(Flame flame) {
@@ -182,12 +250,26 @@ public final class SourceBattleActionFrames {
     /** A new parent drops old physical clip phases and random-stream ownership. */
     public void reset() {
         clearCapturedFrame();
+        for (SpaceRocketOwner owner : spaceRocketOwners) owner.animation.clearSourceSpaceRocketTrail();
+        spaceRocketOwners.clear();
+        hostTick = 0;
         for (int index = 0; index < SLOT_COUNT; index++) {
             if (flames[index] != null && flames[index].animation != null)
                 flames[index].animation.clearFlameFrame();
             flames[index] = null;
         }
         random = null;
+    }
+
+    private static final class SpaceRocketOwner {
+        final SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry;
+        final FlashActionBuildingAnimation animation;
+
+        SpaceRocketOwner(SourceDisplayList.Entry<BattlefieldDisplayState.Item> entry,
+                         FlashActionBuildingAnimation animation) {
+            this.entry = entry;
+            this.animation = animation;
+        }
     }
 
     private static int slotIndex(int playerId, int slot) {

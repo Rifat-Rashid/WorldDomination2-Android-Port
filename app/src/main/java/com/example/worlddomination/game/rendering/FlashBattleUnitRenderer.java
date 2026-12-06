@@ -31,6 +31,7 @@ public final class FlashBattleUnitRenderer {
     private final FlashAffineTransform[] planeTransformScratch = createPlaneTransformScratch();
     private final FlashAffineTransform[] actionBuildingTransformScratch =
             createActionBuildingTransformScratch();
+    private final FlashAffineTransform spaceTrailTransform = new FlashAffineTransform();
     private final FlashAffineTransform[] deploymentTransformScratch = createPlaneTransformScratch();
     private final FlashColorTransform.Composition[] deploymentColorScratch =
             createDeploymentColorScratch();
@@ -346,6 +347,11 @@ public final class FlashBattleUnitRenderer {
             }
             drawActionBuildingFrame(batch, mapBounds, nestedFrame, sourceX, sourceY,
                     animation, alpha, depth + 1);
+            SourceSpaceRocketTrail trail = animation.getSourceSpaceRocketTrail(nested.symbolId);
+            if (trail != null) {
+                drawSpaceRocketTrail(batch, mapBounds, transformed, sourceX, sourceY,
+                        animation.playerId, alpha, trail);
+            }
         }
         while (ownMaskCount-- > 0) {
             actionBuildingMasks.pop(batch);
@@ -353,6 +359,25 @@ public final class FlashBattleUnitRenderer {
     }
 
     /** Apply Flash's beamMC color transform before drawing its authored children. */
+    private void drawSpaceRocketTrail(SpriteBatch batch, Rectangle bounds,
+                                      FlashAffineTransform rocket, float sourceX, float sourceY,
+                                      int playerId, float parentAlpha, SourceSpaceRocketTrail trail) {
+        // Sprite 102 contains shape 101 at the origin. New puffs occupy increasing
+        // depths above the rocket's authored children, as siblings of its emitter.
+        final int shapeId = 101;
+        TextureRegion puff = assets.getShape(shapeId);
+        if (puff == null) return;
+        for (int slot = 0; slot < trail.getCreatedCount(); slot++) {
+            if (!trail.isAttached(slot)) continue;
+            float scale = (float) (trail.getScalePercent(slot) / 100d);
+            spaceTrailTransform.setProduct(rocket, scale, 0f, 0f, scale,
+                    (float) trail.getX(slot), (float) trail.getY(slot));
+            batch.setColor(1f, 1f, 1f, parentAlpha * (float) (trail.getAlpha(slot) / 100d));
+            drawTransformedQuad(batch, bounds, puff, shapeId, spaceTrailTransform,
+                    sourceX, sourceY, playerId, 0f);
+        }
+    }
+
     private void drawPropagandaTransmitter(SpriteBatch batch, Rectangle bounds,
                                             FlashAnimationTimeline timeline,
                                             FlashAffineTransform parent,
