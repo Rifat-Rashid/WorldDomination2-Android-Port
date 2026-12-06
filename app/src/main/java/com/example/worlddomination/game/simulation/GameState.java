@@ -3906,9 +3906,11 @@ public final class GameState {
             appendTurnSummaryMessages(newlyInvented);
         }
         for (PlayerState player : players) {
-            // Presenter.updatePlayerVars_4 clears this comparison value after
-            // all turn results have been applied. Keep the attacker itself.
-            player.lastAttackedByCasualties = 0;
+            // The comparison value clears in Presenter.updatePlayerVars_4,
+            // which runs only when the human survives the battle.
+            if (humanSurvivedBattle) {
+                player.lastAttackedByCasualties = 0;
+            }
             // Game.advance only clamps the settled city model once all
             // source combat, propaganda and result callbacks are complete.
             for (CityState city : player.cities) {
