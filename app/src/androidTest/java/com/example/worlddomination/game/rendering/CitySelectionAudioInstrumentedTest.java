@@ -18,6 +18,7 @@ import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
 import com.example.worlddomination.game.ui.ScrollPaneState;
+import com.example.worlddomination.game.ui.SourceActionInstruction;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -159,19 +160,47 @@ public final class CitySelectionAudioInstrumentedTest {
                             unopened, GameSaveCodec.encode(game));
                 }
 
-                tap(app, cityPoint(app, renderer, game, map, 2));
-                assertEquals("Occupied city selects its owner", 2, game.getSelectedIsland());
+                int[] own = cityPoint(app, renderer, game, map, 0);
+                int[] rival = cityPoint(app, renderer, game, map, 2);
+                int[] ocean = oceanPoint(app, renderer, game, map);
+                SourceActionInstruction instruction =
+                        (SourceActionInstruction) field("sourceActionInstruction").get(app);
+                app.touchDown(ocean[0], ocean[1], 0, 0);
+                app.touchDragged(own[0], own[1], 0);
+                assertTrue("Dragging onto a human city reveals population",
+                        field("populationPopupCity").getInt(app) >= 0);
+                app.touchUp(own[0], own[1], 0, 0);
+                assertEquals("Rollover alone is silent", 0, plays.get());
+
+                app.touchDown(own[0], own[1], 0, 0);
+                assertEquals("Human city sounds on press", 1, plays.get());
+                assertEquals(SourceActionInstruction.OWN_CITY, instruction.getText());
+                SourceBattleCleanupInstrumentedTest.capture(app, "source-idle-city-press.png");
+                app.touchDragged(rival[0], rival[1], 0);
+                assertEquals(-1, field("populationPopupCity").getInt(app));
+                app.touchUp(rival[0], rival[1], 0, 0);
+                assertEquals("Release over a rival does not select it", -1, game.getSelectedIsland());
+                assertEquals(1, plays.get());
+                assertArrayEquals(unopened, GameSaveCodec.encode(game));
+
+                app.touchDown(rival[0], rival[1], 0, 0);
+                assertEquals("Occupied city selects its owner on press", 2, game.getSelectedIsland());
                 assertEquals(2, game.getSelectedMapCityOwner());
                 assertTrue(game.getSelectedMapCityIndex() >= 0);
-                assertEquals("Occupied city emits one authored cue", 1, plays.get());
+                assertEquals("Rival city sounds on press", 2, plays.get());
+                byte[] afterCity = GameSaveCodec.encode(game);
+                app.touchDragged(ocean[0], ocean[1], 0);
+                app.touchUp(ocean[0], ocean[1], 0, 0);
+                assertEquals("City release is silent", 2, plays.get());
+                assertArrayEquals(afterCity, GameSaveCodec.encode(game));
+                assertEquals(0, game.getQueuedActionCount());
                 assertNull(game.getSelectedAction());
                 assertFalse(game.hasSelectedActionCityTarget());
 
-                byte[] afterCity = GameSaveCodec.encode(game);
                 float x = map.x + map.width * landmarks[0][0];
                 float y = map.y + map.height * (1f - landmarks[0][1]);
                 tap(app, screen(app, x, y));
-                assertEquals("A miss after a city click is also silent", 1, plays.get());
+                assertEquals("A miss after a city click is also silent", 2, plays.get());
                 assertArrayEquals("A miss preserves an existing occupied-city selection",
                         afterCity, GameSaveCodec.encode(game));
                 assertEquals(nextRandom, game.createPresentationRandomCopy().nextDouble(), 0d);

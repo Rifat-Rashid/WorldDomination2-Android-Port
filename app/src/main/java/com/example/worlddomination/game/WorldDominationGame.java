@@ -3322,6 +3322,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return sourceActionMenu.isMapSelection(game.getSelectedAction());
     }
 
+    // Original center frame 1, attack1, preAttack4, and propaganda1 enable city buttons.
+    private boolean hasActiveBattlefieldCities() {
+        return game.getSelectedAction() == null || isSelectingActionCity();
+    }
+
     private boolean showsActionCenterArtwork() {
         return modalOpen && !isSelectingActionCity() && !isResearchArtworkPending();
     }
@@ -4680,7 +4685,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (game != null && !helpState.isOpen() && !MatchOutcomePresentation.isFinished(game.getMatchStatus())) {
             if (hasPendingHumanDiplomacy()) {
                 if (!pendingDiplomacyMapOpen && modal.contains(x, y)) return GESTURE_SOURCE_ACTION_PRESS;
-            } else if (isSelectingActionCity()) {
+            } else if (hasActiveBattlefieldCities()) {
+                // Idle and targeting cities share the source city button's onPress.
                 if (mapBounds.contains(x, y)) return GESTURE_SOURCE_ACTION_PRESS;
             } else if (showsActionCenterArtwork() && modal.contains(x, y)) {
                 GameState.Action action = game.getSelectedAction();
@@ -5285,10 +5291,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         int owner = address / BattlefieldCityLayout.CITIES_PER_PLAYER;
         int city = address % BattlefieldCityLayout.CITIES_PER_PLAYER;
         boolean ceasefire = game.getHuman().hasCeasefireWith(owner);
+        // The outer city button still plays its cue when the artwork shows ruins.
+        audio.play(OriginalAudio.Cue.UNIT_SELECT);
         sourceActionInstruction.onCityAttempt(owner, ceasefire);
-        if (game.selectBattlefieldCity(owner, city)) {
-            if (owner != 0 && !ceasefire) leaderMonitorStartup.onHudUpdate();
-            audio.play(OriginalAudio.Cue.UNIT_SELECT);
+        if (game.selectBattlefieldCity(owner, city) && owner != 0 && !ceasefire) {
+            leaderMonitorStartup.onHudUpdate();
         }
     }
 
@@ -5298,8 +5305,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 && game.getHuman().alive && !isTurnInputBlocked()
                 && !settingsMenu.isOpen() && showExitPromptSeconds <= 0f
                 && !hasPendingHumanDiplomacy()
-                && (helpState.isOpen() ? !helpState.isVisible()
-                : !modalOpen || isResearchArtworkPending() || isSelectingActionCity());
+                && (helpState.isOpen() ? !helpState.isVisible() : hasActiveBattlefieldCities());
     }
 
     private int populationPopupCityAt(float x, float y) {
@@ -5559,7 +5565,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         int area = pointArea(x, y);
         if (area == GESTURE_NAV) {
             activateNavigationRow(x, y);
-        } else if (mapFrame.contains(x, y)) {
+        } else if (mapFrame.contains(x, y) && hasActiveBattlefieldCities()) {
             activateBattlefieldCity(x, y);
         } else if (confirmButton.contains(x, y)) {
             if (confirmTurnAnimation.press(game.getQueuedActionCount(), turnPlaybackSequence.isBlockingInput())) {

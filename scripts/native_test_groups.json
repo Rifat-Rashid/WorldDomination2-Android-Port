@@ -499,6 +499,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "showingMapDuringNonTargetingActionsKeepsCityButtonsInactive"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "phoneMapAndDetailsKeepDraftsAndRestoreBattlefield"
     ],
     [
@@ -1404,6 +1408,14 @@
     [
       "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
       "rivalRuinsAndBattleDoNotShowPopulation"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
+      "destroyedHumanCitySoundsAndWarnsOnIdlePress"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
+      "destroyedRivalCitySoundsOnIdlePressWithoutSelectingIt"
     ],
     [
       "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest",
