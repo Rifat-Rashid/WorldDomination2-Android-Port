@@ -1402,6 +1402,14 @@
       "rivalRuinsAndBattleDoNotShowPopulation"
     ],
     [
+      "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
+      "destroyedHumanCitySoundsAndWarnsOnIdlePress"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceCityPopulationPopupInstrumentedTest",
+      "destroyedRivalCitySoundsOnIdlePressWithoutSelectingIt"
+    ],
+    [
       "com.example.worlddomination.game.rendering.FullHudSourceComparisonInstrumentedTest",
       "sourceHudValuesSurvivePhoneScalingAndHelpComposition"
     ],
