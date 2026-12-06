@@ -26,6 +26,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
+import com.example.worlddomination.game.ai.DecisionRequest;
 import com.example.worlddomination.game.ai.LocalOpponentRuntime;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.persistence.GameSaveStore;
@@ -47,6 +48,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -215,6 +217,96 @@ public final class SettingsSaveLoadInstrumentedTest {
                 removeStoreDirectory(directory);
             }
         });
+    }
+
+    @Test
+    public void gameplaySaveAndReloadPreservesRivalCombatMemory() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            File directory = createStoreDirectory();
+            GameSaveStore previous = (GameSaveStore) field("gameSaveStore").get(app);
+            try {
+                GameSaveStore store = AndroidGameSaveStore.create(directory);
+                GameState first = newMatch();
+                GameState second = newMatch();
+                queue(first, GameState.Action.RESOURCES);
+                queue(second, GameState.Action.MASS_MEDIA);
+                store.save(1, first);
+                store.save(2, second);
+                byte[] firstSlot = GameSaveCodec.encode(first);
+                byte[] secondSlot = GameSaveCodec.encode(second);
+                assertSaveSlots(directory, firstSlot, secondSlot);
+                app.setGameSaveStore(store);
+
+                GameSetup setup = new GameSetup(3L);
+                setup.setDifficulty(1);
+                assertTrue(setup.toggleOpponent(0));
+                assertTrue(setup.toggleOpponent(1));
+                GameState uninterrupted = new GameState(setup);
+                for (int turn = 0; turn < 3; turn++) {
+                    queueCombatCheckpointEconomyTurn(uninterrupted);
+                    uninterrupted.confirmTurn();
+                }
+                assertFalse(uninterrupted.getLastTurnCombatEvents().isEmpty());
+                installMatch(app, uninterrupted);
+                render(app);
+
+                GameSettingsMenu menu = openSettings(app);
+                tap(app, menu.slots[2]);
+                assertEquals(3, menu.getSelectedSlot());
+                assertTrue(menu.canSave());
+                assertFalse(menu.canLoad());
+                tap(app, menu.save);
+                assertEquals("Game saved. Turn 3.", menu.getStatus());
+                assertTrue(menu.canLoad());
+                tap(app, menu.load);
+                assertTrue(menu.isConfirmingLoad());
+                tap(app, menu.confirm);
+                assertEquals("Loaded turn 3.", menu.getStatus());
+                GameState restored = game(app);
+                assertNotSame(uninterrupted, restored);
+                assertArrayEquals(GameSaveCodec.encode(uninterrupted), GameSaveCodec.encode(restored));
+
+                tap(app, menu.close);
+                render(app);
+                TurnPlaybackSequence playback = (TurnPlaybackSequence) field("turnPlaybackSequence").get(app);
+                assertEquals(TurnPlaybackSequence.Phase.IDLE, playback.getPhase());
+                assertTrue(restored.getLastTurnBattleRecords().isEmpty());
+                assertTrue(restored.getLastTurnCombatEvents().isEmpty());
+                assertArrayEquals(firstSlot,
+                        Gdx.files.absolute(new File(directory, SAVE_FILENAME).getPath()).readBytes());
+                assertArrayEquals(secondSlot, Gdx.files.absolute(
+                        new File(directory, "manual-game-slot-2.wd2").getPath()).readBytes());
+
+                queueCombatCheckpointEconomyTurn(uninterrupted);
+                queueCombatCheckpointEconomyTurn(restored);
+                uninterrupted.beginOpponentPlanning();
+                restored.beginOpponentPlanning();
+                for (int actor = 1; actor <= 2; actor++) {
+                    DecisionRequest expected = DecisionRequest.capture(uninterrupted, actor, "Preserve citizens");
+                    DecisionRequest actual = DecisionRequest.capture(restored, actor, "Preserve citizens");
+                    assertEquals(expected.planIds, actual.planIds);
+                    assertEquals(expected.candidateJson, actual.candidateJson);
+                    assertEquals("Restored request for rival " + actor, expected.user, actual.user);
+                    assertTrue(actual.user, actual.user.contains(actor == 1 ? "\"last_combat\":[]"
+                            : "\"last_combat\":[{\"event\":\"STRIKE_IMPACT\",\"from\":2,\"to\":0,\"city\":3,\"casualties\":17}]"));
+                }
+                uninterrupted.finishOpponentPlanning(Collections.emptyMap());
+                restored.finishOpponentPlanning(Collections.emptyMap());
+            } finally {
+                app.setGameSaveStore(previous);
+                removeStoreDirectory(directory);
+            }
+        });
+    }
+
+    private static void queueCombatCheckpointEconomyTurn(GameState game) {
+        while (game.getPendingHumanDiplomacyProposal() != null) {
+            assertTrue(game.respondToDiplomacyProposal(false));
+        }
+        game.selectAction(GameState.Action.RESOURCES);
+        if (!game.acceptSelectedAction()) queue(game, GameState.Action.SKIP);
+        game.selectAction(GameState.Action.MASS_MEDIA);
+        if (!game.acceptSelectedAction()) queue(game, GameState.Action.SKIP);
     }
 
     private static byte[] buttonPixels(WorldDominationGame app, Rectangle button) throws Exception {
