@@ -403,6 +403,10 @@
     ],
     [
       "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
+      "toolbarOnlyActivatesTheButtonWhosePressItReceived"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.ActionSlotsInstrumentedTest",
       "leftEdgeOfOpenConfirmKeepsTheSecondOrderAndClosesTheHatch"
     ],
     [

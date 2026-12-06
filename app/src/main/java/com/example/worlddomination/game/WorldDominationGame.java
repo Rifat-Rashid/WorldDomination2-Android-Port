@@ -501,7 +501,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private float showExitPromptSeconds;
     private int gestureArea;
     private Rectangle pressedPanelRow;
-    private Rectangle pressedTurnControl;
+    private Rectangle pressedPhoneButton;
     private int messageDragStartScroll = 1;
     private int cachedMessageCount = -1;
     private int cachedMessageTurn = -1;
@@ -4744,9 +4744,20 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return x >= confirmButton.x && x < confirmButton.x + confirmButton.width ? confirmButton : null;
     }
 
-    private boolean canActivateTap(Rectangle pressedRow, Rectangle initialTurnControl, float x, float y) {
+    private Rectangle phoneButtonAt(float x, float y) {
+        if (settingsMenu.isOpen() || game != null && MatchOutcomePresentation.isFinished(game.getMatchStatus())) {
+            return null;
+        }
+        if (settingsButton.contains(x, y)) return settingsButton;
+        if (game == null) return null;
+        if (helpButton.contains(x, y)) return helpButton;
+        if (muteButton.contains(x, y)) return muteButton;
+        return turnControlAt(x, y);
+    }
+
+    private boolean canActivateTap(Rectangle pressedRow, Rectangle initialPhoneButton, float x, float y) {
+        if (initialPhoneButton != phoneButtonAt(x, y)) return false;
         if (game == null) return true;
-        if (initialTurnControl != turnControlAt(x, y)) return false;
         int releaseArea = pointArea(x, y);
         // A release over another source control or a newly opened confirmation cannot activate it.
         if (activatesOnPress(gestureArea) || activatesOnPress(releaseArea)) return false;
@@ -6122,7 +6133,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             return false;
         }
         pressedPanelRow = null;
-        pressedTurnControl = null;
+        pressedPhoneButton = null;
         playbackPresentationGesture = false;
         if (splashState.isVisible()) {
             unproject(screenX, screenY);
@@ -6150,7 +6161,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (gestureArea == GESTURE_NAV) navigationScroll.beginGesture();
         else if (gestureArea == GESTURE_EQUIPMENT) equipmentScroll.beginGesture();
         if (playbackPresentationGesture) return true;
-        pressedTurnControl = turnControlAt(pointer.x, pointer.y);
+        pressedPhoneButton = phoneButtonAt(pointer.x, pointer.y);
         boolean relationshipChanged = gestureArea == GESTURE_PORTRAIT
                 ? pointAtRivalRelationship(pointer.x, pointer.y) : rivalRelationship.leave();
         if (relationshipChanged) Gdx.graphics.requestRendering();
@@ -6185,8 +6196,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         }
         Rectangle pressedRow = pressedPanelRow;
         pressedPanelRow = null;
-        Rectangle initialTurnControl = pressedTurnControl;
-        pressedTurnControl = null;
+        Rectangle initialPhoneButton = pressedPhoneButton;
+        pressedPhoneButton = null;
         if (splashPointerDown) {
             splashPointerDown = false;
             TitleMenuLayout.Action pressed = titlePressed;
@@ -6229,10 +6240,10 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
                 equipmentScroll.endGesture(gestureVelocityY);
             }
         } else if (!presentationOnly && !dragging
-                && (initialTurnControl != null || isPanelGesture(gestureArea)
+                && (initialPhoneButton != null || isPanelGesture(gestureArea)
                         ? ScrollPaneState.canReleaseAsTap(distance)
                         : distance < TAP_SLOP)
-                && canActivateTap(pressedRow, initialTurnControl, pointer.x, pointer.y)) {
+                && canActivateTap(pressedRow, initialPhoneButton, pointer.x, pointer.y)) {
             activateAt(pointer.x, pointer.y);
         }
         gestureArea = GESTURE_NONE;
@@ -6254,7 +6265,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             playbackPresentationGesture = false;
             gestureArea = GESTURE_NONE;
             pressedPanelRow = null;
-            pressedTurnControl = null;
+            pressedPhoneButton = null;
             productionGestureSlider = -1;
             productionGestureHandleOffsetX = 0f;
             dragging = false;
@@ -6390,7 +6401,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         splashPointerDown = false;
         titlePressed = TitleMenuLayout.Action.NONE;
         pressedPanelRow = null;
-        pressedTurnControl = null;
+        pressedPhoneButton = null;
         if (playbackPresentationGesture) gestureArea = GESTURE_NONE;
         productionGestureSlider = -1;
         populationPopupCity = -1;

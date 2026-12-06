@@ -28,7 +28,9 @@ import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.ui.ActionSlotAnimation;
 import com.example.worlddomination.game.ui.ConfirmTurnAnimation;
+import com.example.worlddomination.game.ui.GameSettingsMenu;
 import com.example.worlddomination.game.ui.ScrollPaneState;
+import com.example.worlddomination.game.ui.SourceHelpState;
 import com.example.worlddomination.game.ui.SourceActionMenuState;
 import com.example.worlddomination.game.ui.SourceRivalRelationship;
 import org.junit.Test;
@@ -51,6 +53,40 @@ import static org.junit.Assert.*;
 /** Real viewport/touch routing for source empty-tube Skip and fixed-slot cancellation. */
 @RunWith(AndroidJUnit4.class)
 public final class ActionSlotsInstrumentedTest {
+    @Test public void toolbarOnlyActivatesTheButtonWhosePressItReceived() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState game = prepareOpenHatch(app);
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            SourceHelpState help = (SourceHelpState) field("helpState").get(app);
+            GameSettingsMenu settings = (GameSettingsMenu) field("settingsMenu").get(app);
+            boolean initialMute = audio.isOutputMuted();
+            for (String name : new String[]{"helpButton", "muteButton", "settingsButton"}) {
+                Rectangle button = (Rectangle) field(name).get(app);
+                float x = button.x + button.width / 2f;
+                Vector2 outside = screenPoint(app, x, button.y - 2f);
+                Vector2 inside = screenPoint(app, x, button.y + 2f);
+                for (boolean cancel : new boolean[]{false, true}) {
+                    Vector2 start = cancel ? inside : outside;
+                    app.touchDown((int) start.x, (int) start.y, 0, 0);
+                    if (cancel) app.touchCancelled((int) inside.x, (int) inside.y, 0, 0);
+                    app.touchUp((int) inside.x, (int) inside.y, 0, 0);
+                    assertFalse(name, help.isOpen());
+                    assertEquals(name, initialMute, audio.isOutputMuted());
+                    assertFalse(name, settings.isOpen());
+                }
+            }
+            Rectangle mute = (Rectangle) field("muteButton").get(app);
+            Vector2 inside = screenPoint(app, mute.x + mute.width / 2f, mute.y + 3f);
+            Vector2 outside = screenPoint(app, mute.x + mute.width / 2f, mute.y - 4f);
+            app.touchDown((int) inside.x, (int) inside.y, 0, 0);
+            app.touchDragged((int) outside.x, (int) outside.y, 0);
+            app.touchUp((int) inside.x, (int) inside.y, 0, 0);
+            assertEquals(!initialMute, audio.isOutputMuted());
+            assertEquals(2, game.getQueuedActionCount());
+            assertEquals(0, game.getTurn());
+        });
+    }
+
     @Test public void turnTubesAndHatchRequireTheSameTargetOnPressAndRelease() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState game = prepareOpenHatch(app);
