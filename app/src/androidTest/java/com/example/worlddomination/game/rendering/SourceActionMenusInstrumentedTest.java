@@ -702,6 +702,42 @@ public final class SourceActionMenusInstrumentedTest {
     }
 
 
+    @Test public void showingMapDuringNonTargetingActionsKeepsCityButtonsInactive() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = installFourRivalTargetingMatch(app);
+            Viewport viewport = (Viewport) field("viewport").get(app);
+            Rectangle map = (Rectangle) field("mapBounds").get(app);
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            Vector2 own = cityTouch(viewport, map, cities, state, 0, 0);
+            Vector2 rival = cityTouch(viewport, map, cities, state, 1, 0);
+            SourceActionInstruction instruction = (SourceActionInstruction) field("sourceActionInstruction").get(app);
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            try (SourceBattleAudioProbe cues = new SourceBattleAudioProbe(audio)) {
+                cues.instrumentOneShot(OriginalAudio.Cue.UNIT_SELECT, "59_interface_select unit bleep.wav");
+                for (GameState.Action action : new GameState.Action[]{
+                        GameState.Action.PRODUCTION, GameState.Action.RESEARCH, GameState.Action.MASS_MEDIA}) {
+                    begin(app, action);
+                    showMap(app);
+                    int before = cues.voices.size();
+                    byte[] draft = GameSaveCodec.encode(state);
+                    String message = instruction.getText();
+                    for (Vector2 city : new Vector2[]{own, rival}) {
+                        int x = Math.round(city.x), y = Math.round(city.y);
+                        app.mouseMoved(x, y);
+                        assertEquals(action + " map has no city rollover", -1, field("populationPopupCity").getInt(app));
+                        app.touchDown(x, y, 0, 0);
+                        app.touchUp(x, y, 0, 0);
+                        assertEquals(action + " map cannot play the city cue", before, cues.voices.size());
+                        assertEquals(message, instruction.getText());
+                        assertArrayEquals(action + " map cannot select an island or target", draft,
+                                GameSaveCodec.encode(state));
+                    }
+                    showDetails(app);
+                }
+            }
+        });
+    }
+
     @Test public void phoneMapAndDetailsKeepDraftsAndRestoreBattlefield() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState state = fresh(app);

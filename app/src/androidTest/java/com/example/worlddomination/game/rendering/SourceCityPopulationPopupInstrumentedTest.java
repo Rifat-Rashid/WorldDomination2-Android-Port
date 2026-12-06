@@ -15,12 +15,15 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.example.worlddomination.game.WorldDominationGame;
 import com.example.worlddomination.game.assets.OriginalCityAssets;
+import com.example.worlddomination.game.audio.OriginalAudio;
 import com.example.worlddomination.game.persistence.GameSaveCodec;
 import com.example.worlddomination.game.simulation.CityState;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
-import com.example.worlddomination.game.ui.SourceRivalRelationship;
+import com.example.worlddomination.game.simulation.WeaponId;
 import com.example.worlddomination.game.ui.BattlefieldCityLayout;
+import com.example.worlddomination.game.ui.SourceActionInstruction;
+import com.example.worlddomination.game.ui.SourceRivalRelationship;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -157,14 +160,137 @@ public final class SourceCityPopulationPopupInstrumentedTest {
         });
     }
 
+    @Test public void destroyedHumanCitySoundsAndWarnsOnIdlePress() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            // Original Hard seed 101: Warheads + Resources twice, declining the intervening demand.
+            GameState game = ruinCampaign(101L, 2);
+            game.selectAction(GameState.Action.PRODUCTION);
+            assertTrue(game.configureProductionSlider("warhead", 100));
+            confirmWithResources(game);
+            assertEquals(40, game.getHuman().getCity(0).populationMillions);
+            GameState.DiplomacyProposal proposal = game.getPendingHumanDiplomacyProposal();
+            assertNotNull(proposal);
+            assertEquals(4, proposal.proposerId);
+            assertEquals(4, proposal.optionIndex);
+            assertTrue(game.respondToDiplomacyProposal(false));
+            game.selectAction(GameState.Action.PRODUCTION);
+            assertTrue(game.configureProductionSlider("warhead", 100));
+            confirmWithResources(game);
+
+            assertEquals(2, game.getTurn());
+            assertIdleRuinPress(app, game, HUMAN_CITY, 12, SourceActionInstruction.OWN_CITY);
+        });
+    }
+
+    @Test public void destroyedRivalCitySoundsOnIdlePressWithoutSelectingIt() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            // Original Easy seed 92: produce stock, then launch twice at the first rival city.
+            GameState game = ruinCampaign(92L, 0);
+            game.selectAction(GameState.Action.PRODUCTION);
+            assertTrue(game.configureProductionSlider("rockets", 30));
+            assertTrue(game.configureProductionSlider("warhead", 30));
+            assertTrue(game.configureProductionSlider("defense", 40));
+            confirmWithResources(game);
+            game.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET2));
+            confirmWithResources(game);
+            game.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(game.configurePreparedLaunch(1, 0, WeaponId.WARHEAD2));
+            confirmWithResources(game);
+            game.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(game.configurePreparedCarrier(WeaponId.ROCKET1));
+            assertTrue(game.acceptSelectedAction());
+            game.selectAction(GameState.Action.DEFENSE);
+            assertTrue(game.configureDefense(WeaponId.ANTI_AIR));
+            assertTrue(game.acceptSelectedAction());
+            game.confirmTurn();
+            assertEquals(12, game.getPlayerState(1).getCity(0).populationMillions);
+            game.selectAction(GameState.Action.PREPARED_ATTACK);
+            assertTrue(game.configurePreparedLaunch(1, 0, WeaponId.WARHEAD1));
+            confirmWithResources(game);
+
+            assertEquals(5, game.getTurn());
+            assertIdleRuinPress(app, game, RIVAL_CITY, 10, null);
+        });
+    }
+
+    private static GameState ruinCampaign(long seed, int difficulty) {
+        GameSetup setup = new GameSetup(seed);
+        setup.setDifficulty(difficulty);
+        for (int rival = 0; rival < 4; rival++) assertTrue(setup.toggleOpponent(rival));
+        return new GameState(setup);
+    }
+
+    private static void confirmWithResources(GameState game) {
+        assertTrue(game.acceptSelectedAction());
+        game.selectAction(GameState.Action.RESOURCES);
+        assertTrue(game.acceptSelectedAction());
+        game.confirmTurn();
+    }
+
+    private static void assertIdleRuinPress(WorldDominationGame app, GameState game, int address,
+                                            int ruinFrame, String warning) throws Exception {
+        GameState.PlayerState owner = game.getPlayerState(address / BattlefieldCityLayout.CITIES_PER_PLAYER);
+        CityState city = owner.getCity(address % BattlefieldCityLayout.CITIES_PER_PLAYER);
+        assertTrue("The city owner is still alive", owner.alive);
+        assertEquals(0, city.populationMillions);
+        assertEquals("Settled source ruin frame", ruinFrame, city.getArtworkFrame());
+        assertNull(game.getPendingHumanDiplomacyProposal());
+        assertEquals(0, game.getQueuedActionCount());
+        assertNull(game.getSelectedAction());
+        assertEquals(-1, game.getSelectedMapCityOwner());
+        assertEquals(-1, game.getSelectedMapCityIndex());
+        showMatch(app, game);
+
+        SourceActionInstruction instruction =
+                (SourceActionInstruction) field("sourceActionInstruction").get(app);
+        instruction.clear();
+        byte[] checkpoint = GameSaveCodec.encode(game);
+        Vector2 point = cityPoint(app, game, address);
+        int x = Math.round(point.x), y = Math.round(point.y);
+        InputProcessor input = Gdx.input.getInputProcessor();
+        assertSame(app, input);
+        OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+        boolean restoreDisabled = !audio.isSoundEnabled();
+        if (restoreDisabled) audio.toggleSound();
+        try (SourceBattleAudioProbe cues = new SourceBattleAudioProbe(audio)) {
+            cues.instrumentOneShot(OriginalAudio.Cue.UNIT_SELECT, "59_interface_select unit bleep.wav");
+            hover(input, point);
+            assertEquals("Ruins rollover is silent", 0, cues.voices.size());
+            assertEquals("Ruins never show a population popup", -1, popup(app));
+            assertNull(instruction.getText());
+
+            input.touchDown(x, y, 0, 0);
+            assertEquals("Ruins play the city cue once on finger-down", 1, cues.voices.size());
+            assertEquals(OriginalAudio.Cue.UNIT_SELECT, cues.voices.get(0).cue);
+            assertEquals(warning, instruction.getText());
+            assertEquals(-1, popup(app));
+            assertArrayEquals("Press does not select ruins or queue an order",
+                    checkpoint, GameSaveCodec.encode(game));
+
+            input.touchUp(x, y, 0, 0);
+            assertEquals("Release is silent", 1, cues.voices.size());
+            assertEquals(warning, instruction.getText());
+            assertEquals(-1, popup(app));
+            assertArrayEquals("Release leaves the settled match unchanged",
+                    checkpoint, GameSaveCodec.encode(game));
+        } finally {
+            if (restoreDisabled) audio.toggleSound();
+        }
+    }
+
     private static GameState match(WorldDominationGame app) throws Exception {
         GameSetup setup = new GameSetup(0L);
         assertTrue(setup.toggleOpponent(0));
         GameState game = new GameState(setup);
+        showMatch(app, game);
+        return game;
+    }
+
+    private static void showMatch(WorldDominationGame app, GameState game) throws Exception {
         field("game").set(app, game);
         renderer(app).reset(game);
         drawStableFrame(app);
-        return game;
     }
 
     private static void compareWithSource(int[] actualOpen, int[] actualClosed) throws Exception {
