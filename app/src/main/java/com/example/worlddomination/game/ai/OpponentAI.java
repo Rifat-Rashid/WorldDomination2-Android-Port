@@ -1406,7 +1406,7 @@ public final class OpponentAI {
         availablePayloadUnits.sort(Comparator.comparingInt(
                 (GameState.WeaponState weapon) -> weapon.definition.maxKillsMillions)
                 .reversed());
-        if (availablePayloadUnits.size() < 3) {
+        if (availablePayloadUnits.isEmpty()) {
             return null;
         }
         List<Integer> populated = new ArrayList<>();
@@ -1424,7 +1424,10 @@ public final class OpponentAI {
         }
         List<GameState.ShipStrike> strikes = new ArrayList<>(3);
         for (int index = 0; index < 3; index++) {
-            GameState.WeaponState payload = availablePayloadUnits.get(index);
+            // Model.getTarget keeps the last selected payload when its next
+            // scan finds no eligible stock. It still schedules all three sorties.
+            GameState.WeaponState payload = availablePayloadUnits.get(
+                    Math.min(index, availablePayloadUnits.size() - 1));
             int cityIndex = populated.get(randomInclusive(random, 0, populated.size() - 1));
             strikes.add(new GameState.ShipStrike(target.id, cityIndex,
                     payload.definition.id));

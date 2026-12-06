@@ -12,6 +12,34 @@ import static org.junit.Assert.*;
 
 /** Synthetic slot boundaries from Model.getTarget ship logic; not a UI campaign. */
 public final class SourceShipSlotOverwriteTest {
+    @Test public void twoPayloadsRepeatTheLastEligibleSelectionForTheThirdSortie() throws Exception {
+        Scenario s = new Scenario();
+        s.actor.getWeapons().get(WeaponId.WARHEAD1).inStock = 0;
+        GameState.WeaponState weaker = s.actor.getWeapons().get(WeaponId.BIOLOAD1);
+        weaker.active = true;
+        weaker.inStock = 1;
+        GameState.WeaponState stronger = s.actor.getWeapons().get(WeaponId.WARHEAD2);
+        stronger.active = true;
+        stronger.inStock = 1;
+        OpponentAI.Decision ship = s.plan(GameState.Action.ATTACK, GameState.Action.MASS_MEDIA).get(0);
+        assertEquals(GameState.Action.PREPARED_ATTACK, ship.action);
+        assertEquals(3, ship.shipStrikes.size());
+        assertEquals(WeaponId.WARHEAD2, ship.shipStrikes.get(0).payloadName);
+        assertEquals(WeaponId.BIOLOAD1, ship.shipStrikes.get(1).payloadName);
+        assertEquals(WeaponId.BIOLOAD1, ship.shipStrikes.get(2).payloadName);
+    }
+
+    @Test public void readyShipWithOnlyLevelFourStockCannotLaunch() throws Exception {
+        Scenario s = new Scenario();
+        s.actor.getWeapons().get(WeaponId.WARHEAD1).inStock = 0;
+        GameState.WeaponState incompatible = s.actor.getWeapons().get(WeaponId.BIOLOAD4);
+        incompatible.active = true;
+        incompatible.inStock = 3;
+        List<OpponentAI.Decision> decisions = s.plan(GameState.Action.ATTACK, GameState.Action.MASS_MEDIA);
+        assertFalse(decisions.isEmpty());
+        for (OpponentAI.Decision decision : decisions) assertTrue(decision.shipStrikes.isEmpty());
+    }
+
     @Test public void readyShipInSlotTwoOverwritesResourcesEvenWithoutSoldiers() throws Exception {
         Scenario s = new Scenario();
         List<OpponentAI.Decision> result = s.plan(GameState.Action.RESOURCES, GameState.Action.ATTACK);
