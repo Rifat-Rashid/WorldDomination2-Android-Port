@@ -196,6 +196,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private static final int GESTURE_PORTRAIT = 5;
     private static final int GESTURE_PLAYBACK_MUTE = 6;
     private static final int GESTURE_RESEARCH = 7;
+    private static final int GESTURE_SOURCE_ACTION_PRESS = 8;
 
     private static final GameState.Action[] ACTIONS = GameState.Action.navigationValues();
     private static final Color PANEL = new Color(0.025f, 0.075f, 0.105f, 0.97f);
@@ -859,8 +860,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             boolean showHelp = showCenterControls && !pendingDiplomacy && helpState.isVisible();
             boolean showActionDetails = showCenterControls && !pendingDiplomacy
                     && !helpState.isOpen() && showsActionCenterArtwork();
-            drawPanelsAndMap(!showHelp && !showProposal
-                    && (!showActionDetails || isSelectingActionCity()));
+            drawPanelsAndMap(!showHelp && !showProposal && !showActionDetails);
             drawTextAndControls();
             if (showHelp) {
                 drawHelpScreen();
@@ -3317,9 +3317,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     }
 
     private boolean showsActionCenterArtwork() {
-        // The source ship target frame still draws its controls over the battlefield.
-        return isSelectingActionCity() ? sourceActionMenu.isCancelVisible()
-                : modalOpen && !isResearchArtworkPending();
+        return modalOpen && !isSelectingActionCity() && !isResearchArtworkPending();
     }
 
     /** Research Details can open as soon as its original artwork is ready. */
@@ -4673,11 +4671,19 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (settingsMenu.isOpen() || isOpponentPlanning()) return GESTURE_NONE;
         if (outcomeSequence.isEndgameVisible()) return GESTURE_NONE;
         if (game != null && portraitPlayerAt(x, y) > 0) return GESTURE_PORTRAIT;
-        if (!helpState.isOpen() && modalOpen && game != null && !hasPendingHumanDiplomacy()) {
-            if (game.getSelectedAction() == GameState.Action.RESEARCH && modal.contains(x, y)
-                    && !MatchOutcomePresentation.isFinished(game.getMatchStatus())
-                    && !isResearchArtworkPending()) return GESTURE_RESEARCH;
-            if (game.getSelectedAction() == GameState.Action.PRODUCTION
+        if (game != null && !helpState.isOpen() && !hasPendingHumanDiplomacy()) {
+            GameState.Action action = game.getSelectedAction();
+            if (!MatchOutcomePresentation.isFinished(game.getMatchStatus())) {
+                if (action == GameState.Action.RESEARCH && modalOpen && modal.contains(x, y)
+                        && !isResearchArtworkPending()) return GESTURE_RESEARCH;
+                if (isSelectingActionCity() && mapBounds.contains(x, y))
+                    return GESTURE_SOURCE_ACTION_PRESS;
+                if (action == GameState.Action.PREPARED_ATTACK && game.getPreparedCarrierName(0) == WeaponId.SHIP
+                        && showsActionCenterArtwork() && modal.contains(x, y)
+                        && sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu) != null)
+                    return GESTURE_SOURCE_ACTION_PRESS;
+            }
+            if (action == GameState.Action.PRODUCTION && modalOpen
                     && !sourceActionMenu.isEconomyWarning(game)
                     && productionSliderAt(x, y) >= 0) return GESTURE_PRODUCTION;
         }
@@ -4716,12 +4722,15 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         return null;
     }
 
+    private static boolean activatesOnPress(int area) {
+        return area == GESTURE_RESEARCH || area == GESTURE_SOURCE_ACTION_PRESS;
+    }
+
     private boolean canActivateTap(Rectangle pressedRow, float x, float y) {
         if (game == null) return true;
         int releaseArea = pointArea(x, y);
-        // The source dispatches Research on press. Releasing into or out of the panel
-        // cannot target a newly shown card, warning, footer, or battlefield control.
-        if (gestureArea == GESTURE_RESEARCH || releaseArea == GESTURE_RESEARCH) return false;
+        // A release over another source control or a newly opened confirmation cannot activate it.
+        if (activatesOnPress(gestureArea) || activatesOnPress(releaseArea)) return false;
         if (!isPanelGesture(gestureArea)) return !isPanelGesture(releaseArea);
         // The panel remembers its clipped target from touch down. Empty space
         // owns the scroll gesture but cannot activate another control on release.
@@ -5291,11 +5300,6 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private int populationPopupCityAt(float x, float y) {
         if (!canInspectCityPopulation()) return -1;
         if (actionMapButton.contains(x, y) && centerViewButtonText() != null) return -1;
-        if (!helpState.isOpen() && isSelectingActionCity() && showsActionCenterArtwork()
-                && modal.contains(x, y)
-                && sourceActionMenuRenderer.controlAt(modal, x, y, game, sourceActionMenu) != null) {
-            return -1;
-        }
         int address = cityRenderer.hitTest(x, y, mapBounds, game);
         if (address < 0 || address >= BattlefieldCityLayout.CITIES_PER_PLAYER) return -1;
         CityState city = game.getHuman().getCity(address);
@@ -6144,6 +6148,9 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         } else if (gestureArea == GESTURE_RESEARCH) {
             pressResearchPanel(pointer.x, pointer.y);
             Gdx.graphics.requestRendering();
+        } else if (gestureArea == GESTURE_SOURCE_ACTION_PRESS) {
+            activateAt(pointer.x, pointer.y);
+            Gdx.graphics.requestRendering();
         }
         return true;
     }
@@ -6257,6 +6264,11 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
             if (Math.hypot(pointer.x - pointerStartX, pointer.y - pointerStartY) > TAP_SLOP) {
                 dragging = true;
             }
+            return true;
+        }
+        if (gestureArea == GESTURE_SOURCE_ACTION_PRESS) {
+            unproject(screenX, screenY);
+            updatePopulationRollover(pointer.x, pointer.y);
             return true;
         }
         if (gestureArea == GESTURE_NONE) {

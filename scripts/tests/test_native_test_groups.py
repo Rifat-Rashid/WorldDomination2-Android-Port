@@ -420,7 +420,7 @@ class NativeGroupTests(unittest.TestCase):
         self.assertEqual(133, sum(row["classes"] for row in result.values()))
         self.assertEqual(len(self.manifest["expectedCases"]),
                          sum(row["executed"] for row in result.values()))
-        self.assertEqual(344, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(345, sum(row["requiredPngs"] for row in result.values()))
 
     def test_parked_submarine_requires_the_hidden_hull_control(self):
         self.fixture()
@@ -558,7 +558,8 @@ class NativeGroupTests(unittest.TestCase):
                      "source-prepared-attack-targeting.png", "source-ship-targeting-with-orders.png",
                      "source-prepared-bioload-confirmation.png", "source-defense-antiRocket.png",
                      "source-defense-antiRocket-wrong-equipment.png", "source-propaganda-strength-0.png",
-                     "source-propaganda-strength-65.png", "source-propaganda-strength-100.png"):
+                     "source-propaganda-strength-65.png", "source-propaganda-strength-100.png",
+                     "source-propaganda-target-after-drag.png"):
             image = folder / name
             image.unlink()
             with self.subTest(image=name), self.assertRaisesRegex(
@@ -701,7 +702,7 @@ class NativeGroupTests(unittest.TestCase):
                          [pair for pair in self.manifest["expectedCases"] if pair[0] == name])
         self.fixture()
         result = groups.verify_artifacts(self.manifest, self.root)
-        self.assertEqual(344, sum(row["requiredPngs"] for row in result.values()))
+        self.assertEqual(345, sum(row["requiredPngs"] for row in result.values()))
 
     def test_full_hud_case_and_each_native_and_independent_source_capture_are_required(self):
         name = groups.FULL_HUD

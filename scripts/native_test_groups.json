@@ -483,6 +483,18 @@
     ],
     [
       "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "propagandaCityPressKeepsTargetThroughDragAndRelease"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "directAttackCityPressKeepsArmedTargetThroughDragAndRelease"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
+      "preparedRocketCityPressKeepsOriginalTargetThroughDrag"
+    ],
+    [
+      "com.example.worlddomination.game.rendering.SourceActionMenusInstrumentedTest",
       "phoneMapAndDetailsKeepDraftsAndRestoreBattlefield"
     ],
     [

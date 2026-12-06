@@ -274,7 +274,7 @@ public final class SourceActionMenuStateTest {
         assertFalse(menu.isAcceptVisible());
         assertTrue(menu.chooseEquipment(game, WeaponId.WARHEAD1));
         assertTrue(menu.isMapSelection());
-        assertTrue(menu.isCancelVisible());
+        assertFalse(menu.isCancelVisible());
         assertFalse(menu.isAcceptVisible());
         assertTrue(menu.chooseCity(game, 1, 0));
         assertTrue(menu.isCancelVisible());
@@ -282,12 +282,36 @@ public final class SourceActionMenuStateTest {
         assertTrue(menu.chooseEquipment(game, WeaponId.WARHEAD1));
         assertTrue(menu.isMapSelection());
         assertEquals(1, game.getSelectedShipStrikeCount());
-        assertTrue(menu.isCancelVisible());
-        assertTrue(menu.isAcceptVisible());
+        assertFalse(menu.isCancelVisible());
+        assertFalse(menu.isAcceptVisible());
+        assertFalse(menu.accept(game));
+        assertEquals(0, game.getQueuedActionCount());
+        assertEquals(1, game.getSelectedShipPayloadUseCount(WeaponId.WARHEAD1));
         assertTrue(menu.chooseCity(game, 1, 1));
         assertEquals(2, game.getSelectedShipStrikeCount());
         assertTrue(menu.isCancelVisible());
         assertTrue(menu.isAcceptVisible());
+    }
+
+    @Test public void disarmingSpareShipPayloadAllowsOnlyTheDraftedStrikeToQueue() {
+        readyCarrier(WeaponId.SHIP);
+        assertTrue(menu.chooseEquipment(game, WeaponId.WARHEAD1));
+        assertTrue(menu.chooseCity(game, 1, 0));
+        assertTrue(menu.chooseEquipment(game, WeaponId.BIOLOAD1));
+        assertFalse(menu.accept(game));
+        assertEquals(WeaponId.BIOLOAD1, menu.getSelectedEquipment());
+        assertEquals(0, game.getSelectedShipPayloadUseCount(WeaponId.BIOLOAD1));
+
+        assertTrue(menu.chooseEquipment(game, WeaponId.BIOLOAD1));
+        assertNull(menu.getSelectedEquipment());
+        assertEquals("ship1-1", menu.getKey());
+        assertTrue(menu.isCancelVisible());
+        assertTrue(menu.accept(game));
+        assertEquals(1, game.getQueuedShipStrikeCount(0));
+        assertEquals(1, game.getQueuedShipStrikePlayer(0, 0));
+        assertEquals(0, game.getQueuedShipStrikeCity(0, 0));
+        assertEquals(2, game.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
+        assertEquals(1, game.getAvailableWeaponStock(0, WeaponId.BIOLOAD1));
     }
 
     @Test public void directAttackHidesCenterCancelWhenItReturnsToTargetSelection() {

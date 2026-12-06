@@ -378,6 +378,294 @@ public final class SourceActionMenusInstrumentedTest {
         });
     }
 
+
+    @Test public void propagandaCityPressKeepsTargetThroughDragAndRelease() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = installFourRivalTargetingMatch(app);
+            begin(app, GameState.Action.PROPAGANDA);
+
+            Viewport viewport = (Viewport) field("viewport").get(app);
+            Rectangle map = (Rectangle) field("mapBounds").get(app);
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            Vector2 own = cityTouch(viewport, map, cities, state, 0, 0);
+            Vector2 rival = cityTouch(viewport, map, cities, state, 1, 0);
+            Vector2 otherRival = cityTouch(viewport, map, cities, state, 2, 3);
+            Vector2[] edge = adjacentBlankAndCity(viewport, map, cities, state, rival,
+                    BattlefieldCityLayout.CITIES_PER_PLAYER);
+            assertEquals(1f, edge[0].dst2(edge[1]), 0f);
+            assertEquals(-1, cityAtTouch(viewport, map, cities, state, edge[0]));
+            assertEquals(BattlefieldCityLayout.CITIES_PER_PLAYER,
+                    cityAtTouch(viewport, map, cities, state, edge[1]));
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            boolean restoreDisabled = !audio.isSoundEnabled();
+            if (restoreDisabled) audio.toggleSound();
+            try (SourceBattleAudioProbe cues = new SourceBattleAudioProbe(audio)) {
+                cues.instrumentOneShot(OriginalAudio.Cue.UNIT_SELECT, "59_interface_select unit bleep.wav");
+                cues.instrumentOneShot(OriginalAudio.Cue.ACTION_ACCEPT, "64_interface_Accept action bleep.wav");
+
+                app.touchDown((int) edge[0].x, (int) edge[0].y, 0, 0);
+                app.touchDragged((int) edge[1].x, (int) edge[1].y, 0);
+                app.touchUp((int) edge[1].x, (int) edge[1].y, 0, 0);
+                assertFalse("A blank press cannot acquire the city under its one-pixel release",
+                        state.canAcceptPropaganda());
+                assertTrue(menu(app).isMapSelection());
+                assertTrue(cues.voices.isEmpty());
+
+                app.touchDown((int) own.x, (int) own.y, 0, 0);
+                assertFalse(state.canAcceptPropaganda());
+                assertEquals("Own city still opens the population rollover", 0,
+                        field("populationPopupCity").getInt(app));
+                assertSingleCityCue(cues, 0);
+                app.touchUp((int) own.x, (int) own.y, 0, 0);
+                assertEquals("Own-city release is silent", 1, cues.voices.size());
+
+                Vector2 cancel = screenTouch(viewport, sourcePoint(app, 55, 258));
+                Vector2 accept = screenTouch(viewport, sourcePoint(app, 307, 258));
+                for (Vector2 release : new Vector2[]{otherRival, cancel, accept}) {
+                    int priorCues = cues.voices.size();
+                    app.touchDown((int) rival.x, (int) rival.y, 0, 0);
+                    assertTrue("An eligible rival must be selected on DOWN", state.canAcceptPropaganda());
+                    assertSingleCityCue(cues, priorCues);
+                    assertEquals("propaganda2", menu(app).getKey());
+                    assertTrue(field("modalOpen").getBoolean(app));
+                    render(app);
+
+                    if (release == cancel || release == accept) {
+                        SourceActionMenuRenderer renderer =
+                                (SourceActionMenuRenderer) field("sourceActionMenuRenderer").get(app);
+                        Vector2 world = viewport.unproject(new Vector2(release));
+                        assertEquals(release == cancel ? "btnCancel" : "btnAccept",
+                                renderer.controlAt((Rectangle) field("modal").get(app),
+                                        world.x, world.y, state, menu(app)));
+                    }
+                    app.touchDragged((int) release.x, (int) release.y, 0);
+                    app.touchUp((int) release.x, (int) release.y, 0, 0);
+                    assertTrue("Release must leave the confirmation draft intact",
+                            state.canAcceptPropaganda());
+                    assertEquals(1, state.getSelectedTargetPlayer());
+                    assertEquals(0, state.getSelectedTargetCity());
+                    assertEquals(0, state.getQueuedActionCount());
+                    assertEquals("Rival-city drag and release are silent", priorCues + 1, cues.voices.size());
+
+                    if (release == otherRival) capture(app, "source-propaganda-target-after-drag.png");
+                    if (release != accept) {
+                        sourceControlTap(app, "propaganda2", "btnCancel");
+                        assertNull(state.getSelectedAction());
+                        begin(app, GameState.Action.PROPAGANDA);
+                    }
+                }
+
+                int priorCues = cues.voices.size();
+                app.touchDown((int) accept.x, (int) accept.y, 0, 0);
+                assertEquals("The phone's Accept tap queues on release", 0, state.getQueuedActionCount());
+                app.touchUp((int) accept.x, (int) accept.y, 0, 0);
+                assertEquals(1, state.getQueuedActionCount());
+                assertEquals(GameState.Action.PROPAGANDA, state.getQueuedAction(0));
+                assertEquals(1, state.getQueuedTargetPlayer(0));
+                assertEquals(0, state.getQueuedTargetCity(0));
+                assertEquals("Separate Accept emits exactly one cue", priorCues + 1, cues.voices.size());
+                assertEquals(OriginalAudio.Cue.ACTION_ACCEPT, cues.voices.get(priorCues).cue);
+            } finally {
+                if (restoreDisabled) audio.toggleSound();
+            }
+        });
+    }
+
+
+    @Test public void directAttackCityPressKeepsArmedTargetThroughDragAndRelease() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = installFourRivalTargetingMatch(app);
+            assertEquals("Seed zero starts with a usable Soldier", 1,
+                    state.getAvailableWeaponStock(0, WeaponId.SOLDIER1));
+            begin(app, GameState.Action.ATTACK);
+            equipment(app, "soldier1");
+            assertEquals("attack1", menu(app).getKey());
+            assertEquals(WeaponId.SOLDIER1, state.getSelectedAttackWeapon());
+
+            Viewport viewport = (Viewport) field("viewport").get(app);
+            Rectangle map = (Rectangle) field("mapBounds").get(app);
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            Vector2 rival = cityTouch(viewport, map, cities, state, 1, 0);
+            Vector2 otherRival = cityTouch(viewport, map, cities, state, 2, 3);
+            Vector2 accept = screenTouch(viewport, sourcePoint(app, 307, 258));
+            String confirmation = "attack2-soldier1";
+
+            for (Vector2 release : new Vector2[]{otherRival, accept}) {
+                app.touchDown((int) rival.x, (int) rival.y, 0, 0);
+                assertEquals("An armed Direct Attack chooses its city on DOWN",
+                        confirmation, menu(app).getKey());
+                assertTrue(menu(app).isAcceptVisible());
+                assertEquals(1, state.getSelectedTargetPlayer());
+                assertEquals(0, state.getSelectedTargetCity());
+                render(app);
+                if (release == accept) {
+                    SourceActionMenuRenderer renderer =
+                            (SourceActionMenuRenderer) field("sourceActionMenuRenderer").get(app);
+                    Vector2 world = viewport.unproject(new Vector2(release));
+                    assertEquals("btnAccept", renderer.controlAt((Rectangle) field("modal").get(app),
+                            world.x, world.y, state, menu(app)));
+                }
+
+                app.touchDragged((int) release.x, (int) release.y, 0);
+                app.touchUp((int) release.x, (int) release.y, 0, 0);
+                assertEquals(confirmation, menu(app).getKey());
+                assertEquals(1, state.getSelectedTargetPlayer());
+                assertEquals(0, state.getSelectedTargetCity());
+                assertEquals(0, state.getQueuedActionCount());
+
+                if (release == otherRival) {
+                    sourceControlTap(app, confirmation, "btnCancel");
+                    assertNull(state.getSelectedAction());
+                    begin(app, GameState.Action.ATTACK);
+                    equipment(app, "soldier1");
+                    assertEquals("attack1", menu(app).getKey());
+                }
+            }
+
+            sourceControlTap(app, confirmation, "btnAccept");
+            assertEquals(1, state.getQueuedActionCount());
+            assertEquals(GameState.Action.ATTACK, state.getQueuedAction(0));
+            assertEquals(1, state.getQueuedTargetPlayer(0));
+            assertEquals(0, state.getQueuedTargetCity(0));
+            assertEquals(WeaponId.SOLDIER1, state.getQueuedWeaponName(0));
+        });
+    }
+
+
+    @Test public void preparedRocketCityPressKeepsOriginalTargetThroughDrag() throws Exception {
+        SourceBattleCleanupInstrumentedTest.runInGame(app -> {
+            GameState state = installFourRivalTargetingMatch(app);
+            assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.ROCKET1));
+            assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
+            begin(app, GameState.Action.PREPARED_ATTACK);
+            equipment(app, "rocket1");
+            sourceControlTap(app, "preAttack-rocket1", "btnAccept");
+            assertTrue(state.isQueuedCarrierPreparation(0));
+            begin(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            confirmAndFinishPlayback(app, state);
+            while (state.getPendingHumanDiplomacyProposal() != null) {
+                assertTrue(state.respondToDiplomacyProposal(false));
+            }
+            assertEquals(WeaponId.ROCKET1, state.getPreparedCarrierName(0));
+
+            begin(app, GameState.Action.PREPARED_ATTACK);
+            equipment(app, "warhead1");
+            assertAutomaticCityTargeting(app, "preAttack4");
+            Viewport viewport = (Viewport) field("viewport").get(app);
+            Rectangle map = (Rectangle) field("mapBounds").get(app);
+            BattlefieldCityRenderer cities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+            Vector2 rival = cityTouch(viewport, map, cities, state, 1, 0);
+            Vector2 otherRival = cityTouch(viewport, map, cities, state, 2, 3);
+            Vector2 accept = screenTouch(viewport, sourcePoint(app, 307, 258));
+
+            OriginalAudio audio = (OriginalAudio) field("audio").get(app);
+            boolean restoreDisabled = !audio.isSoundEnabled();
+            if (restoreDisabled) audio.toggleSound();
+            try (SourceBattleAudioProbe cues = new SourceBattleAudioProbe(audio)) {
+                cues.instrumentOneShot(OriginalAudio.Cue.UNIT_SELECT, "59_interface_select unit bleep.wav");
+                app.touchDown((int) rival.x, (int) rival.y, 0, 0);
+                assertEquals("preAttack3-warhead", menu(app).getKey());
+                assertEquals(WeaponId.WARHEAD1, state.getSelectedPreparedPayload());
+                assertTrue(menu(app).isAcceptVisible());
+                assertSingleCityCue(cues, 0);
+                assertEquals(1, state.getSelectedTargetPlayer());
+                assertEquals(0, state.getSelectedTargetCity());
+                render(app);
+                SourceActionMenuRenderer renderer =
+                        (SourceActionMenuRenderer) field("sourceActionMenuRenderer").get(app);
+                Vector2 acceptWorld = viewport.unproject(new Vector2(accept));
+                assertEquals("btnAccept", renderer.controlAt((Rectangle) field("modal").get(app),
+                        acceptWorld.x, acceptWorld.y, state, menu(app)));
+
+                app.touchDragged((int) otherRival.x, (int) otherRival.y, 0);
+                app.touchDragged((int) accept.x, (int) accept.y, 0);
+                app.touchUp((int) accept.x, (int) accept.y, 0, 0);
+                assertEquals("preAttack3-warhead", menu(app).getKey());
+                assertEquals(WeaponId.WARHEAD1, state.getSelectedPreparedPayload());
+                assertSingleCityCue(cues, 0);
+                assertEquals(1, state.getSelectedTargetPlayer());
+                assertEquals(0, state.getSelectedTargetCity());
+                assertEquals(0, state.getQueuedActionCount());
+            } finally {
+                if (restoreDisabled) audio.toggleSound();
+            }
+
+            sourceControlTap(app, "preAttack3-warhead", "btnAccept");
+            assertEquals(1, state.getQueuedActionCount());
+            assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(0));
+            assertEquals(WeaponId.ROCKET1, state.getQueuedWeaponName(0));
+            assertEquals(0, state.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
+            assertEquals(1, state.getQueuedTargetPlayer(0));
+            assertEquals(0, state.getQueuedTargetCity(0));
+
+            begin(app, GameState.Action.RESOURCES);
+            tap(app, (Rectangle) field("modalAccept").get(app));
+            confirmAndFinishPlayback(app, state);
+            assertEquals(2, state.getTurn());
+        });
+    }
+
+
+    private static void assertSingleCityCue(SourceBattleAudioProbe cues, int priorCues) {
+        assertEquals("City gesture emits one cue", priorCues + 1, cues.voices.size());
+        SourceBattleAudioProbe.Voice voice = cues.voices.get(priorCues);
+        assertEquals(OriginalAudio.Cue.UNIT_SELECT, voice.cue);
+        assertEquals("City bleep is centered", 0f, voice.initialPan, 0f);
+    }
+
+    private static GameState installFourRivalTargetingMatch(WorldDominationGame app) throws Exception {
+        GameSetup setup = new GameSetup(0L);
+        setup.setDifficulty(1);
+        for (int leader = 0; leader < 4; leader++) assertTrue(setup.toggleOpponent(leader));
+        GameState state = new GameState(setup);
+        SettingsSaveLoadInstrumentedTest.installMatch(app, state);
+        return state;
+    }
+
+
+    private static Vector2 cityTouch(Viewport viewport, Rectangle map, BattlefieldCityRenderer cities,
+                                     GameState state, int player, int city) {
+        int address = player * BattlefieldCityLayout.CITIES_PER_PLAYER + city;
+        Vector2 anchor = screenTouch(viewport, new Vector2(BattlefieldCityLayout.x(map, player, city),
+                BattlefieldCityLayout.y(map, player, city)));
+        for (int up = 0; up < 12; up++) {
+            Vector2 point = new Vector2(anchor.x, anchor.y - up);
+            if (cityAtTouch(viewport, map, cities, state, point) == address) return point;
+        }
+        throw new AssertionError("No playable sprite at city " + address);
+    }
+
+    private static Vector2[] adjacentBlankAndCity(Viewport viewport, Rectangle map,
+                                                  BattlefieldCityRenderer cities, GameState state,
+                                                  Vector2 origin, int address) {
+        for (Vector2 direction : new Vector2[]{Vector2.X, new Vector2(-1, 0), Vector2.Y, new Vector2(0, -1)}) {
+            Vector2 inside = new Vector2(origin);
+            Vector2 next = new Vector2(origin).add(direction);
+            for (int step = 0; step < viewport.getScreenHeight() / 6; step++) {
+                int hit = cityAtTouch(viewport, map, cities, state, next);
+                if (hit == -1) return new Vector2[]{next, inside};
+                if (hit != address) break;
+                inside.set(next);
+                next.add(direction);
+            }
+        }
+        throw new AssertionError("No adjacent blank pixel inside the battlefield");
+    }
+
+    private static int cityAtTouch(Viewport viewport, Rectangle map, BattlefieldCityRenderer cities,
+                                   GameState state, Vector2 screen) {
+        Vector2 world = viewport.unproject(new Vector2(screen));
+        return map.contains(world) ? cities.hitTest(world.x, world.y, map, state) : -2;
+    }
+
+    private static Vector2 screenTouch(Viewport viewport, Vector2 world) {
+        Vector2 screen = viewport.project(world);
+        return screen.set(Math.round(screen.x), Gdx.graphics.getHeight() - Math.round(screen.y));
+    }
+
+
     @Test public void phoneMapAndDetailsKeepDraftsAndRestoreBattlefield() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
             GameState state = fresh(app);
@@ -862,20 +1150,73 @@ public final class SourceActionMenusInstrumentedTest {
                     showMap(app);
                     equipment(app, "warhead1");
                     assertAutomaticCityTargeting(app, "preAttack4-ship");
-                    assertPaintedShipControls(app, state, false);
-                    sourceTap(app, 55, 258);
-                    assertNull(state.getSelectedAction());
+                    assertPaintedShipTargetingControls(app, state);
                     assertEquals(WeaponId.SHIP, state.getPreparedCarrierName(0));
                     assertEquals(2, state.getAvailableWeaponStock(0, WeaponId.WARHEAD1));
-                    begin(app, GameState.Action.PREPARED_ATTACK); equipment(app, "warhead1");
-                    cityTap(app, 1, 0);
-                    assertEquals("ship1-1", menu(app).getKey()); assertTrue(menu(app).isAcceptVisible());
+                    Viewport shipViewport = (Viewport) field("viewport").get(app);
+                    Rectangle shipMap = (Rectangle) field("mapBounds").get(app);
+                    BattlefieldCityRenderer shipCities = (BattlefieldCityRenderer) field("cityRenderer").get(app);
+                    Vector2 shipTarget = cityTouch(shipViewport, shipMap, shipCities, state, 1, 0);
+                    Vector2 otherShipTarget = cityTouch(shipViewport, shipMap, shipCities, state, 1, 1);
+                    app.touchDown((int) shipTarget.x, (int) shipTarget.y, 0, 0);
+                    assertEquals("ship1-1", menu(app).getKey());
+                    assertTrue(menu(app).isAcceptVisible());
+                    assertEquals("One city press records one armed strike", 1, state.getSelectedShipStrikeCount());
+                    assertEquals(1, state.getSelectedShipPayloadUseCount(WeaponId.WARHEAD1));
+                    app.touchDragged((int) otherShipTarget.x, (int) otherShipTarget.y, 0);
+                    app.touchUp((int) otherShipTarget.x, (int) otherShipTarget.y, 0, 0);
+                    assertEquals(1, state.getSelectedShipStrikeCount());
+                    assertEquals(1, state.getSelectedShipPayloadUseCount(WeaponId.WARHEAD1));
+                    GameState.ShipStrike selectedStrike = state.getSelectedShipStrikes().get(0);
+                    assertEquals(1, selectedStrike.targetPlayerId);
+                    assertEquals(0, selectedStrike.cityIndex);
+                    assertEquals(WeaponId.WARHEAD1, selectedStrike.payloadName);
+                    assertEquals("The release leaves only Resources queued", 1, state.getQueuedActionCount());
                     capture(app, "source-ship-one-payload.png");
                     equipment(app, "warhead1");
                     assertAutomaticCityTargeting(app, "preAttack4-ship");
-                    assertPaintedShipControls(app, state, true);
+                    assertPaintedShipTargetingControls(app, state);
                     capture(app, "source-ship-targeting-with-orders.png");
-                    sourceTap(app, 307, 258);
+                    SourceActionMenuRenderer shipRenderer =
+                            (SourceActionMenuRenderer) field("sourceActionMenuRenderer").get(app);
+                    Rectangle shipModal = (Rectangle) field("modal").get(app);
+                    for (float staleFooterX : new float[]{55f, 307f}) {
+                        Vector2 staleFooter = sourcePoint(app, staleFooterX, 258);
+                        assertNull("Armed targeting has no footer hit at " + staleFooterX,
+                                shipRenderer.controlAt(shipModal, staleFooter.x, staleFooter.y, state, menu(app)));
+                        tap(app, staleFooter.x, staleFooter.y);
+                        assertEquals("Stale footer taps leave Prepared Attack open",
+                                GameState.Action.PREPARED_ATTACK, state.getSelectedAction());
+                        assertEquals("No launch queues while the spare payload is armed",
+                                1, state.getQueuedActionCount());
+                        assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
+                        assertNull(state.getQueuedAction(1));
+                        assertEquals("preAttack4-ship", menu(app).getKey());
+                        assertEquals(WeaponId.WARHEAD1, menu(app).getSelectedEquipment());
+                        assertEquals(1, state.getSelectedShipStrikeCount());
+                        assertEquals(1, state.getSelectedShipPayloadUseCount(WeaponId.WARHEAD1));
+                        GameState.ShipStrike retained = state.getSelectedShipStrikes().get(0);
+                        assertEquals(selectedStrike.targetPlayerId, retained.targetPlayerId);
+                        assertEquals(selectedStrike.cityIndex, retained.cityIndex);
+                        assertEquals(selectedStrike.payloadName, retained.payloadName);
+                    }
+
+                    equipment(app, "warhead1");
+                    assertEquals("ship1-1", menu(app).getKey());
+                    assertNull(menu(app).getSelectedEquipment());
+                    assertTrue("Disarming the spare restores Accept", menu(app).isAcceptVisible());
+                    assertEquals(1, state.getSelectedShipStrikeCount());
+                    assertEquals(1, state.getSelectedShipPayloadUseCount(WeaponId.WARHEAD1));
+                    assertEquals(1, state.getQueuedActionCount());
+                    render(app);
+                    Vector2 shipAccept = screenTouch(shipViewport, sourcePoint(app, 307, 258));
+                    app.touchDown((int) shipAccept.x, (int) shipAccept.y, 0, 0);
+                    assertEquals("Authored ship Accept queues on DOWN", 2, state.getQueuedActionCount());
+                    assertEquals(1, state.getQueuedShipStrikeCount(1));
+                    byte[] acceptedShip = GameSaveCodec.encode(state);
+                    app.touchUp((int) shipAccept.x, (int) shipAccept.y, 0, 0);
+                    assertArrayEquals("Ship Accept release is inert", acceptedShip, GameSaveCodec.encode(state));
+                    assertEquals(2, state.getQueuedActionCount());
                     assertEquals(GameState.Action.RESOURCES, state.getQueuedAction(0));
                     assertEquals(GameState.Action.PREPARED_ATTACK, state.getQueuedAction(1));
                     assertEquals(1, state.getQueuedShipStrikeCount(1));
@@ -908,6 +1249,27 @@ public final class SourceActionMenusInstrumentedTest {
 
                     begin(app, GameState.Action.PREPARED_ATTACK);
                     stock(state, WeaponId.WARHEAD2, 1);
+                    equipment(app, "warhead2"); cityTap(app, 2, 0);
+                    equipment(app, "warhead1");
+                    assertAutomaticCityTargeting(app, "preAttack4-ship");
+                    equipment(app, "warhead1");
+                    assertEquals("ship1-1", menu(app).getKey());
+                    assertNull(menu(app).getSelectedEquipment());
+                    assertTrue("Disarming restores the authored Cancel", menu(app).isCancelVisible());
+                    assertEquals(1, state.getSelectedShipPayloadUseCount(WeaponId.WARHEAD2));
+                    render(app);
+                    Vector2 shipCancel = screenTouch(shipViewport, sourcePoint(app, 55, 258));
+                    app.touchDown((int) shipCancel.x, (int) shipCancel.y, 0, 0);
+                    assertNull("Authored ship Cancel closes the draft on DOWN", state.getSelectedAction());
+                    assertEquals(0, state.getSelectedShipStrikeCount());
+                    assertEquals(1, state.getQueuedActionCount());
+                    assertEquals(WeaponId.SHIP, state.getPreparedCarrierName(0));
+                    assertEquals(1, state.getAvailableWeaponStock(0, WeaponId.WARHEAD2));
+                    byte[] cancelledShip = GameSaveCodec.encode(state);
+                    app.touchUp((int) shipCancel.x, (int) shipCancel.y, 0, 0);
+                    assertArrayEquals("Ship Cancel release is inert", cancelledShip, GameSaveCodec.encode(state));
+
+                    begin(app, GameState.Action.PREPARED_ATTACK);
                     equipment(app, "warhead2"); cityTap(app, 2, 0);
                     assertEquals("ship1-1", menu(app).getKey());
                     assertTrue(menu(app).isAcceptVisible());
@@ -1502,9 +1864,14 @@ public final class SourceActionMenusInstrumentedTest {
         fail("Missing source control " + name);
     }
     private static void sourceTap(WorldDominationGame app, float x, float y) throws Exception {
+        Vector2 point = sourcePoint(app, x, y);
+        tap(app, point.x, point.y);
+    }
+
+    private static Vector2 sourcePoint(WorldDominationGame app, float x, float y) throws Exception {
         Rectangle modal = (Rectangle) field("modal").get(app);
         Rectangle fit = SourceActionMenuRenderer.fit(modal, new Rectangle());
-        tap(app, fit.x + x * fit.width / 365, fit.y + fit.height - y * fit.height / 275);
+        return new Vector2(fit.x + x * fit.width / 365, fit.y + fit.height - y * fit.height / 275);
     }
 
     private static void assertSourceDiplomacyPortraits(WorldDominationGame app) throws Exception {
@@ -1754,8 +2121,10 @@ public final class SourceActionMenusInstrumentedTest {
         };
     }
 
-    private static void assertPaintedShipControls(WorldDominationGame app, GameState state,
-                                                 boolean hasCompletedStrike) throws Exception {
+    private static void assertPaintedShipTargetingControls(WorldDominationGame app, GameState state)
+            throws Exception {
+        assertFalse("Armed ship targeting has no Cancel", menu(app).isCancelVisible());
+        assertFalse("Armed ship targeting has no Accept", menu(app).isAcceptVisible());
         render(app);
         Rectangle fit = SourceActionMenuRenderer.fit((Rectangle) field("modal").get(app), new Rectangle());
         Rectangle map = (Rectangle) field("mapBounds").get(app);
@@ -1773,10 +2142,10 @@ public final class SourceActionMenusInstrumentedTest {
         drawCenterBackdrop(app, true);
         assertArrayEquals("The city stays visible through the center artwork",
                 ScreenUtils.getFrameBufferPixels(left, bottom, 8, 8, false), actualCity);
-        assertFalse("Cancel is actually painted over the live map",
-                Arrays.equals(sampleShipControl(app, fit, 55f), actualCancel));
-        assertEquals("The Accept position paints a button only after a completed strike",
-                hasCompletedStrike, !Arrays.equals(sampleShipControl(app, fit, 307f), actualAccept));
+        assertArrayEquals("Armed ship targeting leaves the Cancel position unpainted",
+                sampleShipControl(app, fit, 55f), actualCancel);
+        assertArrayEquals("Armed ship targeting leaves the Accept position unpainted",
+                sampleShipControl(app, fit, 307f), actualAccept);
         drawCenterBackdrop(app, false);
         assertFalse("The same sample rejects the empty center backdrop",
                 Arrays.equals(ScreenUtils.getFrameBufferPixels(left, bottom, 8, 8, false), actualCity));
