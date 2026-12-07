@@ -11,6 +11,11 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.ScreenUtils;
@@ -110,20 +115,19 @@ public final class SourceNavigationButtonInstrumentedTest {
             Rectangle row = ((Rectangle[]) field("navRows").get(app))[0];
             Rectangle face = new Rectangle();
             float scale = SourceNavigationButton.fitFace(row, face);
-            Vector2 sample = viewport.project(new Vector2(face.x + 20.5f * scale, face.y + 16.5f * scale));
             double nextRandom = game.createPresentationRandomCopy().nextDouble();
-            assertPlate(sample, 91, 111, 120);
+            assertPlate(viewport, face, 0);
             capture("idle");
             tap(app, viewport, face.x + 150f * scale, row.y + row.height / 2);
             assertEquals(GameState.Action.RESOURCES, game.getSelectedAction());
             render(app);
-            assertPlate(sample, 249, 144, 3);
+            assertPlate(viewport, face, 1);
             capture("selected");
             Rectangle accept = (Rectangle) field("modalAccept").get(app);
             tap(app, viewport, accept.x + accept.width / 2, accept.y + accept.height / 2);
             assertEquals(GameState.Action.RESOURCES, game.getQueuedAction(0));
             render(app);
-            assertPlate(sample, 8, 193, 40);
+            assertPlate(viewport, face, 2);
             capture("queued");
             assertEquals(nextRandom, game.createPresentationRandomCopy().nextDouble(), 0d);
 
@@ -135,7 +139,15 @@ public final class SourceNavigationButtonInstrumentedTest {
             byte[] before = ScreenUtils.getFrameBufferPixels(x, y, width, 4, false);
             ScrollPaneState scroll = (ScrollPaneState) field("navigationScroll").get(app);
             scroll.moveBy(20f);
-            assertTrue(scroll.getOffset() > 0);
+            assertEquals(Math.min(20f, scroll.getLimit()), scroll.getOffset(), 0f);
+            if (scroll.getLimit() == 0) {
+                Rectangle[] rows = (Rectangle[]) field("navRows").get(app);
+                Rectangle last = rows[rows.length - 1];
+                assertTrue("Last control fits vertically", last.y >= clip.y
+                        && last.y + last.height <= clip.y + clip.height);
+                assertEquals(clip.x, last.x, 0f);
+                assertEquals(clip.width, last.width, 0f);
+            }
             render(app);
             assertArrayEquals(before, ScreenUtils.getFrameBufferPixels(x, y, width, 4, false));
 
@@ -151,18 +163,54 @@ public final class SourceNavigationButtonInstrumentedTest {
             scroll.moveBy(scroll.getLimit());
             render(app);
             Rectangle prepared = ((Rectangle[]) field("navRows").get(app))[GameState.Action.PREPARED_ATTACK.ordinal()];
-            scale = SourceNavigationButton.fitFace(prepared, face);
-            assertPlate(viewport.project(new Vector2(face.x + 20.5f * scale, face.y + 16.5f * scale)),
-                    154, 124, 73);
+            SourceNavigationButton.fitFace(prepared, face);
+            assertPlate(viewport, face, 3);
             capture("ready");
         });
     }
 
-    private static void assertPlate(Vector2 screen, int red, int green, int blue) {
-        byte[] pixel = ScreenUtils.getFrameBufferPixels((int)screen.x, (int)screen.y, 1, 1, false);
-        assertEquals(red, pixel[0] & 255, 6);
-        assertEquals(green, pixel[1] & 255, 6);
-        assertEquals(blue, pixel[2] & 255, 6);
+    private static void assertPlate(Viewport viewport, Rectangle face, int frame) throws Exception {
+        Vector2 lower = viewport.project(new Vector2(face.x, face.y));
+        Vector2 upper = viewport.project(new Vector2(face.x + face.width, face.y + face.height));
+        float sx = (upper.x - lower.x) / 135f, sy = (upper.y - lower.y) / 28f;
+        // Compare a full strip of opaque lower bevel, clear of even PREPARED ATTACK's lettering.
+        int x = (int)Math.ceil(lower.x + 15 * sx), y = (int)Math.ceil(lower.y + 4.5f * sy);
+        int width = (int)Math.floor(lower.x + 120 * sx) - x;
+        int height = (int)Math.floor(lower.y + 8 * sy) - y;
+        assertTrue("Bevel sample must cover physical pixels", width > 0 && height > 0);
+        byte[] actual = ScreenUtils.getFrameBufferPixels(x, y, width, height, false);
+        // Rasterize the known frame at the same physical pixel centers as the live HUD.
+        // Using the device sampler also preserves its GLES texture-coordinate precision.
+        FrameBuffer reference = new FrameBuffer(Pixmap.Format.RGBA8888,
+                Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(), false);
+        Texture sheet = new Texture(Gdx.files.internal("original/ui/navigation-buttons.png"));
+        sheet.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        SpriteBatch batch = new SpriteBatch();
+        try {
+            reference.begin();
+            viewport.apply();
+            Gdx.gl.glClearColor(0f, 0f, 0f, 0f);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+            batch.setProjectionMatrix(viewport.getCamera().combined);
+            float scale = face.width / 135f;
+            batch.begin();
+            batch.draw(new TextureRegion(sheet, 0, frame * 38, 187, 38), face.x,
+                    face.y - 9f * scale, 187f * scale, 38f * scale);
+            batch.end();
+            byte[] expected = ScreenUtils.getFrameBufferPixels(x, y, width, height, false);
+            for (int p = 0; p < actual.length; p += 4) {
+                assertEquals(255, expected[p + 3] & 255);
+                for (int c = 0; c < 3; c++) {
+                    assertEquals(expected[p + c] & 255, actual[p + c] & 255, 6);
+                }
+            }
+        } finally {
+            reference.end();
+            viewport.apply();
+            batch.dispose();
+            sheet.dispose();
+            reference.dispose();
+        }
     }
 
     private static void tap(WorldDominationGame app, Viewport viewport, float x, float y) {
