@@ -22,6 +22,8 @@ public final class OriginalUiAssets implements Disposable {
     public final TextureRegion battlefieldFrame;
     private final Texture navigationPanelTexture;
     public final TextureRegion navigationPanel;
+    private final Texture navigationButtonsTexture;
+    public final TextureRegion[] navigationButtons;
     private final Texture informationPanelTexture;
     public final TextureRegion informationPanel;
     private final Texture[] phonePanelTextures = new Texture[3];
@@ -94,6 +96,12 @@ public final class OriginalUiAssets implements Disposable {
                 Gdx.files.internal("original/ui/navigation-panel.png"), true);
         navigationPanelTexture.setFilter(TextureFilter.MipMapLinearLinear, TextureFilter.Linear);
         navigationPanel = new TextureRegion(navigationPanelTexture);
+        navigationButtonsTexture = new Texture(Gdx.files.internal("original/ui/navigation-buttons.png"));
+        navigationButtonsTexture.setFilter(TextureFilter.Linear, TextureFilter.Linear);
+        navigationButtons = new TextureRegion[4];
+        for (int state = 0; state < navigationButtons.length; state++) {
+            navigationButtons[state] = new TextureRegion(navigationButtonsTexture, 0, 38 * state, 187, 38);
+        }
         informationPanelTexture = new Texture(
                 Gdx.files.internal("original/ui/information-panel.png"), true);
         informationPanelTexture.setFilter(TextureFilter.MipMapLinearLinear, TextureFilter.Linear);
@@ -203,6 +211,7 @@ public final class OriginalUiAssets implements Disposable {
         battleMapTexture.dispose();
         battlefieldFrameTexture.dispose();
         navigationPanelTexture.dispose();
+        navigationButtonsTexture.dispose();
         informationPanelTexture.dispose();
         for (Texture texture : phonePanelTextures) texture.dispose();
         for (Texture texture : equipmentCardTextures) texture.dispose();

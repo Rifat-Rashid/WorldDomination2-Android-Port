@@ -28,7 +28,7 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.Timer;
 import java.nio.IntBuffer;
-import com.example.worlddomination.game.rendering.SourceNavigationGradient;
+import com.example.worlddomination.game.rendering.SourceNavigationButton;
 import com.example.worlddomination.game.rendering.SourceNavigationPanel;
 import com.example.worlddomination.game.rendering.SourceInformationPanel;
 import com.example.worlddomination.game.rendering.SourceEquipmentCards;
@@ -378,6 +378,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     private final Rectangle attackWeaponNext = new Rectangle();
     private final Rectangle preparedStrikeAdd = new Rectangle();
     private final Rectangle[] navRows = new Rectangle[ACTIONS.length];
+    private final String[] navLabels = new String[ACTIONS.length];
+    private final Rectangle navButtonFace = new Rectangle();
     private final Rectangle[] equipmentRows = new Rectangle[EquipmentCatalog.rows().size()];
     private final Rectangle pressedPanelBounds = new Rectangle();
     private final Rectangle[] equipmentCards = new Rectangle[EquipmentCatalog.groups().size()];
@@ -549,6 +551,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         this.localOpponentRuntime = localOpponentRuntime;
         for (int i = 0; i < navRows.length; i++) {
             navRows[i] = new Rectangle();
+            navLabels[i] = ACTIONS[i].label.toUpperCase(java.util.Locale.ROOT);
         }
         for (int i = 0; i < equipmentRows.length; i++) {
             equipmentRows[i] = new Rectangle();
@@ -2746,42 +2749,16 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         for (int i = 0; i < ACTIONS.length; i++) {
             float y = top - NAV_ROW_HEIGHT - i * rowStep + navigationScroll.getOffset();
             navRows[i].set(navViewport.x, y, navViewport.width, NAV_ROW_HEIGHT);
-            if (y + NAV_ROW_HEIGHT < navViewport.y || y > top) {
-                continue;
-            }
-            drawOriginalButton(navRows[i]);
-        }
-        batch.end();
-        shapes.setProjectionMatrix(camera.combined);
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-        for (int i = 0; i < ACTIONS.length; i++) {
-            Rectangle row = navRows[i];
-            if (row.y + row.height >= navViewport.y && row.y <= top) {
-                SourceNavigationGradient.draw(
-                        shapes, row, game.getSelectedAction() == ACTIONS[i]);
-            }
-        }
-        shapes.end();
-        shapes.begin(ShapeRenderer.ShapeType.Line);
-        for (int i = 0; i < ACTIONS.length; i++) {
-            Rectangle row = navRows[i];
-            if (row.y + row.height >= navViewport.y && row.y <= top) {
-                shapes.setColor(0.51f, 0.67f, 0.73f, 1f);
-                shapes.line(row.x + 6f, row.y + row.height - 2f,
-                        row.x + row.width - 6f, row.y + row.height - 2f);
-            }
-        }
-        shapes.end();
-
-        batch.begin();
-        for (int i = 0; i < ACTIONS.length; i++) {
-            Rectangle row = navRows[i];
-            if (row.y + row.height < navViewport.y || row.y > top) {
-                continue;
-            }
-            font.setColor(ACTIONS[i].isPorted() ? Color.WHITE : DISABLED_TEXT);
-            drawCentered(ACTIONS[i].label.toUpperCase(), row.x + row.width / 2f,
-                    row.y + row.height / 2f + 4f, 10f);
+            float scale = SourceNavigationButton.fitFace(navRows[i], navButtonFace);
+            if (scale <= 0f) continue;
+            SourceNavigationButton.State state = SourceNavigationButton.state(game, ACTIONS[i]);
+            // The strip begins one source pixel above the plate and includes its lever shadow.
+            batch.draw(uiAssets.navigationButtons[state.ordinal()], navButtonFace.x,
+                    navButtonFace.y - 9f * scale, 187f * scale, 38f * scale);
+            font.setColor(state.ink);
+            // The 48-point Arial atlas has a 55-point line. Flash uses 12-point Arial here.
+            drawCentered(navLabels[i], navButtonFace.x + 67.5f * scale,
+                    navButtonFace.y + 18.5f * scale, 13.75f * scale);
         }
         drawNavigationHazards();
         batch.end();
@@ -2794,7 +2771,8 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
         if (!game.getHuman().isBioloaded() || !controlHazard.begin(batch, flashAnimationAssets)) return;
         for (int index = 0; index < ACTIONS.length; index++) {
             if (game.isHumanActionControlBioloaded(ACTIONS[index]) && navRows[index].overlaps(navViewport)) {
-                controlHazard.drawAction(batch, navRows[index]);
+                SourceNavigationButton.fitFace(navRows[index], navButtonFace);
+                controlHazard.drawAction(batch, navButtonFace);
             }
         }
         controlHazard.end(batch);

@@ -165,10 +165,12 @@ public final class SourceControlHazardInstrumentedTest {
         float height = Math.min(19f, stock.height - 5f);
         float counter = stock.x + stock.width - height * 62f / 26f - 5f;
         float middle = nav.y + nav.height / 2f;
+        Rectangle face = new Rectangle();
+        SourceNavigationButton.fitFace(nav, face);
         Viewport viewport = (Viewport) field("viewport").get(app);
         Vector2[] centers = {
-                new Vector2(nav.x + nav.width * 21.95f / 135f, middle),
-                new Vector2(nav.x + nav.width * 114.45f / 135f, middle),
+                new Vector2(face.x + face.width * 21.95f / 135f, middle),
+                new Vector2(face.x + face.width * 114.45f / 135f, middle),
                 new Vector2(counter + height * 15.5f / 26f, stock.y + stock.height / 2f)
         };
         byte[][] active = new byte[centers.length][];
