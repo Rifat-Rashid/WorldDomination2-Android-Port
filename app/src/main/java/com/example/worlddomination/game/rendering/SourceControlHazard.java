@@ -12,9 +12,7 @@ import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
 public final class SourceControlHazard implements Disposable {
     private static final int FIRST_ACTIVE_FRAME = 2;
     private static final int LAST_ACTIVE_FRAME = 44;
-    private static final float ACTION_FACE_WIDTH = 135f;
     private static final float ACTION_FACE_HEIGHT = 28f;
-    private static final float GLYPH_CENTER_X = 11.5f;
     private static final float STOCK_FACE_HEIGHT = 26f;
 
     private int frame = FIRST_ACTIVE_FRAME;
@@ -60,15 +58,11 @@ public final class SourceControlHazard implements Disposable {
         return true;
     }
 
-    public void drawAction(SpriteBatch batch, Rectangle row) {
-        float scale = Math.min(row.width / ACTION_FACE_WIDTH, row.height / ACTION_FACE_HEIGHT);
-        float horizontal = row.width / ACTION_FACE_WIDTH;
-        float top = row.y + row.height - 6.45f * row.height / ACTION_FACE_HEIGHT;
-        // Keep each source center at its authored fraction of the widened phone row.
-        drawGlyph(batch, row.x + (10.45f + GLYPH_CENTER_X) * horizontal
-                - GLYPH_CENTER_X * scale, top, scale);
-        drawGlyph(batch, row.x + (102.95f + GLYPH_CENTER_X) * horizontal
-                - GLYPH_CENTER_X * scale, top, scale);
+    public void drawAction(SpriteBatch batch, Rectangle face) {
+        float scale = face.height / ACTION_FACE_HEIGHT;
+        float top = face.y + face.height - 6.45f * scale;
+        drawGlyph(batch, face.x + 10.45f * scale, top, scale);
+        drawGlyph(batch, face.x + 102.95f * scale, top, scale);
     }
 
     public void drawStock(SpriteBatch batch, float countLeft, float countTop, float countHeight) {

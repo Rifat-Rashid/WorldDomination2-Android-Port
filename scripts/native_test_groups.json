@@ -101,7 +101,7 @@
     "com.example.worlddomination.game.rendering.SourceEndgameScoreClockInstrumentedTest",
     "com.example.worlddomination.game.rendering.OriginalBattlefieldFrameInstrumentedTest",
     "com.example.worlddomination.game.rendering.HudTextStabilityInstrumentedTest",
-    "com.example.worlddomination.game.rendering.SourceNavigationGradientInstrumentedTest",
+    "com.example.worlddomination.game.rendering.SourceNavigationButtonInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceNavigationPanelInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceInformationPanelInstrumentedTest",
     "com.example.worlddomination.game.rendering.SourceStatisticBarInstrumentedTest",
@@ -267,7 +267,7 @@
         "com.example.worlddomination.game.rendering.SourcePreparedRocketSlotTwoInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceProductionSliderBudgetInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceProductionFooterInstrumentedTest",
-        "com.example.worlddomination.game.rendering.SourceNavigationGradientInstrumentedTest",
+        "com.example.worlddomination.game.rendering.SourceNavigationButtonInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceNavigationPanelInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceInformationPanelInstrumentedTest",
         "com.example.worlddomination.game.rendering.SourceStatisticBarInstrumentedTest",
@@ -1162,12 +1162,12 @@
       "repeatedFrozenWorldPaintsKeepEveryHudPixelStable"
     ],
     [
-      "com.example.worlddomination.game.rendering.SourceNavigationGradientInstrumentedTest",
-      "gradientMatchesPhoneColorsAndRespectsClip"
+      "com.example.worlddomination.game.rendering.SourceNavigationButtonInstrumentedTest",
+      "allFourFramesMatchOriginalPlateAndSwitch"
     ],
     [
-      "com.example.worlddomination.game.rendering.SourceNavigationGradientInstrumentedTest",
-      "worldNavigationTouchSelectsSourceGradientRow"
+      "com.example.worlddomination.game.rendering.SourceNavigationButtonInstrumentedTest",
+      "touchSelectsAndQueuesTheRenderedControl"
     ],
     [
       "com.example.worlddomination.game.rendering.SourceNavigationPanelInstrumentedTest",
