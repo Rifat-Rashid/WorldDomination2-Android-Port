@@ -26,15 +26,15 @@ GENERATED_AUDIO_FILES = (
 REQUIRED_UI = ("terrain/manifest.json", "terrain/ocean.png", "battle-terrain.png", "neutral-button.png", "resource-menu-hd.png", "message-well.png",
                "action-tubes.png", "technology-hd/technology-0.png",
                "confirm-turn.png", "turn-announcements.png", "turn-announcements.json",
-               "action-menus/menus.json", "action-menus/diplomacy.png",
-               "action-menus/propaganda2.png", "action-menus/defense-antiAir.png",
-               "action-menus/attack2-soldier1.png", "action-menus/preAttack-rocket1.png",
-               "action-menus/preAttack3-warhead.png", "action-menus/diplomacyOffer.png",
-               "action-menus/religion-chr.png", "action-menus/media-opinion.png",
-               "action-menus/skip_action.png", "action-menus/production_error.png",
-               "action-menus/research_error-chr.png", "action-menus/research_error-mus.png",
-               "action-menus/research_error-bhu.png", "action-menus/research_error-com.png",
-               "action-menus/research_error-jew.png",
+               "action-menus/menus.json", "action-menus/diplomacy.webp",
+               "action-menus/propaganda2.webp", "action-menus/defense-antiAir.webp",
+               "action-menus/attack2-soldier1.webp", "action-menus/preAttack-rocket1.webp",
+               "action-menus/preAttack3-warhead.webp", "action-menus/diplomacyOffer.webp",
+               "action-menus/religion-chr.webp", "action-menus/media-opinion.webp",
+               "action-menus/skip_action.webp", "action-menus/production_error.webp",
+               "action-menus/research_error-chr.webp", "action-menus/research_error-mus.webp",
+               "action-menus/research_error-bhu.webp", "action-menus/research_error-com.webp",
+               "action-menus/research_error-jew.webp",
                "stock-controls/counter.png", "stock-controls/unavailable.png",
                "stock-controls/eligible.png", "stock-controls/selected.png")
 
@@ -155,7 +155,7 @@ def verify_bundle(path, audio_directory, require_upload=False):
                 raise ValueError(f"Title menu asset missing from beta: {title_asset}")
         for island in range(5):
             for faith in ("chr", "bhu", "com", "jew", "mus"):
-                name = f"base/assets/original/ui/terrain/island-{island}-{faith}.png"
+                name = f"base/assets/original/ui/terrain/island-{island}-{faith}.webp"
                 if name not in entries:
                     raise ValueError(f"Original terrain variant missing from beta: {name}")
         forbidden = (".swf", ".py", ".pyc", ".jks", ".keystore", ".aab", ".apk", ".gguf")

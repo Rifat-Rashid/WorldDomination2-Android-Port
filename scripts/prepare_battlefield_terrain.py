@@ -101,8 +101,10 @@ def main():
             image = image.crop(visible)
             left = bounds[0] + visible[0]
             top = bounds[1] + visible[1]
-            name = "island-" + str(island) + "-" + faith + ".png"
-            image.save(output / name, optimize=True)
+            # Lossless WebP keeps exact straight-alpha pixels at about 60% of the PNG size.
+            # Record new pixel hashes in app/src/test/resources/lossless-webp-pixels.json.
+            name = "island-" + str(island) + "-" + faith + ".webp"
+            image.save(output / name, "WEBP", lossless=True, quality=100, method=6, exact=True)
             frame = menu.document.symbols[symbol_id].timeline.labels[faith]
             entry["variants"][faith] = {
                 "file": name,

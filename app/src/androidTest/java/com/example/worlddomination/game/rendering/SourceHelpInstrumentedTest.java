@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.assets.PackagedImages;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
@@ -150,7 +151,7 @@ public final class SourceHelpInstrumentedTest {
                         for (int index : new int[]{0,4,20,27}) {
                             JsonValue page = pages.get(index);
                             assertTrue(renderer.prepare(page.getString("topic")));
-                            Texture source = new Texture(Gdx.files.internal(ROOT+page.getString("asset")));
+                            Texture source = PackagedImages.texture(Gdx.files.internal(ROOT+page.getString("asset")));
                             source.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
                             try {
                                 clear(); batch.begin(); batch.setColor(Color.WHITE);

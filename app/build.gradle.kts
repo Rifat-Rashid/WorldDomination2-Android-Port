@@ -155,6 +155,11 @@ android {
         if (packagedModel != null) noCompress += "gguf"
         // The Android splash does not play the desktop opening video.
         ignoreAssetsPatterns.add("<file>5911.webp")
+        // Kept in the repository as reference or integration candidates; no runtime code loads them.
+        ignoreAssetsPatterns.add("<dir>candidates")
+        ignoreAssetsPatterns.add("<file>battle-map.png")
+        ignoreAssetsPatterns.add("<file>battle-map-hd.png")
+        ignoreAssetsPatterns.add("<file>resource-modal.png")
     }
 
     if (playModel != null) assetPacks += listOf(":qwen_model_pack")

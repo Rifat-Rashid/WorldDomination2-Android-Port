@@ -55,7 +55,7 @@ public final class BattlefieldTerrainAssetsTest {
         assertEquals(25, count);
     }
 
-    @Test public void croppedPngsKeepTheirSourceRegistrationAndIntegrity() throws Exception {
+    @Test public void croppedLosslessTilesKeepTheirSourceRegistrationAndIntegrity() throws Exception {
         JsonValue manifest = manifest();
         float scale = manifest.getFloat("rasterScale");
         assertEquals(2f, scale, 0f);
@@ -67,16 +67,15 @@ public final class BattlefieldTerrainAssetsTest {
                 assertTrue(files.add(file));
                 Path path = ROOT.resolve(file);
                 assertEquals(tile.getString("sha256"), sha256(path));
-                byte[] png = Files.readAllBytes(path);
-                ByteBuffer header = ByteBuffer.wrap(png);
-                assertEquals(0x89504e470d0a1a0aL, header.getLong());
-                assertEquals(tile.get("pixelSize").getInt(0), header.getInt(16));
-                assertEquals(tile.get("pixelSize").getInt(1), header.getInt(20));
+                assertTrue(file, file.endsWith(".webp"));
+                LosslessWebpHeader header = LosslessWebpHeader.read(path);
+                assertEquals(tile.get("pixelSize").getInt(0), header.width);
+                assertEquals(tile.get("pixelSize").getInt(1), header.height);
                 float left = tile.get("sourceOffset").getFloat(0);
                 float top = tile.get("sourceOffset").getFloat(1);
                 assertTrue(left >= 0 && top >= 0);
-                assertTrue(left + header.getInt(16) / scale <= 800f);
-                assertTrue(top + header.getInt(20) / scale <= 600f);
+                assertTrue(left + header.width / scale <= 800f);
+                assertTrue(top + header.height / scale <= 600f);
             }
         }
         assertEquals(25, files.size());

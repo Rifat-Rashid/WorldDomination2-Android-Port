@@ -2,7 +2,6 @@ package com.example.worlddomination.game.assets;
 
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
-import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -47,18 +46,17 @@ public final class SourceHelpAssetsTest {
         Set<String> assets=new HashSet<>();
         for(JsonValue page:pages()) {
             String name=page.getString("asset");assertTrue(assets.add(name));
-            assertEquals(page.getString("topic")+".png",name);
+            assertEquals(page.getString("topic")+".webp",name);
             byte[] bytes=Files.readAllBytes(ROOT.resolve(name));
-            assertArrayEquals(new byte[]{(byte)137,80,78,71,13,10,26,10},java.util.Arrays.copyOf(bytes,8));
-            ByteBuffer header=ByteBuffer.wrap(bytes);
-            assertEquals(1095,header.getInt(16));assertEquals(825,header.getInt(20));
-            assertEquals(8,bytes[24]);assertEquals(6,bytes[25]); // straight RGBA, lossless PNG
+            // Straight-alpha lossless WebP; Pillow and Android verify exact pixels against the PNG originals.
+            LosslessWebpHeader header=LosslessWebpHeader.parse(bytes,name);
+            assertEquals(1095,header.width);assertEquals(825,header.height);
             StringBuilder hash=new StringBuilder();
             for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))hash.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
             assertEquals(name,page.getString("sha256"),hash.toString());
         }
         try(java.util.stream.Stream<Path> files=Files.list(ROOT)) {
-            assertEquals(28,files.filter(p->p.toString().endsWith(".png")).count());
+            assertEquals(28,files.filter(p->p.toString().endsWith(".webp")).count());
         }
     }
 }

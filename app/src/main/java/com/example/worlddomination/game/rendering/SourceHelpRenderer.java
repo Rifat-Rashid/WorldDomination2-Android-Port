@@ -7,6 +7,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
+import com.example.worlddomination.game.assets.PackagedImages;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -57,7 +58,7 @@ public final class SourceHelpRenderer implements Disposable {
         if (page == null) return false;
         Texture found = cache.get(topic);
         if (found == null) {
-            found = new Texture(Gdx.files.internal(ROOT + page.asset));
+            found = PackagedImages.texture(Gdx.files.internal(ROOT + page.asset));
             found.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
             cache.put(topic, found);
             if (cache.size() > CACHE_LIMIT) {

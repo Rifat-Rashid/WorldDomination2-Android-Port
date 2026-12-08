@@ -141,7 +141,7 @@ class GeneratedAudioBundleTests(unittest.TestCase):
                 entries["base/assets/title-menu/" + asset] = b"title"
         for island in range(5):
             for faith in ("chr", "bhu", "com", "jew", "mus"):
-                entries[f"base/assets/original/ui/terrain/island-{island}-{faith}.png"] = b"art"
+                entries[f"base/assets/original/ui/terrain/island-{island}-{faith}.webp"] = b"art"
         generated = audio_directory.parents[2] / "generated/audio"
         for filename in check.GENERATED_AUDIO_FILES:
             name = "base/assets/generated/audio/" + filename

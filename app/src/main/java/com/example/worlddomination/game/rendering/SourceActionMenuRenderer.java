@@ -14,6 +14,7 @@ import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.example.worlddomination.game.assets.OriginalFlashAnimationAssets;
+import com.example.worlddomination.game.assets.PackagedImages;
 import com.example.worlddomination.game.simulation.GameSetup;
 import com.example.worlddomination.game.simulation.GameState;
 import com.example.worlddomination.game.simulation.WeaponCatalog;
@@ -399,7 +400,8 @@ public final class SourceActionMenuRenderer implements Disposable {
         return x >= bx && x <= bx + w && y >= by && y <= by + h;
     }
     private static Texture texture(String name) {
-        Texture result = new Texture(Gdx.files.internal(DIRECTORY + name + ".png"));
+        // Lossless WebP keeps the exact source pixels at roughly half the PNG size.
+        Texture result = PackagedImages.texture(Gdx.files.internal(DIRECTORY + name + ".webp"));
         result.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         return result;
     }
