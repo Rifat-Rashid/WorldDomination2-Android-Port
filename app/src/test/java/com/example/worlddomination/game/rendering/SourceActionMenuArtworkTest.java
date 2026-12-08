@@ -4,7 +4,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import org.junit.Test;
-import java.io.DataInputStream;
+import com.example.worlddomination.game.assets.LosslessWebpHeader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -21,10 +21,8 @@ public final class SourceActionMenuArtworkTest {
     @Test public void everySourceVariantHasFourTimesArtworkAndValidTextGeometry() throws Exception {
         JsonValue menus = menus(); assertEquals(100, menus.size);
         for (JsonValue menu : menus) {
-            try (DataInputStream png = new DataInputStream(Files.newInputStream(asset(menu.name + ".png")))) {
-                assertEquals(0x89504e470d0a1a0aL, png.readLong());
-                png.skipBytes(8); assertEquals(1460, png.readInt()); assertEquals(1100, png.readInt());
-            }
+            LosslessWebpHeader art = LosslessWebpHeader.read(asset(menu.name + ".webp"));
+            assertEquals(1460, art.width); assertEquals(1100, art.height);
             for (JsonValue field : menu.get("fields")) {
                 JsonValue b = field.get("bounds");
                 assertTrue(menu.name + ": " + field.getString("name"), b.getFloat(2) > 0 && b.getFloat(3) > 0);
@@ -101,6 +99,9 @@ public final class SourceActionMenuArtworkTest {
 
     @Test public void researchWarningsRetainAllFiveOriginalBuildingStyles() throws Exception {
         JsonValue menus = menus();
+        Path fixture = Paths.get("src/test/resources/lossless-webp-pixels.json");
+        if (!Files.exists(fixture)) fixture = Paths.get("app").resolve(fixture);
+        JsonValue pixels = new JsonReader().parse(Files.readString(fixture)).get("images");
         java.util.Set<String> hashes = new java.util.HashSet<>();
         for (String religion : new String[]{"chr", "mus", "bhu", "com", "jew"}) {
             JsonValue menu = menus.get("research_error-" + religion);
@@ -109,8 +110,8 @@ public final class SourceActionMenuArtworkTest {
             assertEquals(-4.95f, menu.get("origin").getFloat(0), .001f);
             assertEquals(1.05f, menu.get("origin").getFloat(1), .001f);
             assertEquals("error_window/btnOK", menu.get("controls").get(0).getString("name"));
-            hashes.add(java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest
-                    .getInstance("SHA-256").digest(Files.readAllBytes(asset(menu.name + ".png")))));
+            assertTrue(Files.isRegularFile(asset(menu.name + ".webp")));
+            hashes.add(pixels.get("assets/original/ui/action-menus/" + menu.name + ".webp").getString("rgbaSha256"));
         }
         assertEquals("The source warning keeps each nation's original technology building", 5, hashes.size());
         assertFalse(menus.has("research_error"));

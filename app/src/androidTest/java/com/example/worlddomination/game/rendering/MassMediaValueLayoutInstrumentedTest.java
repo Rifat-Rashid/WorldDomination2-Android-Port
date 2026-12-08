@@ -1,5 +1,6 @@
 package com.example.worlddomination.game.rendering;
 
+import com.example.worlddomination.game.assets.PackagedImages;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.badlogic.gdx.Gdx;
@@ -33,7 +34,7 @@ import static org.junit.Assert.*;
 /** GPU ink check against the original caption art and a pre-fix control. */
 @RunWith(AndroidJUnit4.class)
 public final class MassMediaValueLayoutInstrumentedTest {
-    private static final String ART = "original/ui/action-menus/religion-chr.png";
+    private static final String ART = "original/ui/action-menus/religion-chr.webp";
 
     @Test public void valueKeepsSourceSizeAndCaptionGapAtBothWidths() throws Exception {
         SourceBattleCleanupInstrumentedTest.runInGame(app -> {
@@ -57,7 +58,7 @@ public final class MassMediaValueLayoutInstrumentedTest {
             assertEquals("religion-chr", state.getKey());
 
             SpriteBatch batch = new SpriteBatch();
-            Texture sourceArt = new Texture(Gdx.files.internal(ART));
+            Texture sourceArt = PackagedImages.texture(Gdx.files.internal(ART));
             BitmapFont oldFont = new BitmapFont(
                     Gdx.files.internal("original/ui/fonts/resource-arial-48.fnt"));
             oldFont.setUseIntegerPositions(false);
@@ -317,7 +318,7 @@ public final class MassMediaValueLayoutInstrumentedTest {
     }
 
     private static float captionBottomFromPackagedArt() {
-        Pixmap art = new Pixmap(Gdx.files.internal(ART));
+        Pixmap art = PackagedImages.decode(Gdx.files.internal(ART));
         try {
             int bottom = -1;
             // Four-times exported source image, within the caption's second line.

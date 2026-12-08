@@ -11,10 +11,10 @@
       "id": 0,
       "topic": "help_index",
       "frame": 101,
-      "asset": "help_index.png",
+      "asset": "help_index.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "36420ac07b4ef9f6feb9035cf98e190332105559088ff61b8c5bedbb77a75361",
+      "sha256": "c70a8f059a96f32a98de82c41189f37fd351c7eab4d11639f0d469a4ebd26e0e",
       "controls": [
         {
           "name": "btn_overview",
@@ -72,10 +72,10 @@
       "id": 1,
       "topic": "help_weapondetail",
       "frame": 102,
-      "asset": "help_weapondetail.png",
+      "asset": "help_weapondetail.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "1dcb8c8b58c767a22605cd0c3c62b30b246acb183bdeaafe71a2213b2160dc26",
+      "sha256": "c96320c4d21ee38af48a077ddcdf1e178123b78c6b7d8aeb5aa72169c9c09e0b",
       "controls": [
         {
           "name": "btn_rockets",
@@ -153,10 +153,10 @@
       "id": 2,
       "topic": "help_actiondetails",
       "frame": 103,
-      "asset": "help_actiondetails.png",
+      "asset": "help_actiondetails.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "831752f113642f18dfcadf62f01532878123cc957e7dbf65b4ecc51807c65c44",
+      "sha256": "ee50ad992e3a48ca376361bab352e6293ef27f6816269368cd819aec741bb203",
       "controls": [
         {
           "name": "btn_resources",
@@ -254,10 +254,10 @@
       "id": 3,
       "topic": "help_overview",
       "frame": 106,
-      "asset": "help_overview.png",
+      "asset": "help_overview.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "91d3043704ccb159ec0d21da28168dafb92e89e198d06d15a8254097946e7865",
+      "sha256": "114c9dd5a8647f180ccad2ba1cf530bbedda426badb04a5c95ad7a217728a981",
       "controls": [
         {
           "name": "btnIndex",
@@ -295,10 +295,10 @@
       "id": 4,
       "topic": "help_interface",
       "frame": 107,
-      "asset": "help_interface.png",
+      "asset": "help_interface.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "050542dd6d32468a7e3cefe11f1b4aa301fc95382e58db455d4353a1698c51c0",
+      "sha256": "571b69be1473a5ed9abd8b1c4f2cd38c24afdfbe56a25c16a262fcf77f3b163a",
       "controls": [
         {
           "name": "btnIndex",
@@ -336,10 +336,10 @@
       "id": 5,
       "topic": "help_interface2",
       "frame": 108,
-      "asset": "help_interface2.png",
+      "asset": "help_interface2.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "2a6f599df1cd9ebc3f85ef8e4dd0ecda2da5e7f891538172878fcf71de07a8c9",
+      "sha256": "cc71e268e148bc7a2e68e3927e7a281ce536ff9c69bb7e832b316cdb514b8180",
       "controls": [
         {
           "name": "btnIndex",
@@ -377,10 +377,10 @@
       "id": 6,
       "topic": "help_interface3",
       "frame": 109,
-      "asset": "help_interface3.png",
+      "asset": "help_interface3.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "d363d7ee4ddc984db5503f87458b2f9655e377e5191e05dafcb9214945e0086e",
+      "sha256": "7870d2be932660c00d684c37deddee1a42d1f9b2adec8d703d4ccab660105687",
       "controls": [
         {
           "name": "btnIndex",
@@ -418,10 +418,10 @@
       "id": 7,
       "topic": "help_interface4",
       "frame": 110,
-      "asset": "help_interface4.png",
+      "asset": "help_interface4.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "3dba68e9e7d9ca39c8f503d064e3e1a9528666c90fae44c30ae4107455d57a06",
+      "sha256": "0b1d3668ab4f04d5cef98fc2751abb847e787da2296a89adee0beed50d18449b",
       "controls": [
         {
           "name": "btnIndex",
@@ -459,10 +459,10 @@
       "id": 8,
       "topic": "help_attacking",
       "frame": 111,
-      "asset": "help_attacking.png",
+      "asset": "help_attacking.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "eb541dcc878e2f369c91700db0fbafcfee3d90d02205730f3f33358cedf638f1",
+      "sha256": "46fe0307f8aaa8c7dbf0edc871259dd6b503971ac97081f0596b9c687cdf5ab7",
       "controls": [
         {
           "name": "btnIndex",
@@ -490,10 +490,10 @@
       "id": 9,
       "topic": "help_attacking2",
       "frame": 112,
-      "asset": "help_attacking2.png",
+      "asset": "help_attacking2.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "eea96b242515e45ca94dab1b7e849ec2c047561f32ca0b5004b666442ba11034",
+      "sha256": "0c7fb87d909922a14ca9f86bb540051bb072bed7cfdc48b8599dc9db40987e81",
       "controls": [
         {
           "name": "btnIndex",
@@ -531,10 +531,10 @@
       "id": 10,
       "topic": "help_attacking3",
       "frame": 113,
-      "asset": "help_attacking3.png",
+      "asset": "help_attacking3.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "53df96bf6575243f85a2bf3305fcf413d28eb1b5b5d32bc4869858eab7b52daa",
+      "sha256": "7009e19808c308da8d298d363f29d22669a27a76575a24ebeeea703c1b22a48c",
       "controls": [
         {
           "name": "btnIndex",
@@ -572,10 +572,10 @@
       "id": 11,
       "topic": "help_rockets",
       "frame": 115,
-      "asset": "help_rockets.png",
+      "asset": "help_rockets.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "0263ad6523fb5f23cc73e1b31e27a01d53ad16e0f0232f49195f372823beee0c",
+      "sha256": "f3947c616e27fcf9c9e3c18bc8fb9ac893ae1f448e403bbaf81d64a92de17c06",
       "controls": [
         {
           "name": "btnIndex",
@@ -603,10 +603,10 @@
       "id": 12,
       "topic": "help_aircraft",
       "frame": 116,
-      "asset": "help_aircraft.png",
+      "asset": "help_aircraft.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "56398fed1b1a65abb70446300a145ff11696292cbac1dd00b18a5cf3d9409c34",
+      "sha256": "fd6f0ad1fa94a7e357fd2fc44215960086a57fbcc5231857c90fbe6472f2b2aa",
       "controls": [
         {
           "name": "btnIndex",
@@ -644,10 +644,10 @@
       "id": 13,
       "topic": "help_subs",
       "frame": 117,
-      "asset": "help_subs.png",
+      "asset": "help_subs.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "fad2d5eb5fe3949a8e32ab8252b19255cc975d6c07bd9dcada01fca29d13f58f",
+      "sha256": "71c89e283452de85f3ec9389de167b1c340cab67ca04a17dad6c8abb05346651",
       "controls": [
         {
           "name": "btnIndex",
@@ -685,10 +685,10 @@
       "id": 14,
       "topic": "help_carrier",
       "frame": 118,
-      "asset": "help_carrier.png",
+      "asset": "help_carrier.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "8c7fb8e19d5f775feb34d125f8a2ce2ad386c587c53aa7b5878f68e63c492ec8",
+      "sha256": "90abf0cb9ce2a6b61218f81208126283837f62ac4e87a70407b54c7286432a28",
       "controls": [
         {
           "name": "btnIndex",
@@ -726,10 +726,10 @@
       "id": 15,
       "topic": "help_space",
       "frame": 119,
-      "asset": "help_space.png",
+      "asset": "help_space.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "d9b0f38d717a132c700c815362b506ab6d70a62f4f5c2ecdfc00d9e05c973830",
+      "sha256": "eb640ae480ffeb038279ee01abd4d4fb41ef0f4a2a0fd11f073015bd5b9ada98",
       "controls": [
         {
           "name": "btnIndex",
@@ -767,10 +767,10 @@
       "id": 16,
       "topic": "help_warheads",
       "frame": 120,
-      "asset": "help_warheads.png",
+      "asset": "help_warheads.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "c0537ee178de770b04a9ebe5be8be09b810dca18cf40e4b75ec8657698b0b801",
+      "sha256": "e1ab636aab11b0909e60517d4b7934cccf0d4e572604f1de200ea2a006f9775b",
       "controls": [
         {
           "name": "btnIndex",
@@ -808,10 +808,10 @@
       "id": 17,
       "topic": "help_infantrie",
       "frame": 121,
-      "asset": "help_infantrie.png",
+      "asset": "help_infantrie.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "0cdd900f94f4fe0332ce76473e7c5c5bcea197400f799e7710ca503b2f2ef74d",
+      "sha256": "c20f973b3b7a5908fbcc351566c898d2f2f651265f3d0c6bef458397c5ea5cb6",
       "controls": [
         {
           "name": "btnIndex",
@@ -849,10 +849,10 @@
       "id": 18,
       "topic": "help_intelligence",
       "frame": 122,
-      "asset": "help_intelligence.png",
+      "asset": "help_intelligence.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "d3b4fef302e007ed80cda30d40cf0c0ff7c84d53b6a9e1a713238949f1e44b21",
+      "sha256": "779fbe4e498a47f2c35825782dc496038f0efdacb1b3cf035ccb19dc205b201c",
       "controls": [
         {
           "name": "btnIndex",
@@ -890,10 +890,10 @@
       "id": 19,
       "topic": "help_resources",
       "frame": 123,
-      "asset": "help_resources.png",
+      "asset": "help_resources.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "2ce27418b3d544c9f6d24c3c0c5fb03698b19484635c481831f0aba4900cf7fb",
+      "sha256": "e560d40be4f8efedb49314ea952b993679dfaaebe5ebd4ff332a86d8d8e4cdb4",
       "controls": [
         {
           "name": "btnIndex",
@@ -931,10 +931,10 @@
       "id": 20,
       "topic": "help_production",
       "frame": 124,
-      "asset": "help_production.png",
+      "asset": "help_production.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "e64646cf90fb6d8a2035bff3e6406d17230ad76e20b157ffb803575a1788ce0b",
+      "sha256": "dc1c978bc6cb7263de03f39798c4cbc7333249e7fd5cd9bf500cc3e2013db971",
       "controls": [
         {
           "name": "btnIndex",
@@ -972,10 +972,10 @@
       "id": 21,
       "topic": "help_technology",
       "frame": 125,
-      "asset": "help_technology.png",
+      "asset": "help_technology.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "864a8075c3232e4f772929d0b935156fbc68ddc43c70dec5b21da6822156f224",
+      "sha256": "008185912adf9671f622ff5c54865ca5adfa7db5df0d8499570e7258a60ff97f",
       "controls": [
         {
           "name": "btnIndex",
@@ -1013,10 +1013,10 @@
       "id": 22,
       "topic": "help_massmedia",
       "frame": 126,
-      "asset": "help_massmedia.png",
+      "asset": "help_massmedia.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "7fac3a2cef4ee14eff3eb73b0aa21093567c011962ba721cc48b1170515ae140",
+      "sha256": "93ce7bd436da2e34716687d7444c2ba2dcb4d5711b9c7ade33d9b95876769264",
       "controls": [
         {
           "name": "btnIndex",
@@ -1054,10 +1054,10 @@
       "id": 23,
       "topic": "help_directattack",
       "frame": 127,
-      "asset": "help_directattack.png",
+      "asset": "help_directattack.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "fbb0b48cd2e49ce1093234bc65352167a1cdf365d4227700ca219b39634308e0",
+      "sha256": "627a3b7db5443a6509c393133d309c9d72ffd70d6a0f0f7a34df00c455f6f1da",
       "controls": [
         {
           "name": "btnIndex",
@@ -1095,10 +1095,10 @@
       "id": 24,
       "topic": "help_preattack",
       "frame": 128,
-      "asset": "help_preattack.png",
+      "asset": "help_preattack.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "19b72439667c8ac4d6181aa3fe82a5d2dcc9289b519723530a4e959feed603d1",
+      "sha256": "c87d569b061c51ca06156d7dbbbef5cd9b6d2a35b0b9e84111b687426f65cb60",
       "controls": [
         {
           "name": "btnIndex",
@@ -1136,10 +1136,10 @@
       "id": 25,
       "topic": "help_defense",
       "frame": 129,
-      "asset": "help_defense.png",
+      "asset": "help_defense.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "644a0f10d6b9f19eed614d388279db90b50ef8778f7db40b10848c87fc5e50c4",
+      "sha256": "83314d144858d0484969cd3f48d20beae6881d005b0682496ca6d361774b496b",
       "controls": [
         {
           "name": "btnIndex",
@@ -1177,10 +1177,10 @@
       "id": 26,
       "topic": "help_propaganda",
       "frame": 130,
-      "asset": "help_propaganda.png",
+      "asset": "help_propaganda.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "866d5750cca9790b36656c2320893d926663f7229720d3b9b7cfe5e3ff631ba3",
+      "sha256": "83d8f0edee15b2eef17e7adec966c8524b66646fc2767148c399c349dc5ab8ba",
       "controls": [
         {
           "name": "btnIndex",
@@ -1218,10 +1218,10 @@
       "id": 27,
       "topic": "help_diplomacy",
       "frame": 131,
-      "asset": "help_diplomacy.png",
+      "asset": "help_diplomacy.webp",
       "width": 1095,
       "height": 825,
-      "sha256": "79c86a7dd3d564d1562a5bc34c1cc6aeb70407285fc898ac78dc7a294d7fba99",
+      "sha256": "059f4eb19e1e1c339b32f1e330ce63e32f6984ed0af1f81ed5cadb98f9cc4385",
       "controls": [
         {
           "name": "btnIndex",

@@ -32,7 +32,7 @@ public final class SourceHiddenHelpAssetsTest {
         assertEquals(16, data.get("passwordInput").getFloat("size"), 0f);
         try (java.util.stream.Stream<Path> files = Files.list(ROOT.getParent())) {
             assertEquals("Hidden pages must not alter the existing 28-page set", 28,
-                    files.filter(path -> path.toString().endsWith(".png")).count());
+                    files.filter(path -> path.toString().endsWith(".webp")).count());
         }
     }
 

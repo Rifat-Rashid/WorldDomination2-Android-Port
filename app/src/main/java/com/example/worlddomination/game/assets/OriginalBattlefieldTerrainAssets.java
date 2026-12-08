@@ -124,8 +124,8 @@ public final class OriginalBattlefieldTerrainAssets implements Disposable {
     }
 
     private static Texture loadTexture(String file) {
-        // File-backed textures are libGDX-managed and recover after GL context loss.
-        Texture texture = new Texture(Gdx.files.internal(ROOT + file), true);
+        // File-backed textures (PNG or lossless WebP) are libGDX-managed and recover after GL context loss.
+        Texture texture = PackagedImages.texture(Gdx.files.internal(ROOT + file), true);
         texture.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         return texture;
     }

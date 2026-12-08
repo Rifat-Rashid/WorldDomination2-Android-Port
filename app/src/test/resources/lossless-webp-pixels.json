@@ -1,0 +1,796 @@
+{
+  "format": 1,
+  "note": "RGBA8888 SHA-256 of each lossless WebP, decoded from the replaced PNG.",
+  "images": {
+    "assets/original/ui/action-menus/attack-spy-bhu-factory.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "f09e3e99bb9532a5c2fbd457dcedfc71450ed242b57338a0300d1032d32bff4a"
+    },
+    "assets/original/ui/action-menus/attack-spy-bhu-religion.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "92841d0413285494aff9087b1cf5cefa19212f6d156572137f35b5423959f6fd"
+    },
+    "assets/original/ui/action-menus/attack-spy-bhu-resources.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "767f1a2154c8aa8a5fbde17fd192d9740b68eae1ab6e8a6149d0b176999c4931"
+    },
+    "assets/original/ui/action-menus/attack-spy-bhu-spyCenter.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "a960639c6dbd5989a0b09d76183dae467159aef29e5ad0f69cda7627b18a0f23"
+    },
+    "assets/original/ui/action-menus/attack-spy-bhu-tech.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "a82b88dc5e48616e3bbd5129919f777395eaedaea10191c9b1368e8ef649489c"
+    },
+    "assets/original/ui/action-menus/attack-spy-chr-factory.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "9d4d371dac86397a84146a34f131eaf8764b07bae3e54a42d5c80aded5e65b00"
+    },
+    "assets/original/ui/action-menus/attack-spy-chr-religion.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "a6c89849e1339db37f855d2731d1a00f1d502cbc236c8bd046312aa1d7102d25"
+    },
+    "assets/original/ui/action-menus/attack-spy-chr-resources.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "ef5d4852bc10fd131133d80e8c04940e7d4d8cc24a8a505a41287e76f60f9b8a"
+    },
+    "assets/original/ui/action-menus/attack-spy-chr-spyCenter.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "5eec196b6623ffa95c98912b68ba541859caf68f26b40f72ab4265fcab71ae61"
+    },
+    "assets/original/ui/action-menus/attack-spy-chr-tech.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "19f7c9efa58122a585cc8bcc65967936e3b29545e37c8f1dd41096379ea59cc3"
+    },
+    "assets/original/ui/action-menus/attack-spy-com-factory.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "d9287a2e32fe8e0e33ece2daf81098376e22d510b1be7efdbe3ee939800e4326"
+    },
+    "assets/original/ui/action-menus/attack-spy-com-religion.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "fdf8961461baea6112c413c0698ab4805a889c778606ca004ebe2be96c3c55e8"
+    },
+    "assets/original/ui/action-menus/attack-spy-com-resources.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "a660da0ecc7a37eddc3d4160c22d503b77f9bff3541637623fadbb3b2785cad4"
+    },
+    "assets/original/ui/action-menus/attack-spy-com-spyCenter.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "2e56b9e9fb4628436e351da80235275c76a9cd50ff0a1844e7062f7802773486"
+    },
+    "assets/original/ui/action-menus/attack-spy-com-tech.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "11d654c46f88884f6ab45fbfeafb6a7f000cf833a31f741f815983bccc68b425"
+    },
+    "assets/original/ui/action-menus/attack-spy-jew-factory.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "8cafb4f10824eaef0864acd86311b141057c7cd66ed8ad1091523fe7b35d382c"
+    },
+    "assets/original/ui/action-menus/attack-spy-jew-religion.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "162f32cb99715d3dceebda271ea3ac1037a356ce5647841b08a1741f86b37c9c"
+    },
+    "assets/original/ui/action-menus/attack-spy-jew-resources.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "cadbf2c045f99a93fc119c4e316d23ac1eb1e619da99b308f5761c815c8666b8"
+    },
+    "assets/original/ui/action-menus/attack-spy-jew-spyCenter.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "85eed5225ca3f539bc3d62284e7d310b86739923054f4110a7b9e103a779eeb5"
+    },
+    "assets/original/ui/action-menus/attack-spy-jew-tech.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "1b592527e4ca486d0501a466dbfabd92145c98bc9c83e885d0928d315deb08b7"
+    },
+    "assets/original/ui/action-menus/attack-spy-mus-factory.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "36f85a90859303f8f819cc7e8d6b6dd9c4773b4ee6b34aa5abff4e18a1306f88"
+    },
+    "assets/original/ui/action-menus/attack-spy-mus-religion.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "19a4bbb94737efd5d524fdde27c54c50c677ae96921f83286241e43a9a75bc63"
+    },
+    "assets/original/ui/action-menus/attack-spy-mus-resources.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "9be25b79c0285a6cc07ffe5afbf2d39af03d759036754acec03a58bea999cc33"
+    },
+    "assets/original/ui/action-menus/attack-spy-mus-spyCenter.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "104e211eee8937a3861c5d67e0a2c0850a51ea6a4c308365383d194e39122be0"
+    },
+    "assets/original/ui/action-menus/attack-spy-mus-tech.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "735003bc4480989b4e9d6aaadb504ec32281e69d6ab13679bf19bfffd9f6fb24"
+    },
+    "assets/original/ui/action-menus/attack1.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "30d529af07dfcc7a78bb4863def3a77d7c9c07cc81b318eac5c0419f91cacc9e"
+    },
+    "assets/original/ui/action-menus/attack2-soldier1.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "8f23795fdec9d0d171452db437dd2d8ab7a2d305f04dc8f0b1adb9c9ef1660ff"
+    },
+    "assets/original/ui/action-menus/attack2-soldier2.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "ed356ef183776dd98e244bd050fa0b32f0406c5de0ead8b7b57e392f280a71b7"
+    },
+    "assets/original/ui/action-menus/attack2-soldier3.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "d95fdcdbfe1dd7386a30c4e097a0106fc35e9bce4753b50e26f318e647629b24"
+    },
+    "assets/original/ui/action-menus/attack2-soldier4.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "8972f1b36cf41c41a685e6fd8c243fe033aa6486734b77567467e94da83a18d3"
+    },
+    "assets/original/ui/action-menus/attackSelect.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "c460d20421900c4e8be76edae36089a240e6bd898f3d38fee4209f56e6c9ed79"
+    },
+    "assets/original/ui/action-menus/btnAccept.webp": {
+      "width": 220,
+      "height": 96,
+      "rgbaSha256": "3fb054ee8faabccd3ea5f99d2b3e713ae7b8ebc6c30946547fa5fd65e54323a3"
+    },
+    "assets/original/ui/action-menus/btnCancel.webp": {
+      "width": 220,
+      "height": 96,
+      "rgbaSha256": "3ed1b4d85b2ed9babf4bba762b305f12a71bcd11d69dbe8f9582475a6f2294bd"
+    },
+    "assets/original/ui/action-menus/defense-antiAir.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "55e3a95f899f12ef1cfbc2ec45f50d4c0dafc9c22d01c976a0d93ec06bdbce03"
+    },
+    "assets/original/ui/action-menus/defense-antiRocket.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "38e1dca696bcbea53988970f7ab8e9b79d6e1fc32cf0d17ebf8d6f9ad7fdf14a"
+    },
+    "assets/original/ui/action-menus/defenseSelect.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "92c0ba9ca8500db62b56795b71b29c3bb563192525ce1060e2af42b8af7a4f93"
+    },
+    "assets/original/ui/action-menus/diplomacy.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "92a2e41650437807d6ebad74fa0783c3bd235e33a1d2038b566d68d4db2a9934"
+    },
+    "assets/original/ui/action-menus/diplomacyDemand.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "faec8cecb2e8af1ae034e4aec419830039b8ebc55b920204e5a4a8067914c43b"
+    },
+    "assets/original/ui/action-menus/diplomacyOffer.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "d5bac31e0e3fafa122e4d8a76f08373443ab9578e7e205f83028415d3c5296be"
+    },
+    "assets/original/ui/action-menus/diplomacy_error.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "ee900c88e25057dc1c465a3b995eca3e41aa7348c4000536dd87e53e3bf35656"
+    },
+    "assets/original/ui/action-menus/leader-selected.webp": {
+      "width": 328,
+      "height": 344,
+      "rgbaSha256": "562ae0790f9459f3c550223d3509fd26b68732a37b6c0df1796dd1ae20c7dd0f"
+    },
+    "assets/original/ui/action-menus/media-opinion.webp": {
+      "width": 357,
+      "height": 7,
+      "rgbaSha256": "58eda8c2c3c95b256b0a3d46797b6516952ce937b8c4bf4ec19928cc4fe286c8"
+    },
+    "assets/original/ui/action-menus/preAttack-plane1.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "164c1500901f718182a0269e1146ac9dbcb8d07ccb586d614aa989f2135627fd"
+    },
+    "assets/original/ui/action-menus/preAttack-plane2.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "61c48d4beb4523cd7dd0ef1ccfdcc5c1c2d1e2c959eb2aa0c317ecf9ca4097c6"
+    },
+    "assets/original/ui/action-menus/preAttack-rocket1.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "11aaf8b53f92c342bfe5e3714fe822b92330aeea409472aef28713fba93b3ce8"
+    },
+    "assets/original/ui/action-menus/preAttack-rocket2.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "9b3d4ca98c83358a82ae45cc300e43917034ecd71e57d3d16e3258717b0746b5"
+    },
+    "assets/original/ui/action-menus/preAttack-rocket3.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "9b3d4ca98c83358a82ae45cc300e43917034ecd71e57d3d16e3258717b0746b5"
+    },
+    "assets/original/ui/action-menus/preAttack-rocket4.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "9b3d4ca98c83358a82ae45cc300e43917034ecd71e57d3d16e3258717b0746b5"
+    },
+    "assets/original/ui/action-menus/preAttack-ship.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "635463793f399fef9010ca2eec9f796655af715b02e3212c1715aaf9d85798a4"
+    },
+    "assets/original/ui/action-menus/preAttack-space-1.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "c3e7c9dcf013315bc7d7e7e9ee653e3c54b4530730a039041e939381b192903b"
+    },
+    "assets/original/ui/action-menus/preAttack-space-10.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "2842e93c3346eb4be17c454da5b8bb05f0603f03165994efd0383a5692a451b1"
+    },
+    "assets/original/ui/action-menus/preAttack-space-11.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "2842e93c3346eb4be17c454da5b8bb05f0603f03165994efd0383a5692a451b1"
+    },
+    "assets/original/ui/action-menus/preAttack-space-12.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "2842e93c3346eb4be17c454da5b8bb05f0603f03165994efd0383a5692a451b1"
+    },
+    "assets/original/ui/action-menus/preAttack-space-13.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "2842e93c3346eb4be17c454da5b8bb05f0603f03165994efd0383a5692a451b1"
+    },
+    "assets/original/ui/action-menus/preAttack-space-14.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "2842e93c3346eb4be17c454da5b8bb05f0603f03165994efd0383a5692a451b1"
+    },
+    "assets/original/ui/action-menus/preAttack-space-15.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "f3eb0b1a723984c965879d32d0f33343908ebdf118d1f8636259f0c0230c6e8f"
+    },
+    "assets/original/ui/action-menus/preAttack-space-16.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "f3eb0b1a723984c965879d32d0f33343908ebdf118d1f8636259f0c0230c6e8f"
+    },
+    "assets/original/ui/action-menus/preAttack-space-17.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "f3eb0b1a723984c965879d32d0f33343908ebdf118d1f8636259f0c0230c6e8f"
+    },
+    "assets/original/ui/action-menus/preAttack-space-18.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "f3eb0b1a723984c965879d32d0f33343908ebdf118d1f8636259f0c0230c6e8f"
+    },
+    "assets/original/ui/action-menus/preAttack-space-19.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "f3eb0b1a723984c965879d32d0f33343908ebdf118d1f8636259f0c0230c6e8f"
+    },
+    "assets/original/ui/action-menus/preAttack-space-2.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "c3e7c9dcf013315bc7d7e7e9ee653e3c54b4530730a039041e939381b192903b"
+    },
+    "assets/original/ui/action-menus/preAttack-space-20.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "29fb5b814377d0777b93b61a46f744e3bcf0fe7af5ec49830f0a6e96d8f99c21"
+    },
+    "assets/original/ui/action-menus/preAttack-space-21.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "29fb5b814377d0777b93b61a46f744e3bcf0fe7af5ec49830f0a6e96d8f99c21"
+    },
+    "assets/original/ui/action-menus/preAttack-space-22.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "29fb5b814377d0777b93b61a46f744e3bcf0fe7af5ec49830f0a6e96d8f99c21"
+    },
+    "assets/original/ui/action-menus/preAttack-space-23.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "29fb5b814377d0777b93b61a46f744e3bcf0fe7af5ec49830f0a6e96d8f99c21"
+    },
+    "assets/original/ui/action-menus/preAttack-space-24.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "29fb5b814377d0777b93b61a46f744e3bcf0fe7af5ec49830f0a6e96d8f99c21"
+    },
+    "assets/original/ui/action-menus/preAttack-space-25.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "29fb5b814377d0777b93b61a46f744e3bcf0fe7af5ec49830f0a6e96d8f99c21"
+    },
+    "assets/original/ui/action-menus/preAttack-space-3.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "c3e7c9dcf013315bc7d7e7e9ee653e3c54b4530730a039041e939381b192903b"
+    },
+    "assets/original/ui/action-menus/preAttack-space-4.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "c3e7c9dcf013315bc7d7e7e9ee653e3c54b4530730a039041e939381b192903b"
+    },
+    "assets/original/ui/action-menus/preAttack-space-5.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "971462a25071811f19784e26600d49d1672762047e718e3a7f0291cb6cfa8d3d"
+    },
+    "assets/original/ui/action-menus/preAttack-space-6.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "971462a25071811f19784e26600d49d1672762047e718e3a7f0291cb6cfa8d3d"
+    },
+    "assets/original/ui/action-menus/preAttack-space-7.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "971462a25071811f19784e26600d49d1672762047e718e3a7f0291cb6cfa8d3d"
+    },
+    "assets/original/ui/action-menus/preAttack-space-8.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "971462a25071811f19784e26600d49d1672762047e718e3a7f0291cb6cfa8d3d"
+    },
+    "assets/original/ui/action-menus/preAttack-space-9.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "971462a25071811f19784e26600d49d1672762047e718e3a7f0291cb6cfa8d3d"
+    },
+    "assets/original/ui/action-menus/preAttack-space.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "c3e7c9dcf013315bc7d7e7e9ee653e3c54b4530730a039041e939381b192903b"
+    },
+    "assets/original/ui/action-menus/preAttack-sub.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "9b7bce4bbe7160f8aee9629f0ce4f431f195fa955e923b0e5c69bdd5237519ff"
+    },
+    "assets/original/ui/action-menus/preAttack2.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "a5947a16641f3b6f873d6820e3b7c4dbb9f07cf3e6a83f4daf60c6a9bc66310b"
+    },
+    "assets/original/ui/action-menus/preAttack3-bioload.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "a77467b5ae88cd6a9dff160d91bde3919a069e3f77b54dbafb901f3c037e67a7"
+    },
+    "assets/original/ui/action-menus/preAttack3-warhead.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "e8e7531eeff3a4dd69cff19c09650f3bbba6bc781f09941a4ef0d4659d178a87"
+    },
+    "assets/original/ui/action-menus/preAttack4-ship.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "30d529af07dfcc7a78bb4863def3a77d7c9c07cc81b318eac5c0419f91cacc9e"
+    },
+    "assets/original/ui/action-menus/preAttack4.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "30d529af07dfcc7a78bb4863def3a77d7c9c07cc81b318eac5c0419f91cacc9e"
+    },
+    "assets/original/ui/action-menus/preAttackSelect.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "70f9f118cd693c5d8536194c9042560f215e85c1044c79ed3d2515295c04749b"
+    },
+    "assets/original/ui/action-menus/preAttack_space.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "edeb499f1f6311adc285c043de4b54a34c39ed3e0c68c26b35043101f44278e2"
+    },
+    "assets/original/ui/action-menus/preCancel.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "e5ebc225a31201ceb1da0a4202fccb052b830704149208c1a7878927d80dcd04"
+    },
+    "assets/original/ui/action-menus/production_error.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "ab8512d9016c4b53f7e7931dbe2f1cfd536159064400ae04b3510a561a660928"
+    },
+    "assets/original/ui/action-menus/propaganda1.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "30d529af07dfcc7a78bb4863def3a77d7c9c07cc81b318eac5c0419f91cacc9e"
+    },
+    "assets/original/ui/action-menus/propaganda2.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "708e3a0be8d1b6e320076e2d92e9c319ff4f175b6140f1f0a7c35b83fbb46258"
+    },
+    "assets/original/ui/action-menus/religion-bhu.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "02d476573e304f5f23891dd1364bdec7ec6c210c21256ab56acb47f3a6f9fd1f"
+    },
+    "assets/original/ui/action-menus/religion-chr.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "bdfe08e9f309f94d50e10828168a0843ec7003e3ac7f1d5f7d07d6d1eb4ca971"
+    },
+    "assets/original/ui/action-menus/religion-com.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "718557236205474c09d735fb792a80b5df52f531ee7eea29ffc7d8a787645e8d"
+    },
+    "assets/original/ui/action-menus/religion-jew.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "5cd53334257b1d8a74cf11158ab4af1af5c9653f6c949336d466a4e4a6df992a"
+    },
+    "assets/original/ui/action-menus/religion-mus.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "f9bf34884a9f2c3de88d69149d57d4da99d9311e3df18866a5c6120d03d122bc"
+    },
+    "assets/original/ui/action-menus/research_error-bhu.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "0b0478ee23eda43fb5381c6edd9cc6b082629da1adcddf00916ad45bdcc1a10e"
+    },
+    "assets/original/ui/action-menus/research_error-chr.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "dbcfa35e8ea30be35fa09af178b716df8f2e5b82b387667833cf73e918aad852"
+    },
+    "assets/original/ui/action-menus/research_error-com.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "355e6521300993efd4d960b0912204a853b98b8019d1b046e1bf12a809204e6e"
+    },
+    "assets/original/ui/action-menus/research_error-jew.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "2e0044646d8ed8048e151d77cea662656270a5700722db71251af394243e56c7"
+    },
+    "assets/original/ui/action-menus/research_error-mus.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "01d2ee8de6fdf6e5099cacf36e6d4cf70b1fe9436dff25c31daacca9e1385dcb"
+    },
+    "assets/original/ui/action-menus/ship1-0.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "4bb3b78a640494e155d76d0ad6c12e3c5efd5158d60bf1eb37114de407f9df64"
+    },
+    "assets/original/ui/action-menus/ship1-1.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "6e0add1fccf2e267d41f932890f3bd9b41d11a0cb5971fa98a13f8c97e0267ff"
+    },
+    "assets/original/ui/action-menus/ship1-2.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "10fa0644341716f4cf906874e2dd902761874996fcfd93f22d164dbf95f2c455"
+    },
+    "assets/original/ui/action-menus/ship1-3.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "0bd242d37114779a3ff3edd002a4595418e61840bb7deaffe16acffe729f6d93"
+    },
+    "assets/original/ui/action-menus/ship2.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "f3bb63773a623d85a52e60f0ad1566483f9ff940c115654965eec75b87c3b1a3"
+    },
+    "assets/original/ui/action-menus/skip_action.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "dfb25aaac0bd332901b4c625232c3c1876af1c5365c534d05dec0860e1db76ee"
+    },
+    "assets/original/ui/action-menus/spy-readiness.webp": {
+      "width": 259,
+      "height": 30,
+      "rgbaSha256": "ac9f4f71d603703cb2b6d7a870975f9917e40bc3d9bc0d5e677594d9f00bbef0"
+    },
+    "assets/original/ui/action-menus/spy_error.webp": {
+      "width": 1460,
+      "height": 1100,
+      "rgbaSha256": "5c5caaac26f85440353a902cb53099f780e7ba53e5efb354c0b21b1b36c5e6e6"
+    },
+    "assets/original/ui/help/help_actiondetails.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "4408ed17ea3fa1fc5b1b42dfe365a86fb8f3bba35e1132e6c2024569b20e1951"
+    },
+    "assets/original/ui/help/help_aircraft.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "fc6e655d9339aaea474295bfab8762e93ce3303b396283ffacebb711ce64f42d"
+    },
+    "assets/original/ui/help/help_attacking.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "ce85d7a4b08dc4d2a39a0cee0cbbae5c5d46f0766f7b861dbbc2449233d66bbc"
+    },
+    "assets/original/ui/help/help_attacking2.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "47cacb4eb8ed8444dead1c2872842f8a273992cbb4aed90e384640b59a203ae3"
+    },
+    "assets/original/ui/help/help_attacking3.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "e97692f3ab829745f152dd0c8f49b07dc156a4dbed9c97a8d71b75de6fb8cde9"
+    },
+    "assets/original/ui/help/help_carrier.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "86f78e6885b73221d503089c5cea5ad6c11e9b48a439ef2b11f792f7d96d58a6"
+    },
+    "assets/original/ui/help/help_defense.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "aab2e4f678495e182017c6da69ce528f56cc17c6a7bb96e74f45378a6415c3e5"
+    },
+    "assets/original/ui/help/help_diplomacy.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "c2861012908a5034e024a7ad5ce415db4b67fc4c5fe61f4d9b7b39a0ad198126"
+    },
+    "assets/original/ui/help/help_directattack.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "4c40e32771484e811145df544d8900eb2261c7430b2043ac256bcc862523a840"
+    },
+    "assets/original/ui/help/help_index.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "c8b2b3bdd949e878ea85dfb686adc760d4d2a68131645aac6c27ee6bb951f75a"
+    },
+    "assets/original/ui/help/help_infantrie.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "9f10c0f5053357e84455c5304321f3a3b269830ecacdcb55f5d3b54ecfe35d53"
+    },
+    "assets/original/ui/help/help_intelligence.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "7b91cae7fdeac3eb559c433c3541c30ef2bdd6ee84d2c4207a1a6c4f9ccac5d8"
+    },
+    "assets/original/ui/help/help_interface.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "208ae62b9e845a19a5b8e81275fbfd51b5471c4c5d192765c60ba339731e13df"
+    },
+    "assets/original/ui/help/help_interface2.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "46baf65e8332115e1256385c6c91900c8f37c7108cfea13e22111eda1dd14495"
+    },
+    "assets/original/ui/help/help_interface3.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "4a00efcd5147b63b39147b0291cedd671aaa76117bb0ea188153909068ebc7c2"
+    },
+    "assets/original/ui/help/help_interface4.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "f98442d182860fc93abcc5e03616b0a9cf5c0de7a879c6ad193e2d21efe622a0"
+    },
+    "assets/original/ui/help/help_massmedia.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "2a91a93c108adf0e755b4ea00521efd3c89e52114effe546d29d07e8ef629284"
+    },
+    "assets/original/ui/help/help_overview.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "cd737051f4e312c6d743552fa04c6fa21ec7d61209a897dac3365728269754f3"
+    },
+    "assets/original/ui/help/help_preattack.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "4008c694393efba673647619b771f5d834dc7b9a85b4a106252a5d0a1608e959"
+    },
+    "assets/original/ui/help/help_production.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "bd23deef5260234d3bb2c8e51092200dcdd030296cc9add71bce0e1ceae5272f"
+    },
+    "assets/original/ui/help/help_propaganda.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "900fa83d1669cfb75ff5424ff2ffb243de7fecb6b78ae535c69397f8823b5f55"
+    },
+    "assets/original/ui/help/help_resources.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "186cc20bec907d9712407812b4e86dc7f64141d6b71a6fa96e48ab4be012d3c6"
+    },
+    "assets/original/ui/help/help_rockets.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "32fab69b8ca55f2406829feeb1d59d25c161a4dafb6ebe1b59856539df39aca6"
+    },
+    "assets/original/ui/help/help_space.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "71a1f146445c03b47347cb31910a1c00fdd640a1c704cd7738af51244ff777e9"
+    },
+    "assets/original/ui/help/help_subs.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "27f34adebbb6c15e79e5f41e7479e793fb51a65a1555a3a5e7e849ec0927773f"
+    },
+    "assets/original/ui/help/help_technology.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "7ddf775b64df9bb6dd8d2f7e06916266ceccf2a562243c4b563ddfe9af2658c7"
+    },
+    "assets/original/ui/help/help_warheads.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "9dbfd582da40963225a2a7857819f719151e3910e1bf9b5ffda32b33315cca41"
+    },
+    "assets/original/ui/help/help_weapondetail.webp": {
+      "width": 1095,
+      "height": 825,
+      "rgbaSha256": "7cbd2187348ab934bec9c804784c9243cc18e1c386818d84a40cd01b3050f4cf"
+    },
+    "assets/original/ui/terrain/island-0-bhu.webp": {
+      "width": 745,
+      "height": 545,
+      "rgbaSha256": "7f7430033871c7b370a391bac6d423c817807b2807d1eb7c466fa4acc4658899"
+    },
+    "assets/original/ui/terrain/island-0-chr.webp": {
+      "width": 745,
+      "height": 546,
+      "rgbaSha256": "d371461990132067d47ba66bf440940381898e35484cd028e689b5b1350fad35"
+    },
+    "assets/original/ui/terrain/island-0-com.webp": {
+      "width": 744,
+      "height": 546,
+      "rgbaSha256": "211fbd9188908dad40572d726e0c7726e1f894631e4bf8e43daf63a1482a90aa"
+    },
+    "assets/original/ui/terrain/island-0-jew.webp": {
+      "width": 754,
+      "height": 548,
+      "rgbaSha256": "e253cdbd3256fc3cca420f9b1284586db8c9730796b32ce066dd5139cdd3438c"
+    },
+    "assets/original/ui/terrain/island-0-mus.webp": {
+      "width": 745,
+      "height": 546,
+      "rgbaSha256": "da17afed3039f2eb42d51c907a6b8bdb5fd6e2ecf5cd6b9b1a4c71df83f0feb4"
+    },
+    "assets/original/ui/terrain/island-1-bhu.webp": {
+      "width": 602,
+      "height": 616,
+      "rgbaSha256": "dc8b8152bac0cb043db69b6698e8cd29eed89aa34792688c2831b84de9514838"
+    },
+    "assets/original/ui/terrain/island-1-chr.webp": {
+      "width": 602,
+      "height": 616,
+      "rgbaSha256": "38e94c23e39388c0e6dc925edae95e59eb7b3f0a84997767b200a19b9096498d"
+    },
+    "assets/original/ui/terrain/island-1-com.webp": {
+      "width": 602,
+      "height": 616,
+      "rgbaSha256": "dbdfbf9f013207441bc4d03fe863a356239fbf51083993f723fcb587e757cbd5"
+    },
+    "assets/original/ui/terrain/island-1-jew.webp": {
+      "width": 602,
+      "height": 616,
+      "rgbaSha256": "144725b9c22869bbbb64fae56f0e1ae169b1bbaf0de23f95b552021834882c36"
+    },
+    "assets/original/ui/terrain/island-1-mus.webp": {
+      "width": 602,
+      "height": 616,
+      "rgbaSha256": "f2ae3fa713dca2505264e779a96783eb740268a1772fcbbc1cc55201796b1160"
+    },
+    "assets/original/ui/terrain/island-2-bhu.webp": {
+      "width": 660,
+      "height": 600,
+      "rgbaSha256": "7784ce264935aa9480e0d35847fb7d85eb69910003c5d8be03a4cec658c212c8"
+    },
+    "assets/original/ui/terrain/island-2-chr.webp": {
+      "width": 660,
+      "height": 600,
+      "rgbaSha256": "1462fae67aed2860eeba58fd93df296b66ab08a87faede2da9143bc8929ed0ce"
+    },
+    "assets/original/ui/terrain/island-2-com.webp": {
+      "width": 660,
+      "height": 600,
+      "rgbaSha256": "dedba14b5e63da29e0381e3e8765630c30e04c3bb487c6ff0c54db47eb60d7d6"
+    },
+    "assets/original/ui/terrain/island-2-jew.webp": {
+      "width": 660,
+      "height": 600,
+      "rgbaSha256": "aefdeed1cfe5cf53d0e6f3ea4ac426e84e3cd444211a235b348b8f959fae0bda"
+    },
+    "assets/original/ui/terrain/island-2-mus.webp": {
+      "width": 660,
+      "height": 600,
+      "rgbaSha256": "c76b327b5c969973e2da2a8d665042cd896bbe4184b3519403cc457b430449f5"
+    },
+    "assets/original/ui/terrain/island-3-bhu.webp": {
+      "width": 748,
+      "height": 436,
+      "rgbaSha256": "51de220c9806d9db85640af3aa6883004d2157e9a934be2418f65b2f392cf817"
+    },
+    "assets/original/ui/terrain/island-3-chr.webp": {
+      "width": 748,
+      "height": 436,
+      "rgbaSha256": "061ae3e4ccfe5bc47db5d63f7d71d41e022f62d39c77cbf3d0aa0cd350bbd411"
+    },
+    "assets/original/ui/terrain/island-3-com.webp": {
+      "width": 748,
+      "height": 436,
+      "rgbaSha256": "5f5cf9a65c237babcd4d1dd6c21d8f5f7bb4987b422141f5d5e1faf944da160a"
+    },
+    "assets/original/ui/terrain/island-3-jew.webp": {
+      "width": 748,
+      "height": 436,
+      "rgbaSha256": "40e5db04515ddc0410ed6d0bbc658963a3dabd0959efef7613af9964d542e323"
+    },
+    "assets/original/ui/terrain/island-3-mus.webp": {
+      "width": 748,
+      "height": 436,
+      "rgbaSha256": "b34ddc9173f854fecdbc8e81affc9729da7d8b93334221b8dcff996ba76c4a83"
+    },
+    "assets/original/ui/terrain/island-4-bhu.webp": {
+      "width": 688,
+      "height": 508,
+      "rgbaSha256": "c3b6aa0a4fa1ffa59812b06866ca95e0415e091f2cb924c5cdd5657907b240e9"
+    },
+    "assets/original/ui/terrain/island-4-chr.webp": {
+      "width": 688,
+      "height": 508,
+      "rgbaSha256": "0c75eb3fd69727f8def021f2f1ee796cc701ccbbe302bfc6b4f2f8ebe17b1e02"
+    },
+    "assets/original/ui/terrain/island-4-com.webp": {
+      "width": 688,
+      "height": 508,
+      "rgbaSha256": "33f53449c457dad6ffb0e512648a9cf5e68b28c5f80e286542e858e8dff5256d"
+    },
+    "assets/original/ui/terrain/island-4-jew.webp": {
+      "width": 688,
+      "height": 508,
+      "rgbaSha256": "b6c5b35e403593a2085864f8c88829141196f4d2f284781e546f28eed6566f25"
+    },
+    "assets/original/ui/terrain/island-4-mus.webp": {
+      "width": 688,
+      "height": 508,
+      "rgbaSha256": "f4f52c45648370286b4fd9fbf81c3788c090c22fa008ac98b6c96981fa593045"
+    }
+  }
+}

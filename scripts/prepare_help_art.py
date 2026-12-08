@@ -4,6 +4,7 @@ Requires the read-only RealTest reference, its Python dependencies, and resvg_py
 Run with python -B; no files in the reference tree are written.
 """
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import xml.etree.ElementTree as ET
 
 sys.dont_write_bytecode = True
 import resvg_py
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = Path(os.environ.get('WD2_REFERENCE', 'C:/Users/Seize/Downloads/RealTest')).resolve()
@@ -57,7 +59,12 @@ for i, page in enumerate(pages):
     svg.set('viewBox', '205 135 365 275')
     png = resvg_py.svg_to_bytes(svg_string=ET.tostring(svg, encoding='unicode'),
                                 width=1095, height=825, skip_system_fonts=True)
-    (OUT / (topic + '.png')).write_bytes(png)
+    # Package as lossless WebP (exact straight alpha); Android decodes it unpremultiplied.
+    # Record new pixel hashes in app/src/test/resources/lossless-webp-pixels.json.
+    encoded = io.BytesIO()
+    Image.open(io.BytesIO(png)).save(encoded, 'WEBP', lossless=True, quality=100, method=6, exact=True)
+    webp = encoded.getvalue()
+    (OUT / (topic + '.webp')).write_bytes(webp)
     controls = []
     possible = []
     arr = get(page, '_btnArr')
@@ -77,8 +84,8 @@ for i, page in enumerate(pages):
         controls.append({'name': name, 'target': target,
                          'bounds': [left-205, top-135, right-left, bottom-top]})
     manifest['pages'].append({'id': i, 'topic': topic, 'frame': center.frame,
-                              'asset': topic+'.png', 'width': 1095, 'height': 825,
-                              'sha256': hashlib.sha256(png).hexdigest(), 'controls': controls})
+                              'asset': topic+'.webp', 'width': 1095, 'height': 825,
+                              'sha256': hashlib.sha256(webp).hexdigest(), 'controls': controls})
     print(topic, center.frame, len(controls), flush=True)
 (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n', encoding='utf-8')
 menu.audio.close()
