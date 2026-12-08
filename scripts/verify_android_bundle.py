@@ -62,7 +62,7 @@ def verify_elf64(data):
         raise ValueError("Native library has no LOAD segments")
 
 
-def verify_manifest(text):
+def verify_manifest(text, require_downloader=False):
     manifest = ET.fromstring(text)
     application = manifest.find("application")
     if application is None or application.get(ANDROID + "debuggable", "false") != "false":
@@ -76,10 +76,12 @@ def verify_manifest(text):
     application_id = manifest.get("package")
     if application_id != PLAY_APPLICATION_ID:
         raise ValueError(f"Release package must be {PLAY_APPLICATION_ID}, found {application_id or 'none'}")
-    if any(p.get(ANDROID + "name") == "android.permission.INTERNET"
-           for p in manifest.findall("uses-permission")):
-        if application.get(ANDROID + "usesCleartextTraffic") != "false":
-            raise ValueError("Optional model provisioning with INTERNET requires TLS-only traffic")
+    internet = any(p.get(ANDROID + "name") == "android.permission.INTERNET"
+                   for p in manifest.findall("uses-permission"))
+    if require_downloader and not internet:
+        raise ValueError("The stock Qwen downloader requires INTERNET permission")
+    if internet and application.get(ANDROID + "usesCleartextTraffic") != "false":
+        raise ValueError("Optional model provisioning with INTERNET requires TLS-only traffic")
 
 
 def verify_model_delivery_manifest(text):
@@ -167,8 +169,10 @@ def verify_bundle(path, audio_directory, require_upload=False):
         if require_upload and not any(n.startswith("META-INF/") and
                                       n.endswith((".RSA", ".EC", ".DSA")) for n in entries):
             raise ValueError("App bundle is unsigned; an upload key is required")
-        if require_upload or QWEN_MODEL_ENTRY in entries:
+        has_model_pack = any(name.startswith(QWEN_PACK + "/") for name in entries)
+        if has_model_pack:
             verify_play_model(bundle)
+        return has_model_pack
 
 
 def main():
@@ -183,12 +187,14 @@ def main():
                         help="XML produced by bundletool dump manifest --module=qwen_model_pack")
     args = parser.parse_args()
     try:
-        verify_manifest(args.manifest.read_text(encoding="utf-8-sig"))
+        has_model_pack = verify_bundle(args.bundle, args.audio_directory, args.require_upload)
+        verify_manifest(args.manifest.read_text(encoding="utf-8-sig"), require_downloader=not has_model_pack)
         if args.model_pack_manifest is not None:
+            if not has_model_pack:
+                raise ValueError("The supplied model pack manifest has no corresponding bundle module")
             verify_model_delivery_manifest(args.model_pack_manifest.read_text(encoding="utf-8-sig"))
-        elif args.require_upload:
+        elif args.require_upload and has_model_pack:
             raise ValueError("Pass the model asset pack manifest with --model-pack-manifest")
-        verify_bundle(args.bundle, args.audio_directory, args.require_upload)
     except (ValueError, OSError, BadZipFile, ET.ParseError, struct.error) as error:
         print(f"Release validation failed: {error}", file=sys.stderr)
         return 1

@@ -10,7 +10,7 @@ from check_android_contract import MODEL_PACK, verify_modules
 class AndroidModuleContractTests(unittest.TestCase):
     settings = ('include(":app")\n'
                 'val explicitPlayModel = providers.gradleProperty("wd2QwenPlayModel").isPresent\n'
-                'val useLocalPlayModel = providers.gradleProperty("wd2UseLocalPlayModel").getOrElse("true") == "true"\n'
+                'val useLocalPlayModel = providers.gradleProperty("wd2UseLocalPlayModel").getOrElse("false") == "true"\n'
                 'val localPlayModel = file("local-models/opponent.gguf")\n'
                 'if (explicitPlayModel || (useLocalPlayModel && localPlayModel.isFile)) {\n'
                 '    include(":qwen_model_pack")\n'
@@ -54,6 +54,10 @@ class AndroidModuleContractTests(unittest.TestCase):
                 settings = self.settings.replace("useLocalPlayModel && localPlayModel.isFile", condition)
                 with self.assertRaisesRegex(ValueError, "optional local file"):
                     verify_modules(settings, self.root)
+
+    def test_local_file_cannot_enable_pack_by_default(self):
+        with self.assertRaisesRegex(ValueError, "opt-in"):
+            verify_modules(self.settings.replace('getOrElse("false")', 'getOrElse("true")'), self.root)
 
     def test_rejects_source_code_or_network_dependent_delivery(self):
         self.write_pack("com.android.asset-pack", "on-demand")

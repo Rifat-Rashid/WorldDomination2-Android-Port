@@ -28,24 +28,20 @@ by default. Use `wd2ApplicationId` to change the debug app ID for QA.
 Check the latest uploaded version code for this package in Play Console before
 generating a bundle. Use a new code higher than the previous upload.
 
-1. Place the full-epoch 200,000-decision Qwen3-0.6B Q8_0 export at
-   `local-models/opponent.gguf` in the project root. Git ignores this directory.
-   The build checks the file against `qwen_model_pack/model.properties` and
-   adds it to the install-time asset pack. Once installed, inference works offline.
-2. Choose **File > Sync Project with Gradle Files**. In the Gradle tool window,
-   confirm that `qwen_model_pack` appears alongside `app`.
-3. Choose **Build > Generate Signed App Bundle or APK**, select **Android App
+1. Choose **File > Sync Project with Gradle Files**. The default release ships
+   the game and inference runtime. Players on supported devices can enable Qwen
+   in Settings to download the stock 639 MB model, which is verified and cached
+   for offline play. The original opponents work offline from first launch.
+2. Choose **Build > Generate Signed App Bundle or APK**, select **Android App
    Bundle**, and choose `app`. Enter the existing Google Play upload keystore
    and key details in the signing dialog.
-4. Choose the `release` build type and a destination folder, then select
+3. Choose the `release` build type and a destination folder, then select
    **Create**. Use the resulting `.aab` from the destination selected in the wizard.
 
-`wd2QwenPlayModel` in the active Gradle User Home's `gradle.properties`, or a
-command-line `-Pwd2QwenPlayModel=<absolute path>`, takes precedence over the
-local file. Ordinary validation builds can omit the local file or pass
-`-Pwd2UseLocalPlayModel=false`. The explicit debug and sideload model options
-also take precedence over the local file. A signed release bundle requires
-the install-time Play asset pack.
+To build the optional install-time pack with the game-tuned weights, explicitly
+set `-Pwd2QwenPlayModel=<absolute path>` or place the pinned file at
+`local-models/opponent.gguf` and set `-Pwd2UseLocalPlayModel=true`. Leave both
+properties unset for the standard stock-download release.
 
 ## Build a Play upload from the command line
 
@@ -60,7 +56,7 @@ keystores, passwords, or signing configuration in project files or commits.
 | `wd2UploadKeyAlias` | `WD2_UPLOAD_KEY_ALIAS` |
 | `wd2UploadKeyPassword` | `WD2_UPLOAD_KEY_PASSWORD` |
 
-With all four settings configured and the verified local model in place, run:
+With all four signing settings configured, run
 
 ```powershell
 .\gradlew.bat --no-configuration-cache :app:preparePlayBeta
@@ -68,13 +64,15 @@ With all four settings configured and the verified local model in place, run:
 
 ## Verify the signed Play bundle
 
-Before uploading, use the official bundletool to validate the bundle and dump
-the base and `qwen_model_pack` manifests. Use the path to the newly signed
-bundle as the verifier's first argument:
+Before uploading, use bundletool to validate the bundle and dump the base
+manifest to `manifest.xml`. Pass the newly signed bundle to the verifier.
 
 ```text
-python scripts/verify_android_bundle.py app/build/outputs/bundle/release/app-release.aab --manifest manifest.xml --model-pack-manifest model-pack.xml --require-upload
+python scripts/verify_android_bundle.py app/build/outputs/bundle/release/app-release.aab --manifest manifest.xml --require-upload
 ```
+
+For an explicitly bundled model, also dump the `qwen_model_pack` manifest and
+pass it with `--model-pack-manifest model-pack.xml`.
 
 This gate rejects an unsigned bundle, an incorrect Play application ID, a
 debuggable manifest, missing current UI/audio, incorrect model delivery or
