@@ -224,15 +224,11 @@ dependencies {
 
 val verifyPlayUploadConfiguration = tasks.register("verifyPlayUploadConfiguration") {
     group = "verification"
-    description = "Checks upload signing and the model before a Play build."
+    description = "Checks upload signing before a Play build."
     val signingAvailable = hasUploadSigning && uploadKeyExists
-    val modelConfigured = playModel != null
     doLast {
         check(signingAvailable) {
             "Configure a real upload keystore using the external wd2Upload properties or WD2_UPLOAD variables."
-        }
-        check(modelConfigured) {
-            "Place the full-epoch 200,000-decision Qwen Q8_0 file at local-models/opponent.gguf or set -Pwd2QwenPlayModel."
         }
     }
 }
@@ -240,13 +236,12 @@ val verifyPlayUploadConfiguration = tasks.register("verifyPlayUploadConfiguratio
 // Android Studio passes the existing upload-key selection to AGP for the signing wizard.
 val verifySignedReleaseBundleModel = tasks.register("verifySignedReleaseBundleModel") {
     group = "verification"
-    description = "Requires the pinned install-time opponent model when signing a Play bundle."
+    description = "Checks that signed bundles use the stock downloader or the pinned Play asset pack."
     val signingRequested = hasUploadSigning || providers.gradleProperty("android.injected.signing.store.file").isPresent
-    val modelConfigured = playModel != null
+    val usesSideloadModel = sideloadModel != null
     doLast {
-        check(!signingRequested || modelConfigured) {
-            "A signed Play bundle needs the full-epoch 200,000-decision Qwen Q8_0 file. " +
-                "Place it at local-models/opponent.gguf and sync Gradle, or set -Pwd2QwenPlayModel."
+        check(!signingRequested || !usesSideloadModel) {
+            "Remove wd2QwenPackagedModel and wd2QwenPackagedSha256 to use the stock Qwen downloader in a signed Play bundle."
         }
     }
 }

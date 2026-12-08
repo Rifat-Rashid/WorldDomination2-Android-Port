@@ -33,6 +33,8 @@ def verify_modules(settings: str, root: Path) -> None:
                    r'\s*\{\s*include\(\s*":qwen_model_pack"\s*\)\s*\}')
     if not all(re.search(pattern, settings) for pattern in (explicit, local, conditional)):
         raise ValueError("the Android model asset pack must require an explicit Play model or the optional local file")
+    if 'val useLocalPlayModel = providers.gradleProperty("wd2UseLocalPlayModel").getOrElse("false") == "true"' not in settings:
+        raise ValueError("the local model must be opt-in so release builds use the stock downloader by default")
 
     pack_root = root / MODEL_PACK
     pack_gradle = (pack_root / "build.gradle.kts").read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
 # Local Qwen opponents
 
-Qwen is optional and starts off. Open Settings and enable **qwen3 0.6b ai** on Android 13 or newer with an arm64-v8a process or an x86_64 process with AVX2, FMA, and F16C support. Standard developer builds download the official 639 MB model over HTTPS on first use. The game reports the transferred bytes, verifies the model, reports llama.cpp's weight-loader fraction, and then prepares the inference context. Ordinary opponents remain available until Qwen is ready. Once the model is cached, opponent inference works in airplane mode.
+Qwen is optional and starts off. Open Settings and enable **qwen3 0.6b ai** on Android 13 or newer with an arm64-v8a process or an x86_64 process with AVX2, FMA, and F16C support. Standard developer and Play builds download the official 639 MB model over HTTPS on first use. The game reports the transferred bytes, verifies the model, reports llama.cpp's weight-loader fraction, and then prepares the inference context. Ordinary opponents remain available until Qwen is ready. Once the model is cached, opponent inference works in airplane mode.
 
 Turning Qwen off cancels work and releases the native engine when the worker stops. The verified model remains in app-private, backup-excluded storage. If the app reports a damaged file or interrupted transfer, use Retry in Settings. Uninstalling the app or clearing its app data also clears the model.
 
@@ -63,8 +63,7 @@ The smoke-trained Q8_0 export completed an offline, one-opponent Android round i
 
 ## Play release model
 
-The Play build uses the evaluated full-epoch 200,000-decision Qwen3-0.6B Q8_0
-export. Its exact size and checksum are recorded in `qwen_model_pack/model.properties`.
-The model arrives in an install-time asset pack. The existing Settings switch
-copies and verifies it locally before loading the runtime. Use the procedure in
-[Android beta release](BETA_RELEASE.md) to prepare the upload.
+The standard Play build uses the stock download described above. An explicit
+offline build can include the game-tuned 200,000-decision Q8_0 export in an
+install-time asset pack. The build verifies its size and checksum against
+`qwen_model_pack/model.properties`. [Android beta release](BETA_RELEASE.md)

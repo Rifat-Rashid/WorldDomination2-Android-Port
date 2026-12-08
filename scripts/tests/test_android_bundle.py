@@ -89,6 +89,10 @@ class ReleaseManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "version code"):
             check.verify_manifest(self.source.replace('versionCode="2"', 'versionCode="0"'))
 
+    def test_stock_download_requires_internet(self):
+        with self.assertRaisesRegex(ValueError, "downloader requires INTERNET"):
+            check.verify_manifest(self.source, require_downloader=True)
+
 
 class OpponentModelAssetPackTests(unittest.TestCase):
     source_manifest = (f'<manifest xmlns:dist="http://schemas.android.com/apk/distribution" '
@@ -173,6 +177,20 @@ class GeneratedAudioBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             audio = self.source_directory(temporary)
             check.verify_bundle(self.make_bundle(audio), audio)
+
+    def test_upload_accepts_stock_download_and_rejects_incomplete_optional_pack(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            audio = self.source_directory(temporary)
+            archive = self.make_bundle(audio)
+            with self.assertRaisesRegex(ValueError, "unsigned"):
+                check.verify_bundle(archive, audio, require_upload=True)
+            with ZipFile(archive, "a") as bundle:
+                bundle.writestr("META-INF/UPLOAD.RSA", b"signature entry fixture")
+            self.assertFalse(check.verify_bundle(archive, audio, require_upload=True))
+            with ZipFile(archive, "a") as bundle:
+                bundle.writestr(f"{check.QWEN_PACK}/manifest/AndroidManifest.xml", b"incomplete")
+            with self.assertRaisesRegex(ValueError, "must appear once"):
+                check.verify_bundle(archive, audio, require_upload=True)
 
     def test_requires_qwen_native_libraries_for_both_supported_abis(self):
         with tempfile.TemporaryDirectory() as temporary:
