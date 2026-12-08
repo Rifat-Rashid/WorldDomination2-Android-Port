@@ -177,15 +177,15 @@ public final class SourceNavigationPanelInstrumentedTest {
                 Rectangle frame = (Rectangle) field("navPanel").get(app);
                 Rectangle viewport = (Rectangle) field("navViewport").get(app);
                 Rectangle[] rows = (Rectangle[]) field("navRows").get(app);
-                assertEquals(frame.x + 8f, viewport.x, 0f);
+                assertEquals(frame.x + 4f, viewport.x, 0f);
                 assertEquals(frame.y + 8f, viewport.y, 0f);
-                assertEquals(frame.width - 16f, viewport.width, 0f);
+                assertEquals(frame.width - 8f, viewport.width, 0f);
                 assertEquals(frame.height - 16f, viewport.height, 0f);
                 assertEquals(viewport.x, rows[0].x, 0f);
                 assertEquals(viewport.width, rows[0].width, 0f);
                 assertEquals(viewport.y + viewport.height - 40f + beforeOffset,
                         rows[0].y, 0f);
-                assertEquals(rows[0].y - 44f, rows[1].y, 0f);
+                assertEquals(rows[0].y - 42f, rows[1].y, 0f);
                 assertEquals(beforeOffset, scroll.getOffset(), 0f);
                 int w = Gdx.graphics.getBackBufferWidth(), h = Gdx.graphics.getBackBufferHeight();
                 byte[] world = ScreenUtils.getFrameBufferPixels(0, 0, w, h, true);

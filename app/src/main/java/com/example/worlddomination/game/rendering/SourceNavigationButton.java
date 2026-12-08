@@ -7,6 +7,10 @@ import com.example.worlddomination.game.simulation.GameState.Action;
 
 /** The Flash label plate and lever share one transform inside the phone touch row. */
 public final class SourceNavigationButton {
+    // The plate and extended lever occupy source x=2..164. The rest is cast shadow.
+    private static final float HARDWARE_LEFT = 2f;
+    private static final float HARDWARE_WIDTH = 162f;
+
     private SourceNavigationButton() { }
 
     public enum State {
@@ -23,11 +27,12 @@ public final class SourceNavigationButton {
         return State.IDLE;
     }
 
-    /** 170 stage points span the plate and lever. The cast shadow extends past the lever. */
+    /** Fit the visible hardware in the touch row and center the plate vertically. */
     public static float fitFace(Rectangle row, Rectangle face) {
         float width = Math.max(0f, row.width - 6f); // clear the phone scroll thumb
-        float scale = Math.min(width / 170f, row.height / 30f);
-        face.set(row.x + (width - 170f * scale) / 2f, row.y + (row.height - 28f * scale) / 2f,
+        float scale = Math.min(width / HARDWARE_WIDTH, row.height / 28f);
+        face.set(row.x + (width - HARDWARE_WIDTH * scale) / 2f - HARDWARE_LEFT * scale,
+                row.y + (row.height - 28f * scale) / 2f,
                 135f * scale, 28f * scale);
         return scale;
     }

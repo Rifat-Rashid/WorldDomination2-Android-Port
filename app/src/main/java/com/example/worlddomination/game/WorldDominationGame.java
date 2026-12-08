@@ -177,7 +177,7 @@ public final class WorldDominationGame extends ApplicationAdapter implements Inp
     // The source handset's mute control accepts a release within ten logical points.
     private static final float PLAYBACK_MUTE_TAP_SLOP = 10f;
     private static final float NAV_ROW_HEIGHT = 40f;
-    private static final float NAV_ROW_GAP = 4f;
+    private static final float NAV_ROW_GAP = 2f;
     private static final float EQUIPMENT_ROW_HEIGHT = 36f;
     private static final float EQUIPMENT_TOP_PADDING = 10f;
     private static final float MAP_WIDTH = 523f;
